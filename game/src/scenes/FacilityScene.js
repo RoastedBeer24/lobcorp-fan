@@ -305,7 +305,8 @@ export default class FacilityScene extends Phaser.Scene {
       const u = { i, slot, v, id, data, st: id ? this.ensureAbnoState(id) : null, cd: 0, user: null, melt: null, lock: 0, penalty: 0,
         qli: data?.qliphoth_max ?? null, breach: null, workInfo: null, workEnd: 0, freeSince: 0, cocoons: 0 };
       v.sprite.setVisible(!!data); v.halo.setVisible(!!data?.halo); v.tank.setVisible(!!data?.tool);
-      if (data) { v.sprite.setTexture(data.sprite).setOrigin(0.5, data.sprite === "spider_bud" ? 0 : 0.5); v.sprite.setPosition(slot.abno.x, data.sprite === "spider_bud" ? slot.rect.y1 + (slot.top ? 0 : 16) : slot.abno.y); }
+      if (data) { v.sprite.setTexture(data.sprite).setOrigin(0.5, data.sprite === "spider_bud" ? 0 : 0.5); // Spider Bud hangs from the ceiling; in a bottom unit the top wall holds the door, so it hangs to one side
+        const hang = data.sprite === "spider_bud"; v.sprite.setPosition(slot.abno.x + (hang && !slot.top ? 40 : 0), hang ? slot.rect.y1 + (slot.top ? 0 : 16) : slot.abno.y); }
       v.console.setTexture(data ? "console" : "console_off");
       v.label.setText(data ? data.code : slot.tool ? "빈 격리실 (도구형)" : "빈 격리실").setColor(data ? (data.tool ? "#4fc8d0" : "#4fd17a") : "#4a4a58");
       v.doorImg.setTexture("door_closed");
