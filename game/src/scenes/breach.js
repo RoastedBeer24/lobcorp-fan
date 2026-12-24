@@ -1,0 +1,65 @@
+// A breaching abnormality loose in the facility (e.g. Forsaken Murderer). Chases the nearest employee,
+// telegraphs its attack (wind-up) so it can be dodged, and is suppressed when its HP reaches 0.
+import { areaOf, pathTo } from "./layout.js";
+
+export class Breacher {
+  constructor(scene, unit, data) {
+    this.s = scene; this.unit = unit; this.data = data; this.b = data.breach;
+    this.hpMax = this.b.hp; this.hp = this.hpMax; this.alive = true; this.isBreacher = true;
+    this.x = unit.slot.door.x; this.y = unit.slot.door.y + (unit.slot.top ? 14 : -14); this.facing = 1;
+    this.path = []; this.repath = 0; this.phase = "move"; this.t = 0; this.cd = 1.0; this.target = null;
+    this.img = scene.add.image(this.x, this.y, data.breach_sprite || data.sprite).setOrigin(0.5, 1);
+    this.tele = scene.add.rectangle(0, 0, 18, 14, 0xd8282c, 0).setDepth(9500);
+    this.bar = scene.add.graphics().setDepth(10002);
+    this.name = data.name_ko;
+  }
+  destroy() { this.img.destroy(); this.tele.destroy(); this.bar.destroy(); this.alive = false; }
+  speed() { return this.b.speed * 1.25; }
+  strikeBox() { const r = this.b.attack.range; return { x: this.x + this.facing * (r * 0.6), y: this.y - 4, w: r * 1.3, h: 14 }; }
+
+  hit(amount, type, by) {
+    if (!this.alive) return 0;
+    const dmg = Math.max(1, Math.round(amount * (this.b.resist[type] ?? 1)));
+    this.hp -= dmg;
+    this.img.setTintFill(0xffffff); this.s.time.delayedCall(70, () => this.img?.clearTint?.());
+    if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 26, `-${dmg}`, type === "PALE" ? "#4fc8d0" : type === "WHITE" ? "#f4f1e8" : "#e8574a");
+    if (this.hp <= 0) this.s.onBreacherDown(this, by);
+    return dmg;
+  }
+
+  update(time, dt) {
+    if (!this.alive) return;
+    const s = this.s, atk = this.b.attack;
+    this.cd = Math.max(0, this.cd - dt);
+    if (this.phase === "windup") {
+      this.t -= dt; const bx = this.strikeBox();
+      this.tele.setPosition(bx.x, bx.y).setSize(bx.w, bx.h).setFillStyle(0xd8282c, 0.25 + 0.25 * Math.sin(time / 40));
+      if (this.t <= 0) {
+        this.phase = "recover"; this.t = 0.35; this.cd = atk.cd; this.tele.setFillStyle(0xd8282c, 0);
+        s.sfx("swing", "sfx", 0.8); if (s.settings.shake) s.cameras.main.shake(120, 0.004);
+        s.breacherStrike(this, bx);
+      }
+    } else if (this.phase === "recover") { this.t -= dt; if (this.t <= 0) this.phase = "move"; }
+    else {
+      if (time > this.repath) { this.repath = time + 700; this.target = s.victimNear(this, 9999, true); }
+      const tg = this.target;
+      if (tg && tg.alive) {
+        const d = Math.hypot(tg.x - this.x, tg.y - this.y), same = areaOf(tg) === areaOf(this);
+        if (same && d < atk.range + 4 && this.cd <= 0) { this.facing = tg.x >= this.x ? 1 : -1; this.phase = "windup"; this.t = atk.windup; this.path = []; }
+        else if (time > (this._pathT || 0)) { this._pathT = time + 400; this.path = same ? [{ x: tg.x - Math.sign(tg.x - this.x || 1) * 10, y: tg.y }] : pathTo(this, { x: tg.x, y: tg.y }); }
+      }
+      if (this.path.length) {
+        const p = this.path[0], dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy), st = this.speed() * dt;
+        if (d <= st) { this.x = p.x; this.y = p.y; this.path.shift(); } else { this.x += (dx / d) * st; this.y += (dy / d) * st; if (Math.abs(dx) > 0.5) this.facing = dx > 0 ? 1 : -1; }
+      }
+    }
+    this.draw(time);
+  }
+  draw(time) {
+    const bob = this.phase === "move" && this.path.length ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
+    const lift = this.phase === "windup" ? -3 : 0;
+    this.img.setPosition(Math.round(this.x), Math.round(this.y + 3 + bob + lift)).setFlipX(this.facing < 0).setDepth(this.y + 2);
+    const g = this.bar.clear(), w = 22, x0 = Math.round(this.x - w / 2), y0 = Math.round(this.y - this.img.height - 4);
+    g.fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0xd8443c).fillRect(x0, y0, Math.round(w * Math.max(0, this.hp / this.hpMax)), 2);
+  }
+}

@@ -52,7 +52,20 @@ const BODY = {
     rows: ["..OAjWWWjAO..", ".OSAaJWJaASO.", ".OSJAAJAAJSO.", "..OJAAJAAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
     pal: { J: "#2a3460", j: "#425084", W: "#eeeef2", A: "#7c2a28", a: "#a03e36", P: "#242a52" },
   },
+  redeyes: {   // dark coat with red eye studs
+    rows: ["..OJjWRWjJO..", ".OSJAJRJAJSO.", ".OSJJJRJJJSO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#1e1a22", j: "#3a2a34", W: "#2a2a30", R: "#e8302a", A: "#e8302a", P: "#161218" },
+  },
+  regret: {    // cream straitjacket with black straps
+    rows: ["..OJjWWWjJO..", ".OSJAJJJAJSO.", ".OSAAAAAAASO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#d8c8a0", j: "#eadcb8", W: "#c8b890", A: "#2a2a30", P: "#5a5040" },
+  },
+  daredevil: { // rusted armour plates with a pale sash
+    rows: ["..OJjWWWjJO..", ".OSJAJBJAJSO.", ".OSJJBJBJJSO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#5a2a30", j: "#7a3a40", W: "#c8c8d0", A: "#3a1a1e", B: "#e8b0c0", P: "#2a1a1e" },
+  },
 };
+const FLAME = ["#5aa6e8", "#5aa6e8", "#f09a29", "#e8574a"];
 const GIFT_CROWN = ["...t..t..t...", "..TtTtTtTtT.."];
 
 function shade(hex, f) {
@@ -62,7 +75,8 @@ function shade(hex, f) {
 }
 
 /** state: "normal" | "panic" | "dead" */
-export function drawEmployee(look, suit = "standard", gift = null, state = "normal") {
+export function drawEmployee(look, suit = "standard", gifts = null, state = "normal", armorStage = 0) {
+  const g = typeof gifts === "string" ? { hat: gifts } : gifts || {};
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d");
   const px = (x, y, col) => { if (x < 0 || y < 0 || x >= W || y >= H) return; if (!col) ctx.clearRect(x, y, 1, 1); else { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); } };
@@ -89,12 +103,15 @@ export function drawEmployee(look, suit = "standard", gift = null, state = "norm
     const y = 9 + i;
     if (ch === "O") px(x, y, OUT); else if (ch === "S") px(x, y, skin); else if (b.pal[ch]) px(x, y, b.pal[ch]);
   }));
-  if (gift === "penitence") GIFT_CROWN.forEach((r, i) => [...r].forEach((ch, x) => { if (ch === "T") px(x, 1 + i, "#843024"); if (ch === "t") px(x, 1 + i, "#541c18"); }));
+  if (g.hat === "penitence") GIFT_CROWN.forEach((r, i) => [...r].forEach((ch, x) => { if (ch === "T") px(x, 1 + i, "#843024"); if (ch === "t") px(x, 1 + i, "#541c18"); }));
+  if (g.hat === "armor") { const f = FLAME[Math.min(3, armorStage)]; px(6, 0, f); px(5, 1, f); px(6, 1, "#fff6c8"); px(7, 1, f); }
+  if (g.eye === "redeyes" && state !== "dead") { px(4, 6, "#e8302a"); px(8, 6, "#e8302a"); }
+  if (g.mouth === "regret") { px(5, 7, "#2a2a30"); px(6, 7, "#d8c8a0"); px(7, 7, "#2a2a30"); }
   return c;
 }
 
-export function previewURL(look, suit, gift, scale = 4) {
-  const src = drawEmployee(look, suit, gift);
+export function previewURL(look, suit, gifts, scale = 4, armorStage = 0) {
+  const src = drawEmployee(look, suit, gifts, "normal", armorStage);
   const c = document.createElement("canvas"); c.width = W * scale; c.height = H * scale;
   const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, 0, 0, c.width, c.height);
   return c.toDataURL();

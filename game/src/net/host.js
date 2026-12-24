@@ -84,7 +84,8 @@ export const hostMethods = {
     const ga = this.guestMap?.get(peer); if (!ga) return;
     for (const [id, r] of this.pendingRounds) if (r.peer === peer) { this.pendingRounds.delete(id); r.resolve({ cleared: false, acc: 0 }); }
     this.guestMap.delete(peer);
-    if (this.roomUser === ga && !ga.gjob) this.roomUser = null;   // left while walking in
+    for (const u of this.units) if (u.user === ga && !ga.gjob) { u.user = null; u.workInfo = null; this.drawGauge(u, null); }   // left while walking in
+    if (this.heartHeld?.who === ga) this.returnHeart(ga, true);
     ga.destroy();
     if (!silent) this.ui.log(`${ga.name} 직원이 나갔다.`, "dim");
     this._rosterSig = null;
@@ -103,12 +104,15 @@ export const hostMethods = {
 
   guestCmd(ga, c, a) {
     const key = `g:${ga.m.id}`;
+    const u = this.units[+a.unit];
     switch (c) {
-      case "work": return this.startGuestWork(ga, a.workId);
-      case "unlock": return this.unlockInfo(a.kind, a.key);
-      case "extract": return this.extract(a.kind);
+      case "work": return u && this.startGuestWork(ga, u, a.workId);
+      case "unlock": return u?.data && this.unlockInfo(u, a.kind, a.key);
+      case "extract": return u?.data && this.extract(u, a.kind);
       case "equip": return this.equip(a.slot, a.id, key);
-      case "order": return this.orderNpc(a.id, a.workId);
+      case "order": return u && this.orderNpc(u, a.id, a.workId);
+      case "tool": return a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
+      case "vote": return this.castVote(key, a.id);
       case "upg": return this.upgradeStat(key, a.statId);
       case "look": if (a.look && typeof a.look === "object") this.setLook(key, a.look, a.name); return;
       case "tryEnd":
@@ -118,18 +122,24 @@ export const hostMethods = {
     }
   },
 
-  startGuestWork(ga, workId) {
-    if (!this.started || this.roomUser || this.cooldownLeft() > 0 || !ga.alive || ga.panic || !["instinct", "insight", "attachment", "repression"].includes(workId)) return;
-    this.roomUser = ga; this.deployDone = true; this.ui.renderHud();
-    if (!this.meltdown.active) this.bumpMeltdown();
+  startGuestWork(ga, u, workId) {
+    if (!this.started || !this.workable(u) || !ga.alive || ga.panic || !["instinct", "insight", "attachment", "repression"].includes(workId)) return;
+    u.user = ga; this.deployDone = true; this.ui.renderHud();
+    if (!u.melt) this.bumpMeltdown();
     ga.entering = true; ga.task = { kind: "work" };
     this.sfx("work_start", "sfx", 0.6);
-    ga.go(LAYOUT.WORK_SPOT, () => {
+    ga.go(u.slot.workSpot, () => {
       ga.entering = false; ga.task = null;
-      if (!ga.alive || ga.panic || !this.guestMap?.has(ga.peer)) { if (this.roomUser === ga) this.roomUser = null; return; }
+      if (!ga.alive || ga.panic || !this.guestMap?.has(ga.peer)) { if (u.user === ga) u.user = null; return; }
+      if (this.onEnterUnit(u, ga, workId)) return;
       ga.state = "work"; ga.netPos = { x: ga.x, y: ga.y, f: 1, mv: false };
-      this.runWork(workId, ga);
+      this.runWork(u, workId, ga);
     });
+  },
+  voteChanged() {
+    const tally = this.voteTally();
+    this.ui.renderVote(tally);
+    this.net?.broadcast({ t: "tally", tally });
   },
 
   // called from the scene when a guest agent panics or dies
@@ -176,7 +186,7 @@ export const hostMethods = {
       const m = ga.m, gains = { ...(m.pending || {}) };
       const before = Object.fromEntries(Object.entries(m.stats).map(([k, v]) => [k, v - (gains[k] || 0)]));
       m.pending = {}; m.dead = false;
-      this.net.send(ga.peer, { t: "dayEnd", sum: { day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...m.stats }, lob: lobSum, dead: deadNames }, me: { stats: m.stats, weapon: m.weapon, suit: m.suit, gift: m.gift } });
+      this.net.send(ga.peer, { t: "dayEnd", sum: { day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...m.stats }, lob: lobSum, dead: deadNames, cands: this.voteCands }, me: { stats: m.stats, weapon: m.weapon, suit: m.suit, gifts: m.gifts, armorStage: m.armorStage || 0 } });
     }
   },
 
@@ -200,35 +210,40 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, sp: b.data.breach_sprite || b.data.sprite, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;
     for (const [peer, ga] of this.guestMap) {
       if (rosterChanged) this.net.send(peer, { t: "roster", list: roster });
       const ents = snaps.filter(([o]) => o !== ga).map(([, s]) => s);
-      this.net.send(peer, { t: "snap", ents, you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
+      this.net.send(peer, { t: "snap", ents, brs, you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
         st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp),
-        working: ga.entering ? "entering" : ga.state === "work" } });
+        working: ga.entering ? "entering" : ga.state === "work", unit: this.units.findIndex((u) => u.user === ga) } });
     }
   },
   rosterList() {
     const e = this.G.employee;
-    const pick = (i, kind, m) => ({ i, kind, name: m.name, look: m.look, suit: m.suit || "standard", gift: m.gift || null, weapon: m.weapon || "baton", stats: m.stats });
+    const pick = (i, kind, m) => ({ i, kind, name: m.name, look: m.look, suit: m.suit || "standard", gifts: m.gifts || {}, armorStage: m.armorStage || 0, weapon: m.weapon || "baton", stats: m.stats, effects: m.effects || [] });
     return [pick("h", "host", e), ...(this.npcs || []).filter((a) => a.state !== "gone").map((a) => pick(`n${a.id}`, "npc", a.m)), ...[...this.guestMap.values()].map((g) => pick(`g${g.m.id}`, "guest", g.m))];
   },
   sendState(peer) {
     const ga = this.guestMap?.get(peer); if (!ga) return;
-    const G = this.G, now = this.time.now, a = this.meltdown.active;
-    const busy = !this.roomUser || this.roomUser === ga ? null : this.roomUser === "me" ? G.employee.name : this.roomUser.name;
+    const G = this.G, now = this.time.now;
+    const units = this.units.map((u) => ({
+      id: u.id, cd: Math.max(0, u.cd - now), lock: Math.max(0, u.lock - now), busy: u.breach ? "탈출 중" : !u.user || u.user === ga ? null : u.user === "me" ? G.employee.name : u.user.name,
+      melt: u.melt ? { left: u.melt.left } : null, breach: !!u.breach, qli: u.qli, penalty: u.penalty, cocoons: u.cocoons,
+      work: u.workInfo ? { ...u.workInfo, left: u.workEnd - now } : null,
+    }));
+    const h = this.heartHeld;
     this.net.send(peer, {
       t: "state",
-      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals,
-        staff: G.staff.map((m) => ({ id: m.id, name: m.name, look: m.look, stats: m.stats, hiredDay: m.hiredDay, auto: m.auto, dead: m.dead })),
+      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals, units: G.units,
+        staff: G.staff.map((m) => ({ id: m.id, name: m.name, look: m.look, stats: m.stats, hiredDay: m.hiredDay, auto: m.auto, dead: m.dead, gifts: m.gifts, armorStage: m.armorStage, effects: m.effects })),
         employee: { ...ga.m, hp: ga.hp, sp: ga.sp }, pendingGains: ga.m.pending || {}, guests: {} },
-      energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level, active: a ? { left: a.left } : null },
-      penalty: this.dayPenalty.rate, lockLeft: Math.max(0, this.lockdownUntil - now), cdLeft: this.cooldownLeft(),
-      workInfo: this.workInfo ? { ...this.workInfo, left: this.workEnd - now } : null, deployDone: this.deployDone, busy,
-      regen: this.regen, started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
+      energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level },
+      units, heart: h ? { name: h.who === "me" ? G.employee.name : h.who.name, mine: h.who === ga, since: now - h.since, attacked: h.attacked } : null,
+      deployDone: this.deployDone, regen: this.regen, started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
     });
   },
 };

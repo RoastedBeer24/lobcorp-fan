@@ -4,47 +4,8 @@ import Phaser from "phaser";
 import { drawEmployee } from "../game/sprites.js";
 import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS } from "../game/rules.js";
 
-export const T = 16;
-const P = (x, y) => ({ x: x * T, y: y * T });
-
-// navigation: a few safe nodes so NPCs never walk through walls or furniture
-export const NAV = {
-  mainCol: 25.4 * T,                    // free vertical lane in the main room (benches left, table right)
-  mainExitIn: P(23.5, 7.6), mainExitOut: P(23.5, 9.6),
-  ctrlIn: P(5.5, 7.4), ctrlOut: P(5.5, 9.6),
-  roomOut: P(15.5, 9.6), roomDoor: P(15.5, 8.5),
-};
-export const IDLE_SPOTS = [P(25.4, 2.6), P(22.5, 4.6), P(27.8, 5.6), P(27.8, 2.8), P(25.4, 5.2)];
-export const AREAS = {
-  main: { x1: 21 * T, x2: 29 * T, y1: 1 * T, y2: 8 * T },
-  room: { x1: 11 * T, x2: 20 * T, y1: 1 * T, y2: 8.4 * T },
-  ctrl: { x1: 1 * T, x2: 10 * T, y1: 1 * T, y2: 8 * T },
-  corridor: { x1: 1 * T, x2: 29 * T, y1: 8 * T, y2: 13 * T },
-};
-export function areaOf(p) {
-  for (const k of ["main", "room", "ctrl"]) { const r = AREAS[k]; if (p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2) return k; }
-  return "corridor";
-}
-
-// path from a point to a target (both on safe spots) through the room doors
-export function pathTo(from, to, workSpot) {
-  const a = areaOf(from), b = areaOf(to), pts = [];
-  const leave = (area, p) => {
-    if (area === "main") pts.push({ x: NAV.mainCol, y: p.y }, { x: NAV.mainCol, y: 7.4 * T }, NAV.mainExitIn, NAV.mainExitOut);
-    if (area === "ctrl") pts.push(NAV.ctrlIn, NAV.ctrlOut);
-    if (area === "room") pts.push(NAV.roomDoor, NAV.roomOut);
-  };
-  const enter = (area, p) => {
-    if (area === "main") pts.push(NAV.mainExitOut, NAV.mainExitIn, { x: NAV.mainCol, y: 7.4 * T }, { x: NAV.mainCol, y: p.y });
-    if (area === "ctrl") pts.push(NAV.ctrlOut, NAV.ctrlIn);
-    if (area === "room") pts.push(NAV.roomOut, NAV.roomDoor, workSpot);
-  };
-  if (a === b) {
-    if (a === "main") pts.push({ x: NAV.mainCol, y: from.y }, { x: NAV.mainCol, y: to.y });
-  } else { leave(a, from); enter(b, to); }
-  pts.push(to);
-  return pts;
-}
+import { T, IDLE_SPOTS, areaOf, pathTo } from "./layout.js";
+export { T, IDLE_SPOTS, areaOf, pathTo };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -63,7 +24,7 @@ export class Agent {
     for (const st of ["normal", "panic", "dead"]) {
       const k = `${this.key}_${st}`;
       if (scene.textures.exists(k)) scene.textures.remove(k); // ids can repeat after a day retry
-      scene.textures.addCanvas(k, drawEmployee(m.look, m.suit || "standard", m.gift || null, st));
+      scene.textures.addCanvas(k, drawEmployee(m.look, m.suit || "standard", m.gifts || null, st, m.armorStage || 0));
     }
     this.img = scene.add.image(this.x, this.y, `${this.key}_normal`).setOrigin(0.5, 1);
     this.wpn = scene.add.image(this.x, this.y, WEAPONS[m.weapon].sprite).setOrigin(0.5, m.weapon === "penitence" ? 0.9 : 0.85);
@@ -77,7 +38,7 @@ export class Agent {
     for (const st of ["normal", "panic", "dead"]) {
       const k = `${this.key}_${st}`;
       if (this.s.textures.exists(k)) this.s.textures.remove(k);
-      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit || "standard", this.m.gift || null, st));
+      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit || "standard", this.m.gifts || null, st, this.m.armorStage || 0));
     }
     this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
     this.wpn.setTexture(WEAPONS[this.m.weapon || "baton"].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
@@ -90,7 +51,7 @@ export class Agent {
   speed() { return moveSpeed(this.m) * (this.panic?.type === "temperance" ? 1 + lvOf(this.m) * 0.1 : 1); }
 
   go(target, onArrive, direct = false) {
-    this.path = direct ? [target] : pathTo(this, target, this.s.workSpot);
+    this.path = direct ? [target] : pathTo(this, target);
     this.onArrive = onArrive || null;
     if (this.state !== "panic") this.state = "move";
   }
@@ -116,17 +77,18 @@ export class Agent {
   }
   heal(hp, sp) { if (!this.alive) return; this.hp = Math.min(maxHp(this.m), this.hp + hp); if (!this.panic) this.sp = Math.min(maxSp(this.m), this.sp + sp); }
 
-  startPanic() {
-    const type = panicType(this.m), now = this.s.time.now;
+  startPanic(forceType) {
+    const type = forceType || panicType(this.m), now = this.s.time.now;
     this.panic = { type, lv: lvOf(this.m), dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 3000 };
     this.task = null;
     if (this.state === "work") this.s.npcWorkInterrupted(this);
+    this.task = null;
     this.state = "panic"; this.path = []; this.onArrive = null;
     this.img.setTexture(`${this.key}_panic`);
     this.s.onNpcPanic(this);
     // leave the containment unit first
-    if (this.area() === "room") { this.path = [NAV.roomDoor, NAV.roomOut]; }
+    const ar = this.area(); if (ar[0] === "u") this.path = pathTo(this, this.s.exitOf(ar));
   }
   endPanic(bySuppress) {
     this.panic = null; this.sp = maxSp(this.m);
@@ -175,11 +137,26 @@ export class Agent {
 
   // idle: suppress a panicking colleague in the same area, otherwise wait
   think(time) {
+    if (this.task?.kind === "fight") return this.doFight(time);
     if (time < this.nextThink) return;
     this.nextThink = time + 400;
     const target = this.s.panickedNear(this);
     if (target) this.task = { kind: "suppress", target };
+    else if (this.m.auto !== false && this.hp > maxHp(this.m) * 0.4) { const br = this.s.breacherFor?.(this); if (br) this.task = { kind: "fight", target: br, repath: 0 }; }
     if (this.task?.kind === "suppress") this.doSuppress(time);
+  }
+  // suppress a breaching abnormality: close in and swing; back off to the main room when badly hurt
+  doFight(time) {
+    const br = this.task.target;
+    if (!br.alive) { this.task = null; this.goHome(); return; }
+    if (this.hp < maxHp(this.m) * 0.3) { this.task = null; this.s.ui.log(`${this.name} 직원이 부상으로 후퇴했다.`, "dim"); this.goHome(); return; }
+    const d = Math.hypot(br.x - this.x, br.y - this.y);
+    if (d <= 13 && this.s.sameArea(this, br)) { this.path = []; if (this.canSwing(time)) { this.swing(time, br.x); this.s.npcHitBreacher(this, br); } return; }
+    if (time > this.task.repath) {
+      this.task.repath = time + 600;
+      const spot = { x: br.x - Math.sign(br.x - this.x || 1) * 10, y: br.y };
+      this.path = this.s.sameArea(this, br) ? [spot] : pathTo(this, spot);
+    }
   }
   doSuppress(time) {
     const tg = this.task.target;
@@ -192,14 +169,15 @@ export class Agent {
 
   updatePanic(time, dt) {
     const p = this.panic, s = this.s;
-    if (this.path.length && this.area() === "room") return; // still walking out of the unit
+    if (this.path.length && this.area()[0] === "u") return; // still walking out of the unit
     if (p.type === "prudence") { if (time > p.suicideAt) { s.ui.log(`${this.name} 직원이 스스로 목숨을 끊었다.`, "bad"); this.hp = 0; this.die(); } return; }
     if (p.type === "justice") {
-      const door = { x: s.consolePos.x, y: s.consolePos.y - 4 };
+      const tgtU = (p.unit ||= s.panicDoorTarget(this)); if (!tgtU) return;
+      const door = { x: tgtU.console.x, y: tgtU.console.y - 4 };
       if (Math.hypot(door.x - this.x, door.y - this.y) > 6) { if (!this.path.length) this.go(door); return; }
       if (!p.atDoorSince) p.atDoorSince = time;
-      if (this.canSwing(time)) { this.swing(time, s.consolePos.x + 4); s.sfx("swing", "sfx", 0.4); }
-      if (!p.opened && time - p.atDoorSince > 10000) { p.opened = true; s.onDoorBreak(this); }
+      if (this.canSwing(time)) { this.swing(time, tgtU.console.x + 4); s.sfx("swing", "sfx", 0.4); }
+      if (!p.opened && time - p.atDoorSince > 10000) { p.opened = true; s.onDoorBreak(this, tgtU); }
       return;
     }
     if (p.type === "fortitude") {
@@ -266,7 +244,7 @@ export class GuestAgent extends Agent {
     for (const st of ["normal", "panic", "dead"]) {
       const k = `${this.key}_${st}`;
       if (this.s.textures.exists(k)) this.s.textures.remove(k);
-      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit, this.m.gift, st));
+      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit, this.m.gifts, st, this.m.armorStage || 0));
     }
     this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
     this.wpn.setTexture(WEAPONS[this.m.weapon].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);

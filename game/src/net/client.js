@@ -5,13 +5,13 @@ import { Agent } from "../scenes/staff.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
 import { saveGuestChar } from "../game/save.js";
 
-const sigOf = (r) => JSON.stringify([r.look, r.suit, r.gift, r.weapon]);
+const sigOf = (r) => JSON.stringify([r.look, r.suit, r.gifts, r.armorStage, r.weapon]);
 
 export const clientMethods = {
   async joinRoom(code, ch) {
     const net = new Net();
     await net.join(code);
-    this.net = net; this.isClient = true; this.myChar = ch; this.G = null; this.puppets = new Map(); this.npcs = [];
+    this.net = net; this.isClient = true; this.myChar = ch; this.G = null; this.puppets = new Map(); this.npcs = []; this.brPuppets = new Map(); this.breachers = [];
     net.on("msg", (_, d) => this.onClientMsg(d)).on("leave", () => this.hostLost("호스트와 연결이 끊어졌습니다."));
     net.send("host", { t: "hello", char: ch });
     return new Promise((res, rej) => {
@@ -49,9 +49,10 @@ export const clientMethods = {
       case "workEnd": return;
       case "dead": this.sfx("result_bad"); this.ui.openDeathMP(); return;
       case "retry": this.ui.forceClose(); return;
+      case "tally": return this.ui.renderVote(d.tally);
       case "dayEnd": {
         Object.assign(this.G.employee, d.me);
-        Object.assign(this.myChar, { stats: d.me.stats, weapon: d.me.weapon, suit: d.me.suit, gift: d.me.gift });
+        Object.assign(this.myChar, { stats: d.me.stats, weapon: d.me.weapon, suit: d.me.suit, gifts: d.me.gifts, armorStage: d.me.armorStage });
         saveGuestChar(this.myChar);
         this.started = false; this.mini.hide();
         this.sfx("result_good");
@@ -70,17 +71,22 @@ export const clientMethods = {
 
   applyState(d, now) {
     const first = !this.G;
-    const prevSig = this.G ? sigOf(this.G.employee) : "";
-    this.G = d.G; this.abno = this.G.abno.one_sin;
+    const prevSig = this.G ? sigOf(this.G.employee) : "", prevUnits = this.G ? JSON.stringify(this.G.units) : "";
+    this.G = d.G;
     this.dayEnergy = d.energy;
     this.meltdown = d.meltdown;
-    this.dayPenalty = { rate: d.penalty };
-    this.lockdownUntil = now + d.lockLeft;
-    this.abnoCooldownUntil = now + d.cdLeft;
-    this.workInfo = d.workInfo; if (d.workInfo) this.workEnd = now + d.workInfo.left;
-    this.deployDone = d.deployDone; this._busy = d.busy; this.regen = d.regen; this.hostName = d.hostName; this.playerCount = d.players;
+    this.deployDone = d.deployDone; this.regen = d.regen; this.hostName = d.hostName; this.playerCount = d.players;
+    if (first || JSON.stringify(this.G.units) !== prevUnits || !this.units.length) this.buildUnits();
+    d.units.forEach((x, i) => {
+      const u = this.units[i]; if (!u) return;
+      u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty;
+      u.workInfo = x.work; if (x.work) u.workEnd = now + x.work.left;
+      while ((u.cocoonsDrawn || 0) < x.cocoons) { this.addCocoon(u); u.cocoonsDrawn = (u.cocoonsDrawn || 0) + 1; }
+      if (u.data) u.v.sprite.setVisible(!x.breach && !(u.data.tool && d.heart));
+    });
+    this.heartHeld = d.heart ? { who: d.heart.mine ? "me" : { name: d.heart.name }, mine: d.heart.mine, since: now - d.heart.since, attacked: d.heart.attacked, name: d.heart.name } : null;
     if (first) {
-      this.state = { working: false, panic: null, dead: false };
+      this.state = { working: false, panic: null, dead: false, unit: null };
       this.player.body.enable = true;
       this.player.body.reset(this._spawn?.x ?? LAYOUT.SPAWN.x, this._spawn?.y ?? LAYOUT.SPAWN.y);
       this.refreshLook();
@@ -90,7 +96,6 @@ export const clientMethods = {
       this.ui.renderHud();
       if (this._joinWait) { const w = this._joinWait; this._joinWait = null; w.res(); }
     } else if (sigOf(this.G.employee) !== prevSig) this.refreshLook();
-    this._gaugeSig = null;
     this.ui.renderHud();
   },
 
@@ -102,7 +107,7 @@ export const clientMethods = {
       let p = this.puppets.get(r.i);
       if (p && p._sig !== sigOf(r)) { p.destroy(); p = null; }
       if (!p) {
-        const m = { id: r.i, name: r.name, look: r.look, suit: r.suit, gift: r.gift, weapon: r.weapon, stats: r.stats };
+        const m = { id: r.i, name: r.name, look: r.look, suit: r.suit, gifts: r.gifts, armorStage: r.armorStage, weapon: r.weapon, stats: r.stats, effects: r.effects };
         p = new Agent(this, m, { x: LAYOUT.SPAWN.x, y: LAYOUT.SPAWN.y });
         p._sig = sigOf(r); p.tx = p.x; p.ty = p.y; p.kind = r.kind;
         p.isHost = r.kind === "host"; p.isRemote = r.kind === "guest";
@@ -110,7 +115,7 @@ export const clientMethods = {
         if (r.kind !== "npc") p.mark.setColor("#4fc8d0");
         this.puppets.set(r.i, p);
       }
-      p.m.name = r.name; p.m.stats = r.stats;
+      p.m.name = r.name; p.m.stats = r.stats; p.m.effects = r.effects;
     }
     for (const [i, p] of this.puppets) if (!seen.has(i)) { p.destroy(); this.puppets.delete(i); }
     this.npcs = [...this.puppets.values()];
@@ -130,6 +135,19 @@ export const clientMethods = {
       if (p._sw !== undefined && s.sw !== p._sw) p.swing(now);
       p._sw = s.sw;
     }
+    // breaching abnormalities
+    const seen = new Set();
+    for (const b of d.brs || []) {
+      seen.add(b.i);
+      let p = this.brPuppets.get(b.i);
+      if (!p) {
+        p = { img: this.add.image(b.x, b.y, b.sp).setOrigin(0.5, 1), bar: this.add.graphics().setDepth(10002), tele: this.add.rectangle(0, 0, 10, 10, 0xd8282c, 0).setDepth(9500), x: b.x, y: b.y, alive: true, isBreacher: true };
+        this.brPuppets.set(b.i, p);
+      }
+      Object.assign(p, { tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, ph: b.ph, mv: b.mv, box: b.box });
+    }
+    for (const [i, p] of this.brPuppets) if (!seen.has(i)) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); this.brPuppets.delete(i); }
+    this.breachers = [...this.brPuppets.values()];
     const y = d.you, e = this.G?.employee; if (!y || !e) return;
     e.hp = y.hp; e.sp = y.sp;
     const st = y.st;
@@ -137,6 +155,7 @@ export const clientMethods = {
     this.state.panic = y.pn ? { type: y.pn } : null;
     this.state.dead = st === "dead";
     this.state.working = y.working === "entering" ? "entering" : !!y.working;
+    this.state.unit = y.unit >= 0 ? this.units[y.unit] : null;
     this.remoteCtl = y.ctl === "host" ? { x: y.x, y: y.y, mv: y.mv } : null;
   },
 
@@ -149,6 +168,14 @@ export const clientMethods = {
       p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
       p.draw(time, p.mv, p.panic?.type === "prudence" ? (Math.sin(time / 30) > 0 ? 0.5 : -0.5) : 0);
     }
+    for (const p of this.brPuppets.values()) {
+      p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
+      const bob = p.mv ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
+      p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
+      const w = 22, x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y - p.img.height - 4);
+      p.bar.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0xd8443c).fillRect(x0, y0, Math.round(w * Math.max(0, p.hp / p.hpM)), 2);
+      if (p.box) p.tele.setPosition(p.box.x, p.box.y).setSize(p.box.w, p.box.h).setFillStyle(0xd8282c, 0.25 + 0.25 * Math.sin(time / 40)); else p.tele.setFillStyle(0xd8282c, 0);
+    }
     if (!rc && time - (this._posT || 0) > 50) {
       this._posT = time;
       this.net?.send("host", { t: "pos", x: Math.round(this.player.x * 10) / 10, y: Math.round(this.player.y * 10) / 10, f: this.facing, mv: !!moving });
@@ -157,25 +184,28 @@ export const clientMethods = {
     this.updateWorld(time, delta, px, py);
   },
 
-  // alarms, lights and the PE gauge from the host's state
+  // alarms, lights and the PE gauges from the host's state
   clientVisuals(time) {
-    const a = this.meltdown?.active, stage = document.getElementById("stage");
-    stage.classList.toggle("alarm", !!a);
-    const blink = Math.floor(time / 300) % 2 === 0, locked = this.lockdownUntil > time;
-    this.lamps.forEach((l, i) => l.setFillStyle((a && blink) || (locked && Math.floor(time / 700) % 2 === 0) ? (i % 2 ? 0xff6050 : 0xe8302a) : 0x3a1a1a));
-    this.lampGlow.setFillStyle(0xd8282c, a ? (blink ? 0.14 : 0.04) : 0);
-    if (locked) this.meltFx.setFillStyle(0x101018, 0.45);
-    else if (a) { this.meltFx.setFillStyle(0xd8282c, Math.random() < 0.06 ? 0.38 : 0.16 + 0.1 * Math.sin(time / 140)); this.halo.setTint(0xff5040); }
-    else { this.meltFx.setFillStyle(0xd8282c, 0); this.halo.clearTint(); }
-    if (a) a.left = Math.max(0, a.left - (this.game.loop.delta || 16));
-    const cells = this.workInfo?.cells || null, sig = cells ? cells.join("") : "";
-    if (sig !== this._gaugeSig) { this._gaugeSig = sig; this.drawGauge(cells); }
+    const stage = document.getElementById("stage");
+    stage.classList.toggle("alarm", this.units.some((u) => u.melt) || this.brPuppets.size > 0);
+    const blink = Math.floor(time / 300) % 2 === 0, dms = this.game.loop.delta || 16;
+    for (const u of this.units) {
+      const v = u.v, a = u.melt, locked = u.lock > time;
+      v.lamps.forEach((l, i) => l.setFillStyle((a && blink) || (u.breach && blink) || (locked && Math.floor(time / 700) % 2 === 0) ? (i % 2 ? 0xff6050 : 0xe8302a) : 0x3a1a1a));
+      v.lampGlow.setFillStyle(0xd8282c, a || u.breach ? (blink ? 0.14 : 0.04) : 0);
+      if (locked) v.meltFx.setFillStyle(0x101018, 0.45);
+      else if (a) { v.meltFx.setFillStyle(0xd8282c, Math.random() < 0.06 ? 0.38 : 0.16 + 0.1 * Math.sin(time / 140)); v.halo.setTint(0xff5040); a.left = Math.max(0, a.left - dms); }
+      else { v.meltFx.setFillStyle(0xd8282c, 0); v.halo.clearTint(); }
+      const cells = u.workInfo?.cells || null, sig = cells ? cells.join("") : "";
+      if (sig !== u._gaugeSig) { u._gaugeSig = sig; this.drawGauge(u, cells); }
+    }
   },
 
   leaveRoom(silent) {
     this.net?.close(); this.net = null;
     for (const p of this.puppets?.values() || []) p.destroy();
-    this.puppets = new Map(); this.npcs = [];
+    for (const p of this.brPuppets?.values() || []) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); }
+    this.puppets = new Map(); this.npcs = []; this.brPuppets = new Map(); this.breachers = [];
     this.isClient = false; this.started = false; this.G = null; this.remoteCtl = null;
     this.mini.abort(); this.mini.hide();
     document.getElementById("stage").classList.remove("alarm");

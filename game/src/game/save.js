@@ -9,15 +9,16 @@ export function newGame(name, look, stats) {
     employee: {
       name, look, stats: { ...stats },
       hp: stats.fortitude, sp: stats.prudence,
-      weapon: "baton", suit: "standard", gift: null,
+      weapon: "baton", suit: "standard", gifts: {},
     },
     pendingGains: {},
-    stock: { weapons: { penitence: 0 }, suits: { penitence: 0 } },
+    stock: { weapons: {}, suits: {} },
     abno: { one_sin: { works: 0, uniquePE: 0, info: { basic: false, pref: {}, tips: {}, escape: false } } },
     totals: { works: 0, energy: 0 },
-    lob: 0,
+    lob: 1,             // the facility starts with 1 LOB point
     staff: [],          // hired NPC employees (department: 컨트롤 팀)
     nextStaffId: 1,
+    units: ["one_sin", null, null, null, null],   // containment unit slots
     guests: {},         // characters of friends who joined this facility (multiplayer), by character id
   };
 }
@@ -28,6 +29,9 @@ function migrate(g) {
   if (!g.staff) g.staff = [];
   if (!g.nextStaffId) g.nextStaffId = 1;
   if (!g.guests) g.guests = {};
+  if (!g.units) g.units = ["one_sin", null, null, null, null];
+  const fixGift = (m) => { if (!m) return; if (!m.gifts) m.gifts = m.gift ? { hat: m.gift } : {}; delete m.gift; };
+  fixGift(g.employee); (g.staff || []).forEach(fixGift); Object.values(g.guests).forEach(fixGift);
   return g;
 }
 
@@ -64,5 +68,5 @@ const GKEY = "lcfan.guestchar.v1";
 export function loadGuestChar() { try { return JSON.parse(localStorage.getItem(GKEY) || "null"); } catch { return null; } }
 export function saveGuestChar(c) { try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch { /* ignore */ } }
 export function newGuestChar(name, look, stats) {
-  return { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, look, stats, weapon: "baton", suit: "standard", gift: null };
+  return { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, look, stats, weapon: "baton", suit: "standard", gifts: {} };
 }

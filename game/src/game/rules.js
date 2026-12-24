@@ -1,3 +1,4 @@
+import { GIFT_DEFS } from "../data/abnos.js";
 // Rules based on the original game's numbers (Lobotomy Corporation wiki). See docs/original_reference.md.
 export const STATS = [
   { id: "fortitude",  ko: "용기", work: "instinct",   color: "#d8443c", sub: "최대 HP" },
@@ -17,18 +18,37 @@ export const RESULT_KO = { good: "좋음", normal: "보통", bad: "나쁨" };
 export const RISK_LV = { ZAYIN: 1, TETH: 2, HE: 3, WAW: 4, ALEPH: 5 };
 
 export const WEAPONS = {
-  baton:     { name: "제압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 6], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, req: {} },
-  penitence: { name: "참회", sprite: "w_penitence", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, req: {},
+  baton:     { name: "제압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 6], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
+  penitence: { name: "참회", sprite: "w_penitence", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {},
                special: "공격 시 5% 확률로 정신력 10 회복 (용기 II 이상)" },
+  redeyes:   { name: "붉은 눈", sprite: "w_redeyes", risk: "TETH", type: "RED", dmg: [7, 9], speed: "보통", range: "보통", kind: "둔기", baseCd: 1100, reach: 17, req: {},
+               special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
+  regret:    { name: "후회", sprite: "w_regret", risk: "TETH", type: "RED", dmg: [12, 18], speed: "느림", range: "김", kind: "망치", baseCd: 1700, reach: 21, req: {} },
+  daredevil: { name: "대담한 자의 삶", sprite: "w_daredevil", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 export const SUITS = {
   standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
   penitence: { name: "참회", risk: "ZAYIN", resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, req: {},
                special: "RED·BLACK 피해를 받을 때 5% 확률로 정신력 10 회복" },
+  redeyes:   { name: "붉은 눈", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, req: { fortitude: 2 } },
+  regret:    { name: "후회", risk: "TETH", resist: { RED: 0.7, WHITE: 1.2, BLACK: 0.8, PALE: 2.0 }, req: {} },
+  daredevil: { name: "대담한 자의 삶", risk: "TETH", resist: { RED: 0.6, WHITE: 0.9, BLACK: 0.9, PALE: 2.0 }, req: { temperance: 2 } },
 };
-export const GIFTS = {
-  penitence: { name: "참회", slot: "모자", stats: { prudence: 2 }, abnoRate: 0.10, abno: "one_sin" },
-};
+export const GIFTS = GIFT_DEFS;
+// the active definition of a worn gift (Crumbling Armor's piece changes with its stage)
+export function giftDef(emp, id) {
+  const g = GIFT_DEFS[id]; if (!g) return null;
+  if (g.stages) { const st = g.stages[Math.min(g.stages.length - 1, emp.armorStage || 0)]; return { ...g, ...st, name: st.name }; }
+  return g;
+}
+export const wornGifts = (emp) => Object.values(emp.gifts || {}).filter(Boolean).map((id) => [id, giftDef(emp, id)]).filter(([, g]) => g);
+// sub-stats that don't change virtue levels: success rate %, work speed, attack speed, movement speed
+export function subs(emp) {
+  const o = { rate: 0, work: 0, atk: 0, move: 0 };
+  for (const [, g] of wornGifts(emp)) for (const [k, v] of Object.entries(g.sub || {})) o[k] += v;
+  for (const fx of emp.effects || []) if (fx.sub) o[fx.sub] += fx.v;
+  return o;
+}
 
 export function rankIndex(v) {
   if (v >= 100) return 5; if (v >= 85) return 4; if (v >= 65) return 3; if (v >= 45) return 2; if (v >= 30) return 1; return 0;
@@ -40,9 +60,8 @@ export const rankNum = (v) => Math.min(5, rankIndex(v) + 1); // EX counts as 5
 // Ranks, agent level and every derived value use these, so a GIFT or an effect can raise or lower a level on the spot.
 export function eff(emp) {
   const o = { ...emp.stats };
-  const g = emp.gift && GIFTS[emp.gift];
-  if (g?.stats) for (const [k, v] of Object.entries(g.stats)) o[k] += v;
-  for (const fx of emp.effects || []) o[fx.stat] = (o[fx.stat] || 0) + fx.v;
+  for (const [, g] of wornGifts(emp)) for (const [k, v] of Object.entries(g.stats || {})) o[k] += v;
+  for (const fx of emp.effects || []) if (fx.stat) o[fx.stat] = (o[fx.stat] || 0) + fx.v;
   for (const k of Object.keys(o)) o[k] = Math.max(1, Math.min(130, o[k]));
   return o;
 }
@@ -78,7 +97,7 @@ export function infoSections(abno, data) {
     !!u.escape,
   ];
 }
-export function obsLevel(abno, data) { return infoSections(abno, data).filter(Boolean).length; }
+export function obsLevel(abno, data) { return data.tool ? 4 : infoSections(abno, data).filter(Boolean).length; }
 export function obsBonus(abno, data) {
   const lv = obsLevel(abno, data); let rate = 0, speed = 0;
   for (const o of data.observation_bonus) if (o.level <= lv) { rate += o.success_rate || 0; speed += o.work_speed || 0; }
@@ -89,14 +108,14 @@ export function obsBonus(abno, data) {
 export function successRate(emp, abno, data, workId) {
   const ef = eff(emp), lv = employeeLevel(ef);
   const [pref, base] = data.work_preference[workId][lv - 1];
-  let r = base + ef.temperance * 0.002 + obsBonus(abno, data).rate;
-  if (emp.gift && GIFTS[emp.gift].abno === data.id) r += GIFTS[emp.gift].abnoRate;
+  let r = base + ef.temperance * 0.002 + obsBonus(abno, data).rate + subs(emp).rate / 100;
+  for (const [, g] of wornGifts(emp)) if (g.abno === data.id && g.abnoRate) r += g.abnoRate;
   return { rate: Math.max(0, Math.min(0.95, r)), pref, base };
 }
 
 // ms per box: base box speed × (1 + Work Speed% ) where Work Speed = temperance + observation bonus
 export function tickMs(emp, abno, data) {
-  const ws = eff(emp).temperance + obsBonus(abno, data).speed;
+  const ws = eff(emp).temperance + obsBonus(abno, data).speed + subs(emp).work;
   return Math.round(1000 / (data.box_speed * (1 + ws / 100)));
 }
 
@@ -120,9 +139,9 @@ export function damageTaken(emp, type, amount, attackerRisk = "ZAYIN") {
 }
 
 // movement: original base 40 + 0.4 per Movement Speed point (scaled to this map's pixels)
-export function moveSpeed(emp) { return (40 + eff(emp).justice * 0.4) * 1.25; }
+export function moveSpeed(emp) { return (40 + (eff(emp).justice + subs(emp).move) * 0.4) * 1.25; }
 // attack interval: weapon base / (1 + 0.87% per Attack Speed point)
-export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon || "baton"].baseCd / (1 + eff(emp).justice * 0.0087)); }
+export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon || "baton"].baseCd / (1 + (eff(emp).justice + subs(emp).atk) * 0.0087)); }
 
 export const PANIC = {
   fortitude:  { ko: "살인", desc: "공격 속도가 빨라지고 주변을 마구 공격한다." },
