@@ -1,5 +1,6 @@
 // Abnormality data. Numbers follow the original (Lobotomy Corporation wiki.gg); descriptions, tips and work lines
 // are short fan-written paraphrases (2차 창작), not translations of the official text.
+// extract_line: the selection card line, as given by the user (official Korean wording).
 import ONE_SIN from "./one_sin.json";
 
 const P = (labels, rates) => labels.map((l, i) => [l, Math.max(0, rates[i] / 100)]);
@@ -14,7 +15,7 @@ export const ABNOS = {
     outcome: { good: [15, 99], normal: [7, 14], bad: [0, 6] },
     work_preference: { instinct: P([H, H, H, H, H], [60, 60, 65, 65, 65]), insight: P([L, L, L, L, L], [-50, -50, -50, -50, -50]),
       attachment: P([C, C, C, C, C], [50, 50, 55, 55, 55]), repression: P([C, C, C, C, C], [40, 40, 45, 45, 45]) },
-    extract_line: "천장의 어둠 속에서 붉은 눈들이 깜빡인다. 발밑의 작은 것들을 밟지 말 것.",
+    extract_line: "차마 고치가 된 직원 시체를 구하러 가겠다는 사람은 없었다.",
     special: "spider", info_cost: { basic: 12, pref_each: 4, tips_each: 4, escape: 20 },
     observation_bonus: [{ level: 1, success_rate: 0.04 }, { level: 2, work_speed: 6, unlock: "gift" }, { level: 3, success_rate: 0.06, unlock: "weapon" }, { level: 4, work_speed: 4, unlock: "suit" }],
     gift_unlock: 2,
@@ -39,7 +40,7 @@ export const ABNOS = {
     outcome: { good: [11, 14], normal: [7, 10], bad: [0, 6] },
     work_preference: { instinct: P([H, H, C, C, C], [60, 60, 50, 50, 50]), insight: P([C, C, L, L, L], [40, 40, 30, 30, 30]),
       attachment: P([C, C, C, C, C], [50, 50, 40, 40, 40]), repression: P([L, L, L, L, L], [30, 20, 0, -80, -80]) },
-    extract_line: "구속복으로도 붙잡아 둘 수 없는 분노가 문 너머에서 숨을 고르고 있다.",
+    extract_line: "하지만 제일 불쌍한 건 나 같은 것에 죽어나가는 너희들이야.",
     special: "murderer", info_cost: { basic: 12, pref_each: 4, tips_each: 12, escape: 12 },
     observation_bonus: [{ level: 1, work_speed: 5 }, { level: 2, success_rate: 0.05, unlock: "gift" }, { level: 3, work_speed: 5, unlock: "suit" }, { level: 4, success_rate: 0.05, unlock: "weapon" }],
     gift_unlock: 2,
@@ -63,7 +64,7 @@ export const ABNOS = {
     outcome: { good: [11, 12], normal: [6, 10], bad: [0, 5] },
     work_preference: { instinct: P([C, C, C, C, H], [50, 50, 55, 55, 60]), insight: P([C, C, C, C, C], [40, 40, 40, 40, 40]),
       attachment: P([L, L, L, L, L], [0, 0, 0, 0, 0]), repression: P([H, H, H, H, H], [60, 60, 65, 65, 70]) },
-    extract_line: "죽음을 두려워하지 않는 자에게만 허락된 낡은 갑옷.",
+    extract_line: "\"죽음을 두려워 하지 않는 자에게만 삶을 허락한다\"",
     special: "armor", info_cost: { basic: 8, pref_each: 4, tips_each: 3, escape: 8 },
     observation_bonus: [{ level: 1, work_speed: 5 }, { level: 2, success_rate: 0.05 }, { level: 3, work_speed: 5 }, { level: 4, success_rate: 0.05, unlock: ["weapon", "suit"] }],   // original: IV unlocks both
     gift_unlock: 99,
@@ -86,7 +87,7 @@ export const ABNOS = {
 
   heart: {
     id: "heart", code: "T-09-77", name_ko: "열망하는 심장", name_en: "The Heart of Aspiration", risk: "TETH", escape: false, qliphoth_max: null, tool: true,
-    extract_line: "몸 밖에서도 멈추지 않고 뛰는 심장. 지나친 열망은 광기를 부른다.",
+    extract_line: "과한 열망은 그릇된 흥분을 초래했다.",
     sprite: "heart", pe_box_max: 0, work_cooldown_ms: 0, special: "heart",
     info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
     guidelines: ["열망하는 심장을 장착한 직원은 체력과 공격 속도가 오른다.",
