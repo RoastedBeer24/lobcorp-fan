@@ -95,10 +95,16 @@ export class Minigame {
       <div class="miniArea" id="miniArea"></div><div class="small9 dim miniHelp">${HELP[arch]}</div>`;
     const area = $("miniArea");
     return new Promise((resolve) => {
-      let done = false, raf = 0;
+      let done = false, raf = 0, used = -1, t0 = performance.now();
       const cleanup = [];
-      const finish = (ok, silent) => {
+      // accuracy 0..1: an archetype may pass its own; otherwise it comes from how much of the time limit was used
+      const finish = (ok, silent, acc) => {
         if (done) return; done = true;
+        if (acc == null) {
+          const frac = used >= 0 ? used : Math.min(1, (performance.now() - t0) / 1000 / (4 * diff.time));
+          acc = 1 - 0.6 * frac;
+        }
+        this.lastAcc = ok ? Math.max(0, Math.min(1, acc)) : 0;
         cancelAnimationFrame(raf); cleanup.forEach((f) => f());
         this._finish = null;
         if (!silent) area.classList.add(ok ? "ok" : "ng");
@@ -119,7 +125,7 @@ export class Minigame {
           ctx.on(window, "keyup", (e) => { if (e.code === "Space") onUp(); });
         },
         loop: (fn) => { const t0 = performance.now(); let last = 0; const step = (t) => { if (done) return; const s = (t - t0) / 1000; fn(s, Math.min(0.05, s - last)); last = s; raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); },
-        timer: (t, limit) => { const el = $("mt"); if (el) el.style.width = `${Math.max(0, 1 - t / limit) * 100}%`; if (t > limit) finish(false); },
+        timer: (t, limit) => { used = Math.min(1, t / limit); const el = $("mt"); if (el) el.style.width = `${Math.max(0, 1 - t / limit) * 100}%`; if (t > limit) finish(false); },
         sfx: (k, v) => this.sfx?.(k, v),
       };
       this[arch](ctx);

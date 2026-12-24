@@ -52,14 +52,27 @@ export default class UI {
     this.renderWork(this.s.workInfo);
   }
 
+  renderTeam() {
+    const box = $("teamBox"), s = this.s; if (!box || !s.G) return;
+    if (!s.agents?.length) { box.innerHTML = `<div class="panelTitle">컨트롤 팀</div><div class="small9 dim">동료 없음 — 관제실 단말기에서 고용</div>`; return; }
+    box.innerHTML = `<div class="panelTitle">컨트롤 팀</div>` + s.agents.map((ag) => {
+      const st = !ag.alive ? '<span class="bad">사망</span>' : ag.panic ? `<span class="bad">패닉·${PANIC[ag.panic.type].ko}</span>` : ag.state === "work" ? '<span class="good">작업 중</span>'
+        : ag.task?.kind === "work" ? "작업하러 이동" : ag.task?.kind === "suppress" ? '<span class="amber">제압 중</span>' : ag.state === "move" ? "이동" : "대기";
+      const hpM = maxHp(ag.m), spM = maxSp(ag.m);
+      return `<div class="tm"><div class="row"><span>${esc(ag.name)}</span><span class="sp"></span><span class="small9">${st}</span></div>
+        <div class="tmBars"><i class="hp" style="width:${ag.alive ? (ag.hp / hpM) * 100 : 0}%"></i></div><div class="tmBars"><i class="spb ${ag.panic ? "pn" : ""}" style="width:${ag.alive ? (ag.sp / spM) * 100 : 0}%"></i></div></div>`;
+    }).join("");
+  }
+
   renderWork(w) {
+    this.renderTeam();
     const box = $("workBox"); if (!box) return;
     if (!w) {
       const cd = this.s.cooldownLeft?.() || 0;
       box.innerHTML = `<div class="panelTitle">작업</div><div class="dim">${cd > 0 ? `O-03-03 작업 불가 ${Math.ceil(cd / 1000)}초` : "진행 중인 작업 없음"}</div><div class="dim">고유 PE-박스 ${this.s.abno?.uniquePE ?? 0}</div>`;
       return;
     }
-    box.innerHTML = `<div class="panelTitle">작업 중</div><div class="big">${w.name} 작업${w.melt ? ' <span class="bad small9">폭주 진압</span>' : ""}</div>${w.phrase ? `<div class="amber">▶ ${w.phrase}</div>` : ""}
+    box.innerHTML = `<div class="panelTitle">작업 중${w.who ? ` — ${esc(w.who)}` : ""}</div><div class="big">${w.name} 작업${w.melt ? ' <span class="bad small9">폭주 진압</span>' : ""}</div>${w.phrase ? `<div class="amber">▶ ${w.phrase}</div>` : ""}
       <div>PE ${w.pe} · NE ${w.ne} / ${w.max}</div><div>성공률 ${Math.round(w.rate * 100)}% (+${SKILL_BONUS * 100}%p) · 남은 시간 약 ${Math.max(0, Math.ceil(w.left / 1000))}초</div>
       ${w.flavor ? `<div class="flavor" style="margin-top:4px">${w.flavor}</div>` : ""}`;
   }
@@ -106,7 +119,14 @@ export default class UI {
     switch (act) {
       case "close": return this.forceClose();
       case "work": return this.openWork();
-      case "doWork": this.forceClose(); return s.startWork(d.id);
+      case "doWork": {
+        const who = this.workWho || "me";
+        if (who !== "me") { if (s.orderNpc(who, d.id)) this.forceClose(); else this.openWork(); return; }
+        this.forceClose(); return s.startWork(d.id);
+      }
+      case "who": this.workWho = d.who; return this.openWork();
+      case "autoT": { const m = s.memberOf(d.who); if (m) { m.auto = m.auto === false; s.save(); } return this.openStaff(); }
+      case "deploy": s.endDeployment(); return this.openControl();
       case "info": return this.openInfo();
       case "unlock": s.unlockInfo(d.kind, d.key); return this.openInfo();
       case "ego": return this.openEgo();
@@ -123,7 +143,7 @@ export default class UI {
       case "retry": this.forceClose(); return s.retryDay();
       case "rebind": this.capturing = d.key; return this.openSettings("keys");
       case "control": return this.openControl();
-      case "tryEnd": if (s.tryEndDay()) this.forceClose(); return;
+      case "tryEnd": this.forceClose(); if (!s.tryEndDay()) this.openControl(); return; // endDay opens its own report window
       case "staff": return this.openStaff();
       case "upg": if (d.stat) s.upgradeStat(d.who, d.stat); return this.openUpgrade(d.who);
       case "fire": s.fire(+d.who); return this.openStaff();
@@ -144,10 +164,10 @@ export default class UI {
 
   // ---------- containment console ----------
   openConsole() {
-    const cd = this.s.cooldownLeft();
+    const cd = this.s.cooldownLeft(), busy = this.s.roomBusyBy();
     this.open(`<h2>격리실 단말기</h2>${this.abnoHead()}
       <div class="col" style="margin-top:10px">
-        <button class="btn wide" data-act="work" ${cd > 0 ? "disabled" : ""}>작업 지시${cd > 0 ? ` (작업 불가 ${Math.ceil(cd / 1000)}초)` : ""}</button>
+        <button class="btn wide" data-act="work" ${cd > 0 || busy ? "disabled" : ""}>작업 지시${busy ? ` (${esc(busy)} 직원 작업 중)` : cd > 0 ? ` (작업 불가 ${Math.ceil(cd / 1000)}초)` : ""}</button>
         <button class="btn wide" data-act="info">환상체 정보 (PE-박스로 해금)</button>
         <button class="btn wide" data-act="ego">E.G.O 추출</button>
         <button class="btn wide" data-act="close">닫기</button>
@@ -155,7 +175,13 @@ export default class UI {
   }
 
   openWork() {
-    const e = this.s.G.employee, a = this.s.abno, t = tickMs(e, a, ONE_SIN);
+    const s = this.s, a = s.abno;
+    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
+    if (!cands.find((c) => c.id === this.workWho && c.ok)) this.workWho = "me";
+    const cur = cands.find((c) => c.id === this.workWho);
+    const e = cur.m, t = tickMs(e, a, ONE_SIN);
+    const whoRow = cands.length > 1 ? `<div class="tabs" style="margin-top:8px">${cands.map((c) => `<button class="btn small ${c.id === this.workWho ? "on" : ""}" data-act="who" data-who="${c.id}" ${c.ok ? "" : "disabled"}>${esc(c.name)}${c.note ? ` (${c.note})` : ""}</button>`).join("")}</div>
+      <div class="small9 dim">${this.workWho === "me" ? "직접 작업합니다 (미니게임)." : `${esc(cur.name)} 직원이 걸어가서 작업합니다. NPC는 미니게임 없이 성공률로만 판정합니다.`}</div>` : "";
     const items = WORKS.map((w) => {
       const { rate: r0, pref } = successRate(e, a, ONE_SIN, w.id);
       const rate = Math.max(0, r0 - (this.s.meltdown.active ? MELTDOWN_RATE : 0) - (this.s.dayPenalty?.rate || 0));
@@ -164,7 +190,7 @@ export default class UI {
         <span><span>${w.ko} 작업</span><br><span class="pct">${known ? Math.round(rate * 100) + "%" : "??%"}</span> <span class="small9 dim">${{ instinct: "타이밍", insight: "점검", attachment: "교감", repression: "제압" }[w.id]}</span>
         <span class="small9 pref ${known ? pref : ""}"> ${known ? PREF_KO[pref] : "선호도 미확인"}</span></span></button>`;
     }).join("");
-    this.open(`<h2>작업 지시</h2>${this.abnoHead()}
+    this.open(`<h2>작업 지시</h2>${this.abnoHead()}${whoRow}
       ${this.s.meltdown.active ? `<div class="small9 bad" style="margin-top:8px">클리포트 폭주 중 — 끝까지 마치면 진압됩니다. 성공률 −${MELTDOWN_RATE * 100}%p, 판정 구간·시간 감소, NE 피해 ×${MELTDOWN_DMG}</div>` : ""}
       <div class="small9 dim" style="margin:8px 0">PE-박스 1개마다 미니게임을 하고, 성공하면 <b>성공률 +${SKILL_BONUS * 100}%p</b>로 판정합니다. 미니게임에 실패하면 무조건 NE-박스입니다. 판정 구간은 작업 선호도로, 제한 시간은 절제로 정해집니다. NE-박스마다 ${a.info.basic ? dmg(ONE_SIN.work_damage.type) : "환상체의"} 피해를 받습니다. 예상 작업 시간 약 ${Math.round((t * ONE_SIN.pe_box_max) / 1000)}초 · 작업 중에는 격리실 안에서 자유롭게 움직일 수 있습니다.</div>
       <div class="works">${items}</div>
@@ -259,8 +285,9 @@ export default class UI {
     const s = this.s, G = s.G, dep = s.isDeployment(), en = s.dayEnergy, q = s.quota();
     this.open(`<h2>관제실 단말기</h2>
       <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 컨트롤 팀 ${1 + G.staff.length}/${DEPT_MAX}명 · 내일 기본 지급 ${lobBase(G.day + 1)} LOB (생존 등급 배율 적용)</div>
-      <div class="small9 ${dep ? "amber" : "dim"}" style="margin:4px 0 8px">${dep ? "배치 단계 — 오늘 첫 작업 전까지 고용·능력치 조정·해고를 할 수 있습니다." : "업무가 시작되어 인사 변경은 다음 날 배치 단계에서만 가능합니다."}</div>
+      <div class="small9 ${dep ? "amber" : "dim"}" style="margin:4px 0 8px">${dep ? "배치 단계 — 업무 개시(첫 작업 또는 아래 버튼) 전까지 고용·능력치 조정·해고를 할 수 있습니다. 자동 작업 직원은 업무 개시 후 움직입니다." : "업무가 시작되어 인사 변경은 다음 날 배치 단계에서만 가능합니다."}</div>
       <div class="col">
+        ${dep ? '<button class="btn wide" data-act="deploy">배치 종료 · 업무 개시</button>' : ""}
         <button class="btn wide" data-act="staff">인사 관리 (직원 구조)</button>
         <button class="btn wide" data-act="hire" ${dep && 1 + G.staff.length < DEPT_MAX ? "" : "disabled"}>직원 고용 (${HIRE_COST} LOB~)</button>
         <button class="btn wide" data-act="tryEnd" ${en >= q ? "" : "disabled"}>업무 종료 ${en >= q ? "" : `(${en}/${q})`}</button>
@@ -276,14 +303,14 @@ export default class UI {
         <div class="ranks">${this.ranksHtml(e.stats)}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div></div>
         <div class="col"><button class="btn small" data-act="upg" data-who="me">능력치 조정</button></div></div>`;
     const rows = G.staff.map((m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)} <span class="small9 dim">직원 등급 ${RANKS[employeeLevel(m.stats) - 1]} · ${m.hiredDay}일차 입사</span></div>
-        <div class="ranks">${this.ranksHtml(m.stats)}</div><div class="small9 dim">HP ${maxHp(m)} · SP ${maxSp(m)} · 휴게실 대기</div></div>
-        <div class="col"><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`).join("");
+        <div class="ranks">${this.ranksHtml(m.stats)}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div></div>
+        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`).join("");
     const empty = Math.max(0, DEPT_MAX - 1 - G.staff.length);
     this.open(`<h2>인사 관리</h2>
       <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · ${dep ? '<span class="amber">배치 단계</span>' : "업무 중 (조정 불가)"}</div>
       <h3>컨트롤 팀 <span class="small9 dim">${1 + G.staff.length}/${DEPT_MAX}</span></h3>
       <div class="staffList">${me}${rows}${empty ? `<div class="slotEmpty small9">빈 자리 ${empty} — ${dep ? '<button class="btn small" data-act="hire">직원 고용</button>' : "배치 단계에 고용 가능"}</div>` : ""}</div>
-      <div class="small9 dim" style="margin-top:6px">고용한 직원은 지금은 휴게실에서 대기합니다. 직접 작업하고 패닉에 빠지는 동료 AI는 다음 업데이트에서 추가됩니다.</div>
+      <div class="small9 dim" style="margin-top:6px">자동 작업을 켠 직원은 격리실이 비면(당신에게 먼저 7초 양보) 가장 성공률 높은 작업을 하러 갑니다. 격리실 단말기에서 직접 지시할 수도 있습니다. 패닉에 빠진 동료는 무기로 때려 정신력을 채우면 돌아옵니다.</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="control">뒤로</button></div>`, { wide: true });
   }
 
@@ -405,6 +432,7 @@ export default class UI {
         <tr><th>생존 직원</th><td>${sum.lob.alive}/${sum.lob.staff}</td><th>등급</th><td class="amber">${sum.lob.grade} (×${sum.lob.mult})</td></tr>
         <tr><th>기본 지급</th><td>${sum.lob.base}</td><th>탈출 감점</th><td>${sum.lob.penalty ? "−" + sum.lob.penalty : "없음"}</td></tr>
         <tr><th>획득</th><td class="lobTag">+${sum.lob.gained} LOB</td><th>보유</th><td class="lobTag">${sum.lob.total} LOB</td></tr></table>
+      ${sum.dead?.length ? `<div class="small9 bad">사망: ${sum.dead.map(esc).join(", ")} — 다시 돌아오지 않습니다.</div>` : ""}
       <div class="small9 dim">다음 날 업무 시작 전(배치 단계)에 관제실 단말기에서 직원 고용·능력치 조정에 쓸 수 있습니다.</div>
       <h3>스탯 성장 (오늘 작업분 적용)</h3>${gains ? `<table class="t"><tr><th>덕목</th><th>수치</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
       <h3>환상체 추출 투표</h3><div class="small9 dim">다음 환상체 후보는 아직 준비 중입니다. 후보가 추가되면 참가자 전원이 투표해 다음 날 들어올 환상체를 정합니다.</div>
