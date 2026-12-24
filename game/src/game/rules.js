@@ -1,9 +1,9 @@
-// Core rules modelled on the original game's employee/work systems (values tuned for this fan game).
+// Rules based on the original game's numbers (Lobotomy Corporation wiki). See docs/original_reference.md.
 export const STATS = [
-  { id: "fortitude",  ko: "용기", work: "instinct",   color: "#d0443e" },
-  { id: "prudence",   ko: "신중", work: "insight",    color: "#e8e6e0" },
-  { id: "temperance", ko: "자제", work: "attachment", color: "#a070d8" },
-  { id: "justice",    ko: "정의", work: "repression", color: "#4fc8d0" },
+  { id: "fortitude",  ko: "용기", work: "instinct",   color: "#d8443c", sub: "최대 HP" },
+  { id: "prudence",   ko: "신중", work: "insight",    color: "#f4f1e8", sub: "최대 SP" },
+  { id: "temperance", ko: "자제", work: "attachment", color: "#a070d8", sub: "성공률·작업속도" },
+  { id: "justice",    ko: "정의", work: "repression", color: "#4fc8d0", sub: "공격·이동속도" },
 ];
 export const WORKS = [
   { id: "instinct",   ko: "본능", stat: "fortitude" },
@@ -12,88 +12,113 @@ export const WORKS = [
   { id: "repression", ko: "억압", stat: "justice" },
 ];
 export const RANKS = ["I", "II", "III", "IV", "V", "EX"];
-export const PREF_KO = { high: "높음", common: "보통", low: "낮음" };
-export const PREF_RATE = { high: 0.65, common: 0.5, low: 0.35 };
+export const PREF_KO = { veryhigh: "매우 높음", high: "높음", common: "보통", low: "낮음", verylow: "매우 낮음" };
 export const RESULT_KO = { good: "좋음", normal: "보통", bad: "나쁨" };
+export const RISK_LV = { ZAYIN: 1, TETH: 2, HE: 3, WAW: 4, ALEPH: 5 };
 
 export const WEAPONS = {
-  baton:      { name: "진압봉", sprite: "w_baton",     type: "RED",   dmg: [3, 4], speed: "보통", range: "짧음", cooldown: 380 },
-  penitence:  { name: "참회",   sprite: "w_penitence", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", cooldown: 420, risk: "ZAYIN" },
+  baton:     { name: "진압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 6], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, req: {} },
+  penitence: { name: "참회", sprite: "w_penitence", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, req: {},
+               special: "공격 시 5% 확률로 정신력 10 회복 (용기 II 이상)" },
 };
 export const SUITS = {
-  standard:   { name: "기본 정장", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 } },
-  penitence:  { name: "참회",     resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, risk: "ZAYIN" },
+  standard:  { name: "기본 정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
+  penitence: { name: "참회", risk: "ZAYIN", resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, req: {},
+               special: "RED·BLACK 피해를 받을 때 5% 확률로 정신력 10 회복" },
 };
 export const GIFTS = {
-  penitence:  { name: "참회 (가시관)", slot: "모자", sp: 2, abnoRate: 0.10, abno: "one_sin" },
+  penitence: { name: "참회", slot: "모자", sp: 2, abnoRate: 0.10, abno: "one_sin" },
 };
 
-// stat value -> rank index (0 = I)
 export function rankIndex(v) {
   if (v >= 100) return 5; if (v >= 85) return 4; if (v >= 65) return 3; if (v >= 45) return 2; if (v >= 30) return 1; return 0;
 }
 export const rankOf = (v) => RANKS[rankIndex(v)];
+export const rankNum = (v) => Math.min(5, rankIndex(v) + 1); // EX counts as 5
 
-// employee level from the sum of the four stat ranks (I=1 ... V=5)
+// Agent level from the sum of virtue levels: 4→I, 6→II, 9→III, 12→IV, 16→V
 export function employeeLevel(stats) {
-  const sum = STATS.reduce((s, k) => s + rankIndex(stats[k.id]) + 1, 0);
-  return sum <= 6 ? 1 : sum <= 9 ? 2 : sum <= 12 ? 3 : sum <= 15 ? 4 : 5;
+  const sum = STATS.reduce((s, k) => s + rankNum(stats[k.id]), 0);
+  return sum >= 16 ? 5 : sum >= 12 ? 4 : sum >= 9 ? 3 : sum >= 6 ? 2 : 1;
 }
 
 export function maxHp(emp) { return Math.floor(emp.stats.fortitude); }
 export function maxSp(emp) { return Math.floor(emp.stats.prudence) + (emp.gift ? GIFTS[emp.gift].sp : 0); }
 
-// success chance of one PE-box
-export function successRate(emp, abno, abnoData, workId) {
-  const lv = employeeLevel(emp.stats);
-  const pref = abnoData.work_preference[workId][lv - 1];
-  let r = PREF_RATE[pref] + emp.stats.temperance * 0.002 + obsBonus(abno, abnoData).rate;
-  if (emp.gift && GIFTS[emp.gift].abno === abnoData.id) r += GIFTS[emp.gift].abnoRate;
-  return { rate: Math.max(0.05, Math.min(0.95, r)), pref };
+export function meetsReq(emp, req = {}) {
+  return Object.entries(req).every(([stat, lv]) => rankNum(emp.stats[stat]) >= lv);
+}
+export function reqText(req = {}) {
+  const e = Object.entries(req);
+  if (!e.length) return "없음";
+  return e.map(([s, lv]) => `${STATS.find((x) => x.id === s).ko} ${RANKS[lv - 1]} 이상`).join(", ");
 }
 
-// ms per PE-box
-export function tickMs(emp, abno, abnoData) {
-  const speed = obsBonus(abno, abnoData).speed;
-  return Math.max(260, Math.round(700 * (1 - emp.stats.temperance * 0.004) - speed * 8));
+// observation level = number of info sections fully unlocked (basic, preferences, tips, escape)
+export function infoSections(abno, data) {
+  const u = abno.info;
+  return [
+    !!u.basic,
+    WORKS.every((w) => u.pref[w.id]),
+    data.guidelines.every((_, i) => u.tips[i]),
+    !!u.escape,
+  ];
 }
-
-export function obsLevel(abno, abnoData) {
-  return abnoData.observation_thresholds.filter((t) => abno.works >= t).length;
-}
-export function obsBonus(abno, abnoData) {
-  const lv = obsLevel(abno, abnoData); let rate = 0, speed = 0;
-  for (const o of abnoData.observation_bonus) if (o.level <= lv) { rate += o.bonus.success_rate || 0; speed += o.bonus.work_speed || 0; }
+export function obsLevel(abno, data) { return infoSections(abno, data).filter(Boolean).length; }
+export function obsBonus(abno, data) {
+  const lv = obsLevel(abno, data); let rate = 0, speed = 0;
+  for (const o of data.observation_bonus) if (o.level <= lv) { rate += o.success_rate || 0; speed += o.work_speed || 0; }
   return { rate, speed };
 }
 
-export function resultOf(pe, abnoData) {
-  const o = abnoData.outcome;
+// success chance of one PE-box (preference % by agent level + 0.2% per Success Rate point + bonuses, cap 95%)
+export function successRate(emp, abno, data, workId) {
+  const lv = employeeLevel(emp.stats);
+  const [pref, base] = data.work_preference[workId][lv - 1];
+  let r = base + emp.stats.temperance * 0.002 + obsBonus(abno, data).rate;
+  if (emp.gift && GIFTS[emp.gift].abno === data.id) r += GIFTS[emp.gift].abnoRate;
+  return { rate: Math.max(0, Math.min(0.95, r)), pref, base };
+}
+
+// ms per box: base box speed × (1 + Work Speed% ) where Work Speed = temperance + observation bonus
+export function tickMs(emp, abno, data) {
+  const ws = emp.stats.temperance + obsBonus(abno, data).speed;
+  return Math.round(1000 / (data.box_speed * (1 + ws / 100)));
+}
+
+export function resultOf(pe, data) {
+  const o = data.outcome;
   return pe >= o.good[0] ? "good" : pe >= o.normal[0] ? "normal" : "bad";
 }
 
-// stat growth from one work (original: the work type trains its matching stat)
-export function statGain(workId, pe, result) {
-  const mult = result === "good" ? 1.2 : result === "normal" ? 1 : 0.6;
-  return +(pe * 0.25 * mult).toFixed(2);
+// stat experience from one work (exact original growth formula is hidden; this is an approximation).
+// Gains are applied at the end of the day, as in the original.
+export function statGain(pe, result, riskLv = 1) {
+  const mult = result === "good" ? 1.0 : result === "normal" ? 0.7 : 0.4;
+  return +(pe * 0.15 * mult * (0.8 + riskLv * 0.2)).toFixed(2);
 }
 
-export function damageTaken(emp, type, amount) {
-  const r = SUITS[emp.suit].resist[type] ?? 1;
-  return Math.round(amount * r * 10) / 10;
+export function damageTaken(emp, type, amount, attackerRisk = "ZAYIN") {
+  const suit = SUITS[emp.suit];
+  const diff = RISK_LV[suit.risk] - RISK_LV[attackerRisk];
+  const levelMul = { 4: 0.4, 3: 0.6, 2: 0.7, 1: 0.8, 0: 1, "-1": 1, "-2": 1.2, "-3": 1.5, "-4": 2 }[diff] ?? 1;
+  return Math.round(amount * (suit.resist[type] ?? 1) * levelMul * 10) / 10;
 }
 
-export function moveSpeed(emp) { return 54 + emp.stats.justice * 0.5; }
+// movement: original base 40 + 0.4 per Movement Speed point (scaled to this map's pixels)
+export function moveSpeed(emp) { return (40 + emp.stats.justice * 0.4) * 1.25; }
+// attack interval: weapon base / (1 + 0.87% per Attack Speed point)
+export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon].baseCd / (1 + emp.stats.justice * 0.0087)); }
 
-// panic type is decided by the highest stat (as in the original)
 export const PANIC = {
-  fortitude:  { ko: "살해 충동", desc: "통제를 잃고 무기를 마구 휘두른다." },
-  prudence:   { ko: "자해",     desc: "주저앉아 스스로를 해친다. 체력이 줄어든다." },
-  temperance: { ko: "배회",     desc: "넋이 나간 채 시설을 떠돈다." },
-  justice:    { ko: "파괴 충동", desc: "격리실로 달려가 문을 두드린다." },
+  fortitude:  { ko: "살해", desc: "공격 속도가 빨라지고 주변을 마구 공격한다." },
+  prudence:   { ko: "자살", desc: "제자리에서 떨다가 30~60초 뒤 스스로 목숨을 끊는다." },
+  temperance: { ko: "배회", desc: "빨라진 걸음으로 시설을 떠돌며 같은 방 직원의 정신을 갉아먹는다." },
+  justice:    { ko: "태업", desc: "격리실로 달려가 문을 부수려 한다." },
 };
 export function panicType(emp) {
-  return STATS.map((s) => s.id).reduce((a, b) => (emp.stats[b] > emp.stats[a] ? b : a), "fortitude");
+  return STATS.map((s) => s.id).reduce((a, b) => (rankNum(emp.stats[b]) > rankNum(emp.stats[a]) ? b : a), "fortitude");
 }
 
 export function quotaFor(day) { return 20 + (day - 1) * 10; }
+export function meltdownMax(day) { return 4 + Math.floor((day - 1) / 2); }

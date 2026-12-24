@@ -1,38 +1,45 @@
-// DOM UI layer: HUD, console menus, abnormality info, E.G.O, equipment, pause/settings, day end.
+// DOM UI layer: HUD, creation, console menus, abnormality info, E.G.O, equipment, settings, day end.
 import ONE_SIN from "../data/one_sin.json";
 import {
-  STATS, WORKS, PREF_KO, RESULT_KO, WEAPONS, SUITS, GIFTS, rankOf, employeeLevel, maxHp, maxSp,
-  successRate, tickMs, obsLevel, PANIC,
+  STATS, WORKS, PREF_KO, RESULT_KO, WEAPONS, SUITS, GIFTS, RANKS, rankOf, rankNum, employeeLevel, maxHp, maxSp,
+  successRate, tickMs, obsLevel, infoSections, PANIC, reqText, meetsReq, moveSpeed, attackCd,
 } from "../game/rules.js";
+import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
+import { KEY_LABELS, DEFAULT_KEYS } from "../game/save.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const dmgIcon = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
+const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
 const WORK_ICON = { instinct: "w_instinct", insight: "w_insight", attachment: "w_attachment", repression: "w_repression" };
+const keyName = (k) => ({ ESC: "Esc", SPACE: "Space", SHIFT: "Shift", CTRL: "Ctrl", TAB: "Tab", ENTER: "Enter" }[k] || k);
 
 export default class UI {
   constructor(scene) {
     this.s = scene;
     this.modalOpen = false;
-    $("pauseBtn").onclick = () => { scene.sfx("ui_click"); this.openPause(); };
+    this.capturing = null;
+    $("pauseBtn").onclick = () => { scene.sfx("ui_click", "ui"); this.openPause(); };
     $("modal").addEventListener("pointerdown", (e) => { if (e.target.id === "modal" && this.dismissable) this.close(); });
+    window.addEventListener("keydown", (e) => this.onKeyCapture(e), true);
   }
+
+  click() { this.s.sfx("ui_click", "ui"); }
 
   // ---------- HUD ----------
   renderHud() {
-    const G = this.s.G, e = G.employee, lv = employeeLevel(e.stats);
-    const hpM = maxHp(e), spM = maxSp(e);
+    const G = this.s.G; if (!G) return;
+    const e = G.employee, lv = employeeLevel(e.stats), hpM = maxHp(e), spM = maxSp(e);
     $("card").innerHTML = `
-      <div class="row"><span class="nm">${esc(e.name)}</span><span class="sp"></span><span class="lv">직원 등급 ${lv}</span></div>
-      <div class="stats">${STATS.map((s) => `<div><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(e.stats[s.id])}</b><span class="small9 dim">${Math.floor(e.stats[s.id])}</span></div>`).join("")}</div>
+      <div class="row"><span class="nm">${esc(e.name)}</span><span class="sp"></span><span class="lv">직원 등급 ${RANKS[lv - 1]}</span></div>
+      <div class="stats">${STATS.map((s) => `<div title="${s.sub}"><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(e.stats[s.id])}</b></div>`).join("")}</div>
       <div class="barRow"><span class="dim">HP</span><div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div><span class="small9">${Math.ceil(e.hp)}/${hpM}</span></div>
       <div class="barRow"><span class="dim">SP</span><div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div><span class="small9">${Math.ceil(e.sp)}/${spM}</span></div>
-      <div class="equip"><span>무기 <b class="amber">${WEAPONS[e.weapon].name}</b></span><span>방어구 <b class="amber">${SUITS[e.suit].name}</b></span>${e.gift ? `<span>기프트 <b class="amber">${GIFTS[e.gift].name}</b></span>` : ""}</div>`;
-    const q = this.s.quota(), en = this.s.dayEnergy, met = en >= q;
+      <div class="equip small9"><span>${WEAPONS[e.weapon].name}</span><span>${SUITS[e.suit].name}</span>${e.gift ? `<span>${GIFTS[e.gift].name}</span>` : ""}</div>`;
+    const q = this.s.quota(), en = this.s.dayEnergy, m = this.s.meltdown;
     $("topbar").innerHTML = `
-      <div class="row"><span class="day">${G.day}일차</span><span class="sp"></span><span class="small9 dim">${met ? "에너지 목표 달성 — 관제실에서 업무 종료 가능" : "에너지를 모으세요"}</span></div>
-      <div class="barRow" style="grid-template-columns:44px 1fr 60px"><span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9">${en} / ${q}</span></div>
-      <div class="barRow" style="grid-template-columns:44px 1fr 60px"><span class="small9 dim">클리포트</span><div class="bar qli"><i style="width:${(this.s.qliphoth.gauge / this.s.qliphoth.max) * 100}%"></i></div><span class="small9">폭주 Lv${this.s.qliphoth.level}</span></div>`;
+      <span class="day">${G.day}일차</span>
+      <span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9 ${en >= q ? "good" : ""}">${en}/${q}</span>
+      <span class="small9 dim">폭주 ${RANKS[Math.min(4, m.level - 1)] || m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div>`;
   }
 
   log(msg, cls = "") {
@@ -54,50 +61,55 @@ export default class UI {
     const r = $("result"); r.innerHTML = html; r.classList.remove("hidden");
     clearTimeout(this._rt); this._rt = setTimeout(() => r.classList.add("hidden"), ms);
   }
+  hideResult() { $("result").classList.add("hidden"); }
 
   // ---------- modal helpers ----------
-  open(html, { dismissable = true } = {}) {
-    $("modalBox").innerHTML = html;
+  open(html, { dismissable = true, wide = false } = {}) {
+    const box = $("modalBox");
+    box.classList.toggle("wide", wide);
+    box.innerHTML = html;
     $("modal").classList.remove("hidden");
     this.modalOpen = true; this.dismissable = dismissable;
-    const box = $("modalBox");
-    box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => { this.s.sfx("ui_click"); this.onAct(b.dataset.act, b.dataset); }));
-    const first = box.querySelector("button:not(:disabled), input"); first?.focus();
+    box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => { this.click(); this.onAct(b.dataset.act, b.dataset); }));
   }
   close() {
-    $("modal").classList.add("hidden"); this.modalOpen = false;
-    this.s.onModalClosed?.();
+    if (!this.dismissable && this.modalOpen) return;
+    this.forceClose();
   }
+  forceClose() { $("modal").classList.add("hidden"); this.modalOpen = false; this.capturing = null; }
 
   onAct(act, d) {
     const s = this.s;
     switch (act) {
-      case "close": return this.close();
+      case "close": return this.forceClose();
       case "work": return this.openWork();
-      case "doWork": this.close(); return s.startWork(d.id);
-      case "info": return this.openInfo(d.tab || "basic");
+      case "doWork": this.forceClose(); return s.startWork(d.id);
+      case "info": return this.openInfo();
+      case "unlock": s.unlockInfo(d.kind, d.key); return this.openInfo();
       case "ego": return this.openEgo();
       case "extract": s.extract(d.kind); return this.openEgo();
       case "equipOpen": return this.openEquip();
       case "equip": s.equip(d.slot, d.id); return this.openEquip();
       case "console": return this.openConsole();
-      case "resume": return this.close();
-      case "settings": return this.openSettings();
-      case "help": return this.openHelp();
+      case "settings": return this.openSettings(d.tab || "sound");
       case "pause": return this.openPause();
-      case "title": this.close(); return s.toTitle();
-      case "endDay": this.close(); return s.endDay();
-      case "nextDay": this.close(); return s.nextDay();
-      case "retry": this.close(); return s.retryDay();
+      case "emp": return this.openEmployee();
+      case "title": this.forceClose(); return s.toTitle();
+      case "endDay": this.forceClose(); return s.endDay();
+      case "nextDay": this.forceClose(); return s.nextDay();
+      case "retry": this.forceClose(); return s.retryDay();
+      case "rebind": this.capturing = d.key; return this.openSettings("keys");
+      case "resetKeys": s.settings.keys = { ...DEFAULT_KEYS }; s.applySettings(); return this.openSettings("keys");
     }
   }
 
   abnoHead() {
     const a = this.s.abno, lv = obsLevel(a, ONE_SIN);
+    const known = a.info.basic;
     return `<div class="abnoHead"><img src="assets/one_sin.png" alt="">
-      <div><div class="dim">${ONE_SIN.code} · <span class="zayin">${ONE_SIN.risk}</span> · 관찰 레벨 ${lv}</div>
+      <div><div class="dim">${ONE_SIN.code} · <span class="zayin">${ONE_SIN.risk}</span> · 관찰 레벨 ${["0", "I", "II", "III", "IV"][lv]}</div>
       <div style="font-size:15px">${ONE_SIN.name_ko}</div>
-      <div class="small9 dim">작업 피해 ${dmgIcon(ONE_SIN.work_damage.type)} ${ONE_SIN.work_damage.min}~${ONE_SIN.work_damage.max} · 최대 PE-박스 ${ONE_SIN.pe_box_max} · 고유 PE-박스 ${this.s.abno.uniquePE}</div></div></div>`;
+      <div class="small9 dim">${known ? `작업 피해 ${dmg(ONE_SIN.work_damage.type)} ${ONE_SIN.work_damage.min}~${ONE_SIN.work_damage.max} · 최대 PE-박스 ${ONE_SIN.pe_box_max} · ` : ""}고유 PE-박스 <b class="amber">${a.uniquePE}</b></div></div></div>`;
   }
 
   // ---------- containment console ----------
@@ -105,168 +117,251 @@ export default class UI {
     const cd = this.s.cooldownLeft();
     this.open(`<h2>격리실 단말기</h2>${this.abnoHead()}
       <div class="col" style="margin-top:10px">
-        <button class="btn wide" data-act="work" ${cd > 0 ? "disabled" : ""}>작업 지시${cd > 0 ? ` (정비 중 ${Math.ceil(cd / 1000)}초)` : ""}</button>
-        <button class="btn wide" data-act="info">환상체 정보</button>
+        <button class="btn wide" data-act="work" ${cd > 0 ? "disabled" : ""}>작업 지시${cd > 0 ? ` (작업 불가 ${Math.ceil(cd / 1000)}초)` : ""}</button>
+        <button class="btn wide" data-act="info">환상체 정보 (PE-박스로 해금)</button>
         <button class="btn wide" data-act="ego">E.G.O 추출</button>
         <button class="btn wide" data-act="close">닫기</button>
       </div>`);
   }
 
   openWork() {
-    const e = this.s.G.employee, a = this.s.abno;
-    const t = tickMs(e, a, ONE_SIN);
+    const e = this.s.G.employee, a = this.s.abno, t = tickMs(e, a, ONE_SIN);
     const items = WORKS.map((w) => {
       const { rate, pref } = successRate(e, a, ONE_SIN, w.id);
-      const known = a.discovered[w.id] || obsLevel(a, ONE_SIN) >= 2;
+      const known = a.info.pref[w.id];
       return `<button class="btn work" data-act="doWork" data-id="${w.id}"><img src="assets/ui/${WORK_ICON[w.id]}.png" alt="">
         <span><span>${w.ko} 작업</span><br><span class="pct">${known ? Math.round(rate * 100) + "%" : "??%"}</span>
-        <span class="small9 pref ${known ? pref : ""}"> 선호도 ${known ? PREF_KO[pref] : "미확인"}</span></span></button>`;
+        <span class="small9 pref ${known ? pref : ""}"> ${known ? PREF_KO[pref] : "선호도 미확인"}</span></span></button>`;
     }).join("");
     this.open(`<h2>작업 지시</h2>${this.abnoHead()}
-      <div class="small9 dim" style="margin:8px 0">성공률은 PE-박스 1개당 확률입니다. 실패한 박스마다 ${dmgIcon(ONE_SIN.work_damage.type)} 피해를 받습니다. 예상 작업 시간 약 ${((t * ONE_SIN.pe_box_max) / 1000).toFixed(1)}초.</div>
+      <div class="small9 dim" style="margin:8px 0">성공률은 PE-박스 1개당 확률입니다. NE-박스(실패)마다 ${a.info.basic ? dmg(ONE_SIN.work_damage.type) : "환상체의"} 피해를 받습니다. 예상 작업 시간 약 ${Math.round((t * ONE_SIN.pe_box_max) / 1000)}초 · 작업 중에는 격리실 안에서 자유롭게 움직일 수 있습니다.</div>
       <div class="works">${items}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`);
   }
 
-  // ---------- abnormality info (unlocks with observation level) ----------
-  openInfo(tab) {
-    const a = this.s.abno, lv = obsLevel(a, ONE_SIN), th = ONE_SIN.observation_thresholds;
-    const lock = (need) => `<i class="locked">관찰 레벨 ${need} 필요 (작업 ${th[need - 1]}회)</i>`;
-    const tabs = [["basic", "기본 정보"], ["pref", "작업 선호도"], ["guide", "관리 지침"], ["egoInfo", "E.G.O"], ["story", "기록"]];
-    let body = "";
-    if (tab === "basic") {
-      body = `<table class="t"><tr><th>분류</th><td>${ONE_SIN.code}</td><th>위험도</th><td class="zayin">${ONE_SIN.risk}</td></tr>
-        <tr><th>작업 피해</th><td>${dmgIcon(ONE_SIN.work_damage.type)} ${ONE_SIN.work_damage.min}~${ONE_SIN.work_damage.max}</td><th>최대 PE</th><td>${ONE_SIN.pe_box_max}</td></tr>
-        <tr><th>결과 구간</th><td colspan="3"><span class="good">좋음 ${ONE_SIN.outcome.good.join("~")}</span> · <span class="normal">보통 ${ONE_SIN.outcome.normal.join("~")}</span> · <span class="bad">나쁨 ${ONE_SIN.outcome.bad.join("~")}</span></td></tr>
-        <tr><th>탈출</th><td colspan="3">탈출하지 않는 환상체</td></tr></table>
-        <h3>관찰 보너스</h3><table class="t">${ONE_SIN.observation_bonus.map((o) => `<tr><td>Lv${o.level}</td><td>${o.bonus.success_rate ? `작업 성공률 +${o.bonus.success_rate * 100}%` : `작업 속도 +${o.bonus.work_speed}`}</td><td>${lv >= o.level ? '<span class="good">적용 중</span>' : `<span class="dim">작업 ${th[o.level - 1]}회</span>`}</td></tr>`).join("")}</table>`;
-    } else if (tab === "pref") {
-      const rows = WORKS.map((w) => `<tr><th>${w.ko}</th>${ONE_SIN.work_preference[w.id].map((p) => (a.discovered[w.id] || lv >= 2) ? `<td class="pref ${p}">${PREF_KO[p]}</td>` : `<td class="dim">?</td>`).join("")}</tr>`).join("");
-      body = `<table class="t"><tr><th>작업</th><th>I</th><th>II</th><th>III</th><th>IV</th><th>V</th></tr>${rows}</table>
-        <div class="small9 dim" style="margin-top:6px">직원 등급(I~V)별 선호도입니다. 해당 작업을 한 번 하거나 관찰 레벨 2가 되면 공개됩니다.</div>`;
-    } else if (tab === "guide") {
-      body = ONE_SIN.guidelines.map((g, i) => `<h3>관리 지침 ${i + 1}</h3><div>${lv >= i + 1 ? g : lock(i + 1)}</div>`).join("");
-    } else if (tab === "egoInfo") {
-      if (lv < 3) body = lock(3);
-      else {
-        const w = ONE_SIN.ego.weapon, su = ONE_SIN.ego.suit, gi = ONE_SIN.ego.gift;
-        body = `<div class="egoGrid">
-          <div class="egoCard"><img src="assets/penitence_weapon.png" alt=""><b>무기 · ${w.name}</b><span class="small9">${dmgIcon(w.type)} ${w.damage.join("~")} · 속도 보통 · 사거리 짧음</span><span class="small9 dim">추출 비용 PE ${w.cost}</span></div>
-          <div class="egoCard"><img src="assets/chars/penitence_short.png" alt=""><b>방어구 · ${su.name}</b><span class="small9">${Object.entries(su.resist).map(([k, v]) => `${dmgIcon(k)} ${v}`).join(" ")}</span><span class="small9 dim">추출 비용 PE ${su.cost}</span></div>
-          <div class="egoCard"><img src="assets/gift_penitence.png" alt=""><b>기프트 · ${gi.name}</b><span class="small9">모자 · 정신력 +${gi.bonus.sp} · 이 환상체 작업 성공률 +${gi.bonus.success_rate_self_abno * 100}%</span><span class="small9 dim">작업 시 ${gi.chance * 100}% 확률로 획득</span></div></div>`;
-      }
-    } else if (tab === "story") {
-      body = lv >= 4 ? `<div>${ONE_SIN.story}</div>` : lock(4);
-    }
+  // ---------- abnormality info: sections are bought with unique PE-boxes (original mechanic) ----------
+  openInfo() {
+    const a = this.s.abno, u = a.info, c = ONE_SIN.info_cost, lv = obsLevel(a, ONE_SIN);
+    const btn = (kind, key, cost) => `<button class="btn small" data-act="unlock" data-kind="${kind}" data-key="${key ?? ""}" ${a.uniquePE < cost ? "disabled" : ""}>해금 (PE ${cost})</button>`;
+    const basic = u.basic
+      ? `<table class="t"><tr><th>분류</th><td>${ONE_SIN.code}</td><th>위험도</th><td class="zayin">${ONE_SIN.risk}</td></tr>
+         <tr><th>작업 피해</th><td>${dmg(ONE_SIN.work_damage.type)} ${ONE_SIN.work_damage.min}~${ONE_SIN.work_damage.max}</td><th>최대 PE</th><td>${ONE_SIN.pe_box_max}</td></tr>
+         <tr><th>결과 구간</th><td colspan="3"><span class="good">좋음 ${ONE_SIN.outcome.good.join("~")}</span> · <span class="normal">보통 ${ONE_SIN.outcome.normal.join("~")}</span> · <span class="bad">나쁨 ${ONE_SIN.outcome.bad.join("~")}</span></td></tr></table>`
+      : `<div class="row"><span class="locked">기본 정보</span><span class="sp"></span>${btn("basic", "", c.basic)}</div>`;
+    const prefRows = WORKS.map((w) => u.pref[w.id]
+      ? `<tr><th>${w.ko}</th>${ONE_SIN.work_preference[w.id].map(([p, r]) => `<td class="pref ${p}">${PREF_KO[p]}<br>${Math.round(r * 100)}%</td>`).join("")}</tr>`
+      : `<tr><th>${w.ko}</th><td colspan="5">${btn("pref", w.id, c.pref_each)}</td></tr>`).join("");
+    const tips = ONE_SIN.guidelines.map((g, i) => `<div class="tip"><b>${i + 1}</b> ${u.tips[i] ? g : btn("tips", i, c.tips_each)}</div>`).join("");
+    const escape = u.escape ? `<div>클리포트 카운터: <b>없음</b> · <span class="good">탈출하지 않는 환상체</span></div>` : `<div class="row"><span class="locked">탈출 정보</span><span class="sp"></span>${btn("escape", "", c.escape)}</div>`;
+    const obs = ONE_SIN.observation_bonus.map((o) => `<tr><td>${["", "I", "II", "III", "IV"][o.level]}</td><td>${o.success_rate ? `성공률 +${o.success_rate * 100}%` : `작업 속도 +${o.work_speed}`}</td><td>${o.unlock ? { gift: "기프트 해금", suit: "방어구 해금", weapon: "무기 해금" }[o.unlock] : "-"}</td><td>${lv >= o.level ? '<span class="good">달성</span>' : ""}</td></tr>`).join("");
+    const story = ONE_SIN.story.map((s) => lv >= s.obs ? `<p>${s.text}</p>` : `<p class="locked">관찰 레벨 ${["", "I", "II", "III", "IV"][s.obs]}에서 열람 가능</p>`).join("");
     this.open(`<h2>환상체 정보</h2>${this.abnoHead()}
-      <div class="tabs" style="margin-top:8px">${tabs.map(([k, n]) => `<button class="btn small ${k === tab ? "on" : ""}" data-act="info" data-tab="${k}">${n}</button>`).join("")}</div>
-      ${body}
-      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`);
+      <div class="small9 dim" style="margin:6px 0">원작처럼 고유 PE-박스를 써서 정보를 해금합니다. 해금한 항목 수에 따라 관찰 레벨이 오릅니다.</div>
+      <h3>기본 정보</h3>${basic}
+      <h3>작업 선호도 <span class="small9 dim">(직원 등급별)</span></h3><table class="t"><tr><th></th><th>I</th><th>II</th><th>III</th><th>IV</th><th>V</th></tr>${prefRows}</table>
+      <h3>관리 지침</h3>${tips}
+      <h3>탈출 정보</h3>${escape}
+      <h3>관찰 레벨 보너스</h3><table class="t">${obs}</table>
+      <h3>기록</h3><div class="small9 story">${story}</div>
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`, { wide: true });
   }
 
-  // ---------- E.G.O extraction ----------
+  // ---------- E.G.O extraction: needs only unique PE-boxes ----------
   openEgo() {
-    const a = this.s.abno, lv = obsLevel(a, ONE_SIN), e = ONE_SIN.ego;
-    const card = (kind, img, title, desc, cost) => {
-      const done = a.extracted[kind];
-      const can = lv >= 3 && !done && a.uniquePE >= cost;
+    const a = this.s.abno, e = ONE_SIN.ego, st = this.s.G.stock, emp = this.s.G.employee;
+    const card = (kind, img, title, desc, cfg, have) => {
+      const full = have >= cfg.stock, can = !full && a.uniquePE >= cfg.cost;
       return `<div class="egoCard"><img src="${img}" alt=""><b>${title}</b><span class="small9">${desc}</span>
-        <button class="btn small" data-act="extract" data-kind="${kind}" ${can ? "" : "disabled"}>${done ? "추출 완료" : `추출 (PE ${cost})`}</button></div>`;
+        <span class="small9 dim">장착 조건: ${reqText(cfg.req)}${meetsReq(emp, cfg.req) ? "" : ' <span class="bad">(미충족)</span>'}</span>
+        <span class="small9 dim">보유 ${have}/${cfg.stock}</span>
+        <button class="btn small" data-act="extract" data-kind="${kind}" ${can ? "" : "disabled"}>${full ? "최대 보유" : `추출 (PE ${cfg.cost})`}</button></div>`;
     };
     this.open(`<h2>E.G.O 추출</h2>${this.abnoHead()}
-      ${lv < 3 ? `<div class="small9 bad" style="margin:8px 0">관찰 레벨 3부터 추출할 수 있습니다. (작업 ${ONE_SIN.observation_thresholds[2]}회)</div>` : `<div class="small9 dim" style="margin:8px 0">고유 PE-박스는 이 환상체 작업으로 모입니다. 추출한 장비는 '장비' 메뉴에서 장착하세요.</div>`}
+      <div class="small9 dim" style="margin:8px 0">고유 PE-박스만 있으면 추출할 수 있습니다. 추출한 장비는 '장비' 창에서 장착하세요.</div>
       <div class="egoGrid">
-        ${card("weapon", "assets/penitence_weapon.png", `무기 · ${e.weapon.name}`, `${dmgIcon(e.weapon.type)} ${e.weapon.damage.join("~")}`, e.weapon.cost)}
-        ${card("suit", "assets/chars/penitence_short.png", `방어구 · ${e.suit.name}`, `${dmgIcon("WHITE")} ${e.suit.resist.WHITE} · ${dmgIcon("RED")} ${e.suit.resist.RED}`, e.suit.cost)}
+        ${card("weapon", "assets/penitence_weapon.png", `무기 · ${e.weapon.name}`, `${dmg(e.weapon.type)} ${e.weapon.damage.join("~")} · ${e.weapon.speed} · ${e.weapon.range}<br>${e.weapon.special}`, e.weapon, st.weapons.penitence)}
+        ${card("suit", this.s.lookURL("penitence"), `방어구 · ${e.suit.name}`, `${Object.entries(e.suit.resist).map(([k, v]) => `${dmg(k)} ${v}`).join(" ")}<br>${e.suit.special}`, e.suit, st.suits.penitence)}
+        <div class="egoCard"><img src="assets/gift_penitence.png" alt=""><b>기프트 · ${e.gift.name}</b><span class="small9">${e.gift.slot} · 정신력 +${e.gift.bonus.sp} · 이 환상체 작업 성공률 +${e.gift.bonus.success_rate_self_abno * 100}%</span><span class="small9 dim">추출 불가 — 작업을 마칠 때 ${e.gift.chance * 100}% 확률로 획득</span></div>
       </div>
-      <div class="row" style="margin-top:8px"><button class="btn small" data-act="equipOpen">장비 관리</button><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`);
+      <div class="row" style="margin-top:8px"><button class="btn small" data-act="equipOpen">장비 관리</button><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`, { wide: true });
   }
 
   openEquip() {
-    const e = this.s.G.employee;
-    const wRows = e.owned.weapons.map((id) => { const w = WEAPONS[id]; return `<tr><td>${w.name}</td><td>${dmgIcon(w.type)} ${w.dmg.join("~")}</td><td>${e.weapon === id ? '<span class="good">장착 중</span>' : `<button class="btn small" data-act="equip" data-slot="weapon" data-id="${id}">장착</button>`}</td></tr>`; }).join("");
-    const sRows = e.owned.suits.map((id) => { const su = SUITS[id]; return `<tr><td>${su.name}</td><td>${Object.entries(su.resist).map(([k, v]) => `${k[0]} ${v}`).join(" · ")}</td><td>${e.suit === id ? '<span class="good">장착 중</span>' : `<button class="btn small" data-act="equip" data-slot="suit" data-id="${id}">장착</button>`}</td></tr>`; }).join("");
+    const G = this.s.G, e = G.employee;
+    const wList = ["baton", ...(G.stock.weapons.penitence ? ["penitence"] : [])];
+    const sList = ["standard", ...(G.stock.suits.penitence ? ["penitence"] : [])];
+    const row = (slot, id, it, stats) => {
+      const ok = meetsReq(e, it.req), on = e[slot] === id;
+      return `<tr><td>${it.name}</td><td>${stats}</td><td class="small9">${reqText(it.req)}</td><td>${on ? '<span class="good">장착 중</span>' : `<button class="btn small" data-act="equip" data-slot="${slot}" data-id="${id}" ${ok ? "" : "disabled"}>장착</button>`}</td></tr>`;
+    };
     this.open(`<h2>장비</h2>
-      <h3>무기</h3><table class="t"><tr><th>이름</th><th>피해</th><th></th></tr>${wRows}</table>
-      <h3>방어구</h3><table class="t"><tr><th>이름</th><th>저항 (R·W·B·P, 낮을수록 강함)</th><th></th></tr>${sRows}</table>
-      <h3>기프트</h3><div class="small9">${e.gift ? `${GIFTS[e.gift].name} — 정신력 +${GIFTS[e.gift].sp}, 관련 환상체 작업 성공률 +${GIFTS[e.gift].abnoRate * 100}%` : '<span class="dim">없음 — 환상체 작업 중 낮은 확률로 얻습니다.</span>'}</div>
+      <h3>무기</h3><table class="t"><tr><th>이름</th><th>피해</th><th>조건</th><th></th></tr>${wList.map((id) => row("weapon", id, WEAPONS[id], `${dmg(WEAPONS[id].type)} ${WEAPONS[id].dmg.join("~")}`)).join("")}</table>
+      <h3>방어구</h3><table class="t"><tr><th>이름</th><th>R · W · B · P</th><th>조건</th><th></th></tr>${sList.map((id) => row("suit", id, SUITS[id], Object.values(SUITS[id].resist).join(" · "))).join("")}</table>
+      <h3>기프트</h3><div class="small9">${e.gift ? `${GIFTS[e.gift].name} (${GIFTS[e.gift].slot}) — 정신력 +${GIFTS[e.gift].sp}, 관련 환상체 작업 성공률 +${GIFTS[e.gift].abnoRate * 100}%` : '<span class="dim">없음 — 관찰 레벨 I 이상인 환상체 작업을 마칠 때 확률로 얻습니다.</span>'}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="close">닫기</button></div>`);
   }
 
-  // ---------- pause / settings / help ----------
+  // ---------- employee info ----------
+  openEmployee() {
+    const G = this.s.G, e = G.employee, lv = employeeLevel(e.stats);
+    const rows = STATS.map((s) => {
+      const pend = G.pendingGains[s.id] || 0;
+      return `<tr><th style="color:${s.color}">${s.ko}</th><td>${rankOf(e.stats[s.id])}</td><td>${Math.floor(e.stats[s.id])}</td><td class="small9 dim">${s.sub}</td><td class="good">${pend ? `+${pend.toFixed(1)}` : ""}</td></tr>`;
+    }).join("");
+    const suit = SUITS[e.suit];
+    this.open(`<h2>직원 정보</h2>
+      <div class="abnoHead"><img src="${this.s.lookURL()}" alt=""><div><div style="font-size:15px">${esc(e.name)}</div><div class="amber">직원 등급 ${RANKS[lv - 1]}</div></div></div>
+      <h3>덕목</h3><table class="t"><tr><th></th><th>등급</th><th>수치</th><th>영향</th><th>오늘 성장(퇴근 시 적용)</th></tr>${rows}</table>
+      <h3>세부 능력치</h3><table class="t">
+        <tr><th>최대 HP</th><td>${maxHp(e)}</td><th>최대 SP</th><td>${maxSp(e)}</td></tr>
+        <tr><th>작업 성공률</th><td>+${(e.stats.temperance * 0.2).toFixed(1)}%</td><th>작업 속도</th><td>+${Math.floor(e.stats.temperance)}%</td></tr>
+        <tr><th>공격 간격</th><td>${(attackCd(e) / 1000).toFixed(2)}초</td><th>이동 속도</th><td>${(40 + e.stats.justice * 0.4).toFixed(1)}</td></tr></table>
+      <h3>장비</h3><table class="t"><tr><th>무기</th><td>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</td></tr>
+        <tr><th>방어구</th><td>${suit.name} · ${Object.entries(suit.resist).map(([k, v]) => `${k[0]} ${v}`).join(" · ")}</td></tr>
+        <tr><th>기프트</th><td>${e.gift ? GIFTS[e.gift].name : "없음"}</td></tr></table>
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="close">닫기</button></div>`);
+  }
+
+  // ---------- pause / settings ----------
   openPause() {
-    this.open(`<h2>일시정지</h2><div class="col">
-      <button class="btn wide" data-act="resume">계속하기</button>
+    this.open(`<h2>메뉴</h2><div class="col">
+      <button class="btn wide" data-act="close">계속하기</button>
+      <button class="btn wide" data-act="emp">직원 정보</button>
       <button class="btn wide" data-act="equipOpen">장비</button>
       <button class="btn wide" data-act="settings">설정</button>
-      <button class="btn wide" data-act="help">조작법</button>
-      <button class="btn wide" data-act="title">타이틀로 (진행은 자동 저장)</button></div>
-      <div class="small9 dim" style="margin-top:8px">멀티플레이 중에는 일시정지해도 게임이 멈추지 않을 예정입니다.</div>`);
+      <button class="btn wide" data-act="title">타이틀로 (진행은 자동 저장)</button></div>`);
   }
 
-  openSettings() {
+  openSettings(tab) {
     const st = this.s.settings;
-    this.open(`<h2>설정</h2><div class="col">
-      <div class="slider"><span>전체 음량</span><input id="setMaster" type="range" min="0" max="100" value="${Math.round(st.master * 100)}"><span id="vMaster">${Math.round(st.master * 100)}</span></div>
-      <div class="slider"><span>효과음</span><input id="setSfx" type="range" min="0" max="100" value="${Math.round(st.sfx * 100)}"><span id="vSfx">${Math.round(st.sfx * 100)}</span></div>
-      <div class="slider"><span>화면 배율</span><select id="setZoom">${["auto", "2", "3", "4", "5"].map((z) => `<option value="${z}" ${st.zoom === z ? "selected" : ""}>${z === "auto" ? "자동" : z + "배"}</option>`).join("")}</select><span></span></div>
-      </div><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="pause">뒤로</button></div>`);
-    const upd = () => {
-      st.master = $("setMaster").value / 100; st.sfx = $("setSfx").value / 100; st.zoom = $("setZoom").value;
-      $("vMaster").textContent = $("setMaster").value; $("vSfx").textContent = $("setSfx").value;
-      this.s.applySettings();
-    };
-    ["setMaster", "setSfx", "setZoom"].forEach((id) => $(id).addEventListener("input", upd));
-    $("setSfx").addEventListener("change", () => this.s.sfx("pe_success"));
+    const tabs = [["sound", "소리"], ["screen", "화면"], ["keys", "조작"], ["game", "게임"]];
+    const slider = (id, label, v) => `<div class="slider"><span>${label}</span><input id="${id}" type="range" min="0" max="100" value="${Math.round(v * 100)}"><span id="${id}V">${Math.round(v * 100)}</span></div>`;
+    const check = (id, label, v, hint = "") => `<label class="check"><input id="${id}" type="checkbox" ${v ? "checked" : ""}><span>${label}${hint ? `<br><span class="small9 dim">${hint}</span>` : ""}</span></label>`;
+    let body = "";
+    if (tab === "sound") body = slider("sMaster", "전체 음량", st.master) + slider("sSfx", "효과음", st.sfx) + slider("sUi", "UI 소리", st.ui);
+    if (tab === "screen") body = `<div class="slider"><span>화면 배율</span><select id="sZoom">${["auto", "2", "3", "4", "5"].map((z) => `<option value="${z}" ${st.zoom === z ? "selected" : ""}>${z === "auto" ? "자동" : z + "배"}</option>`).join("")}</select><span></span></div>`
+      + check("sShake", "화면 흔들림", st.shake) + check("sDmg", "피해 숫자 표시", st.damageNumbers)
+      + `<button class="btn small" id="sFull">전체 화면 전환</button>`;
+    if (tab === "keys") body = `<table class="t keys">${Object.keys(KEY_LABELS).map((k) => `<tr><th>${KEY_LABELS[k]}</th><td><kbd>${this.capturing === k ? "키를 누르세요…" : keyName(st.keys[k])}</kbd></td><td><button class="btn small" data-act="rebind" data-key="${k}">변경</button></td></tr>`).join("")}
+        <tr><th>기본 공격</th><td colspan="2"><select id="sAtk"><option value="left" ${st.attackButton === "left" ? "selected" : ""}>마우스 왼쪽</option><option value="right" ${st.attackButton === "right" ? "selected" : ""}>마우스 오른쪽</option></select></td></tr></table>`
+      + check("sArrows", "방향키로도 이동", st.arrows) + `<button class="btn small" data-act="resetKeys">기본값으로</button>`;
+    if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.");
+    this.open(`<h2>설정</h2><div class="tabs">${tabs.map(([k, n]) => `<button class="btn small ${k === tab ? "on" : ""}" data-act="settings" data-tab="${k}">${n}</button>`).join("")}</div>
+      <div class="col">${body}</div>
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="pause">뒤로</button></div>`);
+    const bind = (id, fn, ev = "input") => { const el = $(id); if (el) el.addEventListener(ev, () => { fn(el); this.s.applySettings(); }); };
+    bind("sMaster", (el) => { st.master = el.value / 100; $("sMasterV").textContent = el.value; });
+    bind("sSfx", (el) => { st.sfx = el.value / 100; $("sSfxV").textContent = el.value; });
+    bind("sUi", (el) => { st.ui = el.value / 100; $("sUiV").textContent = el.value; });
+    bind("sZoom", (el) => { st.zoom = el.value; });
+    bind("sShake", (el) => { st.shake = el.checked; }, "change");
+    bind("sDmg", (el) => { st.damageNumbers = el.checked; }, "change");
+    bind("sArrows", (el) => { st.arrows = el.checked; }, "change");
+    bind("sAtk", (el) => { st.attackButton = el.value; }, "change");
+    bind("sSolo", (el) => { st.soloPanicRecover = el.checked; }, "change");
+    const f = $("sFull"); if (f) f.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* refused */ } };
   }
 
-  openHelp() {
-    this.open(`<h2>조작법</h2><div class="keys">
-      <kbd>WASD / 방향키</kbd><span>이동</span><kbd>E / 클릭</kbd><span>상호작용 (단말기, 업무 종료)</span>
-      <kbd>Space</kbd><span>무기 휘두르기</span><kbd>I</kbd><span>장비</span><kbd>Esc</kbd><span>메뉴 / 창 닫기</span></div>
-      <h3>업무 흐름</h3><div class="small9">격리실 앞 단말기에서 작업을 지시하면 PE-박스를 모아 에너지가 쌓입니다. 하루 목표 에너지를 채우면 관제실 단말기에서 업무를 종료할 수 있습니다. 작업 종류마다 대응하는 스탯이 성장합니다: 본능→용기, 통찰→신중, 애착→자제, 억압→정의.</div>
-      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="pause">뒤로</button></div>`);
+  onKeyCapture(e) {
+    if (!this.capturing) return;
+    e.preventDefault(); e.stopPropagation();
+    let k = e.key.length === 1 ? e.key.toUpperCase() : { Escape: "ESC", " ": "SPACE", Shift: "SHIFT", Control: "CTRL", Tab: "TAB", Enter: "ENTER" }[e.key];
+    if (e.code && /^Key[A-Z]$/.test(e.code)) k = e.code.slice(3);
+    if (e.code && /^Digit\d$/.test(e.code)) k = e.code.slice(5);
+    if (!k || !/^([A-Z0-9]|ESC|SPACE|SHIFT|CTRL|TAB|ENTER)$/.test(k)) return;
+    const st = this.s.settings, key = this.capturing;
+    for (const other of Object.keys(st.keys)) if (other !== key && st.keys[other] === k) st.keys[other] = st.keys[key]; // swap on conflict
+    st.keys[key] = k; this.capturing = null;
+    this.s.applySettings(); this.openSettings("keys");
   }
 
   // ---------- day end / death ----------
   openDayEnd(sum) {
-    const gains = STATS.map((s) => sum.gains[s.id] ? `<tr><td>${s.ko}</td><td>+${sum.gains[s.id].toFixed(1)}</td><td>${rankOf(this.s.G.employee.stats[s.id])}</td></tr>` : "").join("");
+    const gains = STATS.map((s) => sum.gains[s.id] ? `<tr><td>${s.ko}</td><td>${Math.floor(sum.before[s.id])} → ${Math.floor(sum.after[s.id])}</td><td>${rankOf(sum.before[s.id])} → ${rankOf(sum.after[s.id])}</td></tr>` : "").join("");
     this.open(`<h2>${sum.day}일차 업무 종료</h2>
       <table class="t"><tr><th>모은 에너지</th><td>${sum.energy} / ${sum.quota}</td></tr><tr><th>작업 횟수</th><td>${sum.works}</td></tr>
       <tr><th>결과</th><td><span class="good">좋음 ${sum.results.good}</span> · <span class="normal">보통 ${sum.results.normal}</span> · <span class="bad">나쁨 ${sum.results.bad}</span></td></tr></table>
-      <h3>스탯 성장</h3>${gains ? `<table class="t"><tr><th>스탯</th><th>증가</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
+      <h3>스탯 성장 (오늘 작업분 적용)</h3>${gains ? `<table class="t"><tr><th>덕목</th><th>수치</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
       <h3>환상체 추출 투표</h3><div class="small9 dim">다음 환상체 후보는 아직 준비 중입니다. 후보가 추가되면 참가자 전원이 투표해 다음 날 들어올 환상체를 정합니다.</div>
       <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="nextDay">${sum.day + 1}일차 출근</button></div>`, { dismissable: false });
   }
 
-  openDeath() {
-    this.open(`<h2 class="bad">직원 사망</h2><div>${esc(this.s.G.employee.name)} 직원이 근무 중 사망했습니다.</div>
-      <div class="small9 dim" style="margin-top:6px">오늘 하루를 처음부터 다시 시작합니다. (그날 얻은 것은 사라집니다)</div>
+  openDeath(reason) {
+    this.open(`<h2 class="bad">직원 사망</h2><div>${esc(this.s.G.employee.name)} 직원이 ${reason || "근무 중"} 사망했습니다.</div>
+      <div class="small9 dim" style="margin-top:6px">원작처럼 하루를 처음부터 다시 시작합니다. (그날 얻은 PE-박스·기프트·성장은 사라집니다)</div>
       <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="retry">하루 다시 시작</button></div>`, { dismissable: false });
   }
 
-  // ---------- title / create ----------
+  // ---------- title / creation ----------
   showTitle(hasSave, onContinue, onNew) {
     $("title").classList.remove("hidden"); $("hud").classList.add("hidden");
     const b = $("titleBtns");
     b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button>`;
-    if (hasSave) $("tCont").onclick = () => { this.s.sfx("ui_click"); onContinue(); };
-    $("tNew").onclick = () => { this.s.sfx("ui_click"); onNew(); };
+    if (hasSave) $("tCont").onclick = () => { this.click(); onContinue(); };
+    $("tNew").onclick = () => { this.click(); onNew(); };
   }
   hideTitle() { $("title").classList.add("hidden"); $("hud").classList.remove("hidden"); }
 
   openCreate(onDone) {
-    let hair = "short";
-    this.open(`<h2>신입 직원 등록</h2>
-      <div class="col"><label>이름<input id="cName" type="text" maxlength="12" placeholder="직원 이름" value="신입 직원"></label>
-      <div>머리 모양</div><div class="hairs">${["short", "side", "long"].map((h) => `<button class="btn ${h === hair ? "on" : ""}" data-hair="${h}"><img src="assets/chars/standard_${h}.png" alt=""></button>`).join("")}</div>
-      <div class="small9 dim">기본 스탯: 용기 20 · 신중 20 · 자제 18 · 정의 17 (모두 I등급)</div>
-      <button class="btn wide" id="cGo">입사</button></div>`, { dismissable: false });
-    document.querySelectorAll("[data-hair]").forEach((b) => b.addEventListener("click", () => {
-      hair = b.dataset.hair; this.s.sfx("ui_click");
-      document.querySelectorAll("[data-hair]").forEach((x) => x.classList.toggle("on", x === b));
-    }));
-    $("cGo").onclick = () => { const n = $("cName").value.trim() || "신입 직원"; this.close(); onDone(n, hair); };
+    const look = defaultLook();
+    const POOL = 80, MIN = 15, MAX = 45;
+    let mode = "alloc", rolls = 0;
+    let stats = { fortitude: 20, prudence: 20, temperance: 20, justice: 20 };
+    const roll = () => { const d = () => 1 + Math.floor(Math.random() * 10); STATS.forEach((s) => { stats[s.id] = 12 + d() + d(); }); rolls++; };
+    const used = () => STATS.reduce((a, s) => a + stats[s.id], 0);
+
+    const swatches = (key, list) => `<div class="sw">${list.map((c) => `<button class="swatch ${look[key] === c ? "on" : ""}" data-k="${key}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`;
+    const choices = (key, list) => `<div class="choices">${list.map((o) => `<button class="btn small ${look[key] === o.id ? "on" : ""}" data-k="${key}" data-v="${o.id}">${o.ko}</button>`).join("")}</div>`;
+
+    const render = () => {
+      const lv = employeeLevel(stats);
+      const statRows = STATS.map((s) => `<div class="statRow"><span style="color:${s.color}">${s.ko}</span>
+        ${mode === "alloc" ? `<button class="btn small" data-st="${s.id}" data-d="-5">-5</button><button class="btn small" data-st="${s.id}" data-d="-1">-</button>` : ""}
+        <b>${stats[s.id]}</b><span class="rk">${rankOf(stats[s.id])}</span>
+        ${mode === "alloc" ? `<button class="btn small" data-st="${s.id}" data-d="1">+</button><button class="btn small" data-st="${s.id}" data-d="5">+5</button>` : ""}
+        <span class="small9 dim">${s.sub}</span></div>`).join("");
+      this.open(`<h2>신입 직원 등록</h2>
+        <div class="create">
+          <div class="col">
+            <div class="row"><img class="bigPrev" src="${previewURL(look, "standard", null, 8)}" alt="미리보기"><div class="col sp">
+              <label>이름<input id="cName" type="text" maxlength="12" value="${esc(this._name || "신입 직원")}"></label>
+              <button class="btn small" id="cRand">외형 무작위</button></div></div>
+            <div>머리 모양</div>${choices("hair", HAIR_STYLES)}
+            <div>머리 색</div>${swatches("hairColor", HAIR_COLORS)}<input id="cHairPick" type="color" value="${look.hairColor}" aria-label="머리 색 직접 고르기">
+            <div>피부</div>${swatches("skin", SKIN_TONES)}
+            <div>눈 모양</div>${choices("eyes", EYE_TYPES)}
+            <div>눈 색</div>${swatches("eyeColor", EYE_COLORS)}
+            <div>입</div>${choices("mouth", MOUTHS)}
+            <label class="check"><input id="cBlush" type="checkbox" ${look.blush ? "checked" : ""}><span>볼터치</span></label>
+          </div>
+          <div class="col">
+            <div class="tabs"><button class="btn small ${mode === "alloc" ? "on" : ""}" id="mAlloc">포인트 배분</button><button class="btn small ${mode === "dice" ? "on" : ""}" id="mDice">주사위</button></div>
+            <div class="small9 dim">${mode === "alloc" ? `총 ${POOL} 포인트를 나눕니다 (각 ${MIN}~${MAX}). 남은 포인트 <b class="${POOL - used() === 0 ? "good" : "amber"}">${POOL - used()}</b>` : `각 덕목 = 12 + 10면체 주사위 2개. 굴린 횟수 ${rolls}`}</div>
+            ${statRows}
+            ${mode === "dice" ? '<button class="btn wide" id="cRoll">주사위 굴리기</button>' : ""}
+            <table class="t"><tr><th>직원 등급</th><td>${RANKS[lv - 1]}</td><th>HP / SP</th><td>${stats.fortitude} / ${stats.prudence}</td></tr></table>
+            <div class="small9 dim">등급 기준(원작): 30 II · 45 III · 65 IV · 85 V</div>
+            <button class="btn wide" id="cGo" ${mode === "alloc" && used() !== POOL ? "disabled" : ""}>입사</button>
+          </div>
+        </div>`, { dismissable: false, wide: true });
+      const box = $("modalBox");
+      box.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => { this.click(); look[b.dataset.k] = b.dataset.v; keepName(); render(); });
+      box.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => {
+        this.click(); const id = b.dataset.st, dlt = +b.dataset.d;
+        const nv = Math.max(MIN, Math.min(MAX, stats[id] + dlt));
+        const room = POOL - used() + stats[id];
+        stats[id] = Math.min(nv, room); keepName(); render();
+      });
+      const keepName = () => { this._name = $("cName")?.value ?? this._name; };
+      $("cRand").onclick = () => { this.click(); Object.assign(look, randomLook()); keepName(); render(); };
+      $("cHairPick").oninput = (e) => { look.hairColor = e.target.value; keepName(); render(); };
+      $("cBlush").onchange = (e) => { look.blush = e.target.checked; keepName(); render(); };
+      $("mAlloc").onclick = () => { this.click(); mode = "alloc"; stats = { fortitude: 20, prudence: 20, temperance: 20, justice: 20 }; keepName(); render(); };
+      $("mDice").onclick = () => { this.click(); mode = "dice"; if (!rolls) roll(); keepName(); render(); };
+      const r = $("cRoll"); if (r) r.onclick = () => { this.s.sfx("pe_success", "ui"); roll(); keepName(); render(); };
+      $("cGo").onclick = () => { const n = ($("cName").value || "").trim() || "신입 직원"; this.forceClose(); onDone(n, { ...look }, { ...stats }); };
+    };
+    render();
   }
 
   panicText(type) { return `${PANIC[type].ko}: ${PANIC[type].desc}`; }

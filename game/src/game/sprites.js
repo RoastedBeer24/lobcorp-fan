@@ -1,0 +1,101 @@
+// Composes the 13x15 employee sprite at runtime from parts, so appearance can be customised freely.
+const W = 13, H = 15;
+
+export const HAIR_STYLES = [
+  { id: "short", ko: "짧은 머리" }, { id: "side", ko: "옆 가르마" }, { id: "long", ko: "긴 머리" },
+  { id: "bob", ko: "단발" }, { id: "pony", ko: "포니테일" }, { id: "twin", ko: "양갈래" },
+  { id: "buzz", ko: "짧게 민 머리" }, { id: "bald", ko: "민머리" },
+];
+export const HAIR_COLORS = ["#42302c", "#1e1c22", "#6b4a2e", "#a0703c", "#d9b45a", "#e8e0d0", "#8a8a96", "#a8343a", "#d86a8c", "#5a8ad8", "#4aa876", "#7a52b8"];
+export const SKIN_TONES = ["#f2ccb0", "#e8b896", "#d09a74", "#a8724e", "#7a5038", "#f4dccc"];
+export const EYE_COLORS = ["#1e1c28", "#4a3020", "#2a5aa8", "#2a8a5a", "#a83030", "#8a6ad8", "#c89a2a", "#6a6a78"];
+export const EYE_TYPES = [{ id: "dot", ko: "점" }, { id: "tall", ko: "세로" }, { id: "wide", ko: "가로" }];
+export const MOUTHS = [{ id: "none", ko: "없음" }, { id: "dot", ko: "작은 입" }, { id: "open", ko: "벌린 입" }];
+
+export function defaultLook() {
+  return { hair: "short", hairColor: HAIR_COLORS[0], skin: SKIN_TONES[0], eyes: "dot", eyeColor: EYE_COLORS[0], mouth: "none", blush: true };
+}
+export function randomLook() {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  return { hair: pick(HAIR_STYLES).id, hairColor: pick(HAIR_COLORS), skin: pick(SKIN_TONES), eyes: pick(EYE_TYPES).id, eyeColor: pick(EYE_COLORS), mouth: pick(MOUTHS).id, blush: Math.random() < 0.6 };
+}
+
+const OUT = "#1e1c28";
+const HEAD = [
+  "....OOOOO....",
+  "...OSSSSSO...",
+  "..OSSSSSSSO..",
+  "..OSSSSSSSO..",
+  "..OSSSSSSSO..",
+  "..OSSSSSSSO..",
+  "..OSSSSSSSO..",
+  "..OSSSSSSSO..",
+  "...OOSSSOO...",
+];
+// hair overlays for rows 0-8: '.' keep, 'x' hair, 'y' highlight, 'O' outline
+const HAIR = {
+  short: ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", "..OxxxxxxxO..", "...x.xx..x...", ".............", ".............", ".............", "............."],
+  side:  ["....OOOOO....", "...OxxxxyO...", "..OxxxxyyxO..", "..OxxxxxxxO..", "...xxxx......", "...x.........", ".............", ".............", "............."],
+  long:  ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", ".OxxxxxxxxxO.", ".Oxx.xx..xxO.", ".Ox.......xO.", ".Ox.......xO.", ".Ox.......xO.", ".OxOO...OOxO."],
+  bob:   ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", ".OxxxxxxxxxO.", ".Oxxx.xx.xxO.", ".Ox.......xO.", ".OxO.....OxO.", "..O.......O..", "............."],
+  pony:  ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxOO.", "..OxxxxxxxOxO", "...x.xx..xOxO", "..........OxO", "..........OxO", "...........O.", "............."],
+  twin:  ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", "..OxxxxxxxO..", "OO.x.xx..x.OO", "OxO.......OxO", "OxO.......OxO", "OxO.......OxO", ".O.........O."],
+  buzz:  ["....OOOOO....", "...OxxyxxO...", "..OxxxxxxxO..", ".............", ".............", ".............", ".............", ".............", "............."],
+  bald:  [".............", "...O..y..O...", ".............", ".............", ".............", ".............", ".............", ".............", "............."],
+};
+const BODY = {
+  standard: {
+    rows: ["..OJjWRWjJO..", ".OSJJWRWJJSO.", ".OSJJJRJJJSO.", "..OJJJJJJJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#2e2e3a", j: "#4a4a5a", W: "#eeeef2", R: "#c42c34", P: "#24242e" },
+  },
+  penitence: {
+    rows: ["..OAjWWWjAO..", ".OSAaJWJaASO.", ".OSJAAJAAJSO.", "..OJAAJAAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#2a3460", j: "#425084", W: "#eeeef2", A: "#7c2a28", a: "#a03e36", P: "#242a52" },
+  },
+};
+const GIFT_CROWN = ["...t..t..t...", "..TtTtTtTtT.."];
+
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const m = (c) => Math.max(0, Math.min(255, Math.round(f > 0 ? c + (255 - c) * f : c * (1 + f))));
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
+
+/** state: "normal" | "panic" | "dead" */
+export function drawEmployee(look, suit = "standard", gift = null, state = "normal") {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  const px = (x, y, col) => { if (x < 0 || y < 0 || x >= W || y >= H) return; if (!col) ctx.clearRect(x, y, 1, 1); else { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); } };
+  const hair = look.hairColor, hairHi = shade(hair, 0.28), skin = look.skin, skinSh = shade(skin, -0.15);
+  HEAD.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "O") px(x, y, OUT); else if (ch === "S") px(x, y, skin); }));
+  (HAIR[look.hair] || HAIR.short).forEach((r, y) => [...r].forEach((ch, x) => {
+    if (ch === "x") px(x, y, hair); else if (ch === "y") px(x, y, hairHi); else if (ch === "O") px(x, y, OUT);
+  }));
+  // face
+  const eyeCol = state === "panic" ? "#d8282c" : state === "dead" ? "#6a6a78" : look.eyeColor;
+  const eyes = state === "panic" ? "tall" : look.eyes;
+  const E = (x, y) => px(x, y, eyeCol);
+  if (state === "dead") { E(4, 6); E(8, 6); px(4, 5, skinSh); px(8, 5, skinSh); }
+  else if (eyes === "tall") { E(4, 5); E(4, 6); E(8, 5); E(8, 6); }
+  else if (eyes === "wide") { E(4, 6); E(5, 6); E(7, 6); E(8, 6); }
+  else { E(4, 6); E(8, 6); }
+  if (look.blush && state === "normal") { px(3, 7, "#e07a7a"); px(9, 7, "#e07a7a"); }
+  if (state === "panic") { px(6, 7, OUT); px(6, 8, OUT); }
+  else if (look.mouth === "dot") px(6, 7, shade(skin, -0.45));
+  else if (look.mouth === "open") { px(6, 7, "#6a2028"); }
+  // body
+  const b = BODY[suit] || BODY.standard;
+  b.rows.forEach((r, i) => [...r].forEach((ch, x) => {
+    const y = 9 + i;
+    if (ch === "O") px(x, y, OUT); else if (ch === "S") px(x, y, skin); else if (b.pal[ch]) px(x, y, b.pal[ch]);
+  }));
+  if (gift === "penitence") GIFT_CROWN.forEach((r, i) => [...r].forEach((ch, x) => { if (ch === "T") px(x, 1 + i, "#843024"); if (ch === "t") px(x, 1 + i, "#541c18"); }));
+  return c;
+}
+
+export function previewURL(look, suit, gift, scale = 4) {
+  const src = drawEmployee(look, suit, gift);
+  const c = document.createElement("canvas"); c.width = W * scale; c.height = H * scale;
+  const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL();
+}
