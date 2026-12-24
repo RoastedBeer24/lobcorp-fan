@@ -1,0 +1,7 @@
+node_modules/
+game/dist/
+vendor/
+**/*_resp.json
+**/char.zip
+**/equip.zip
+.DS_Store

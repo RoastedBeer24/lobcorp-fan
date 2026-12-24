@@ -1,0 +1,36 @@
+{
+  "group_id": "aab38c06-fbfe-4d8c-932c-1a84e246719f",
+  "states": [
+    {
+      "character": {
+        "id": "17de407d-fa1a-412e-9126-0d5a2d550672",
+        "name": "Idle",
+        "prompt": "facility employee in a neat black business suit, white dress shirt, black necktie, small ID badge clipped on chest, short dark hair, calm neutral face, slim build, standing idle",
+        "size": {
+          "width": 64,
+          "height": 64
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "high top-down",
+        "created_at": "2026-12-21T16:11:36.237599+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-21T16:12:34.249527"
+}

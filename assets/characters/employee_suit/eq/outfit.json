@@ -1,0 +1,86 @@
+{
+  "character": "employee_paperdoll",
+  "canvas": {
+    "width": 100,
+    "height": 100
+  },
+  "directions": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+  ],
+  "draw_order": [
+    "bottoms",
+    "shoes",
+    "top",
+    "hair"
+  ],
+  "slot_order_reference": [
+    "bottoms",
+    "shoes",
+    "knees",
+    "top",
+    "dress",
+    "waist",
+    "back",
+    "hands",
+    "arms",
+    "shoulders",
+    "hair",
+    "head",
+    "held",
+    "legwear",
+    "barding",
+    "saddle",
+    "tack"
+  ],
+  "files": {
+    "dressed": "dressed/rotations/<direction>.png and dressed/animations/<animation>/<direction>/frame_NNN.png: the character wearing the worn items",
+    "bare": "bare/...: the same without any item",
+    "items": "items/<slot>-<name>-<id>/rotations/<direction>.png and .../animations/<animation>/<direction>/frame_NNN.png: one item alone, aligned with the bare pictures; stack them bottom to top in draw_order"
+  },
+  "items": [
+    {
+      "item_id": "e37d5cb1-0688-4f00-b8ed-25553d28f805",
+      "slot": "top",
+      "name": "suit_jacket",
+      "description": "black formal suit jacket buttoned, white dress shirt collar, dark red necktie",
+      "worn": true,
+      "folder": "items/top-suit-jacket-661ce499",
+      "covers_hair": false
+    },
+    {
+      "item_id": "98e460a2-44b4-496c-a321-194bd092ac80",
+      "slot": "bottoms",
+      "name": "suit_trousers",
+      "description": "black formal suit trousers, straight cut",
+      "worn": true,
+      "folder": "items/bottoms-suit-trousers-9b72ada2",
+      "covers_hair": false
+    },
+    {
+      "item_id": "b0f0b604-7219-4dcb-9a7b-59246f31354c",
+      "slot": "shoes",
+      "name": "dress_shoes",
+      "description": "black leather dress shoes",
+      "worn": true,
+      "folder": "items/shoes-dress-shoes-51f8ff9e",
+      "covers_hair": false
+    },
+    {
+      "item_id": "fcae133c-4c8a-4526-a066-d20fa46751fc",
+      "slot": "hair",
+      "name": "short_hair",
+      "description": "short neat dark brown hair",
+      "worn": true,
+      "folder": "items/hair-short-hair-ca5af0b4",
+      "covers_hair": false
+    }
+  ],
+  "animations": []
+}

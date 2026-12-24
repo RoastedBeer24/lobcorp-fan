@@ -1,0 +1,35 @@
+{
+  "id": "one_sin",
+  "code": "O-03-03",
+  "name_ko": "단 한 번의 악과 수백 가지의 선행",
+  "name_en": "One Sin and Hundreds of Good Deeds",
+  "risk": "ZAYIN",
+  "escape": false,
+  "qliphoth_max": null,
+  "work_damage": { "type": "WHITE", "min": 1, "max": 2 },
+  "pe_box_max": 10,
+  "outcome": { "good": [8, 10], "normal": [4, 7], "bad": [0, 3] },
+  "work_preference": {
+    "instinct":   ["common", "common", "low",    "low",    "low"],
+    "insight":    ["high",   "high",   "common", "common", "common"],
+    "attachment": ["high",   "high",   "high",   "high",   "high"],
+    "repression": ["common", "common", "low",    "low",    "low"]
+  },
+  "effects": [
+    { "on": "work_good", "do": "restore_sp", "target": "worker", "note": "작업 결과 좋음이면 작업한 직원의 정신력 회복" },
+    { "on": "work_max_pe", "do": "restore_sp", "target": "department", "note": "PE-박스 최대치 생산 시 부서 전 직원 정신력 회복" }
+  ],
+  "observation_bonus": [
+    { "level": 1, "bonus": { "success_rate": 0.05 } },
+    { "level": 2, "bonus": { "work_speed": 5 } },
+    { "level": 3, "bonus": { "success_rate": 0.05 } },
+    { "level": 4, "bonus": { "work_speed": 5 } }
+  ],
+  "ego": {
+    "weapon": { "id": "penitence_weapon", "risk": "ZAYIN", "type": "WHITE", "damage": [5, 7], "speed": "normal", "range": "short", "motion": "swing" },
+    "suit":   { "id": "penitence_suit", "risk": "ZAYIN", "resist": { "RED": 0.9, "WHITE": 0.8, "BLACK": 0.9, "PALE": 2.0 } },
+    "gift":   { "id": "penitence_gift", "slot": "hat", "chance": 0.05, "bonus": { "sp": 2, "success_rate_self_abno": 0.10 } }
+  },
+  "unique_pe_box_cost_note": "원작 화면 기준 고유 PE-박스 743 (게임 밸런스에 맞게 조정 예정)",
+  "source": "원작 환상체 정보 화면 (사용자 제공 스크린샷), 수치는 플레이 테스트 후 조정"
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>격리 근무 (가제)</title>
+  <meta name="claude:search" content="로보토미 코퍼레이션 비공식 2차 창작 팬게임의 첫 프로토타입. 작은 픽셀아트 직원을 조작해 시설 복도를 걷고, 격리실의 환상체에게 본능·통찰·애착·억압 작업을 지시해 PE-박스를 모은다. 어두운 탑뷰 픽셀 시설, 후광이 비치는 해골 십자가 환상체, 떠다니는 진압봉." />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="game"></div>
+
+  <div id="hud" class="hidden">
+    <div class="bars">
+      <div class="bar"><span class="lbl">HP</span><div class="track"><div id="hp" class="fill hp"></div></div><span id="hpTxt" class="num"></span></div>
+      <div class="bar"><span class="lbl">SP</span><div class="track"><div id="sp" class="fill sp"></div></div><span id="spTxt" class="num"></span></div>
+    </div>
+    <div class="energy">에너지 <b id="energy">0</b> / <span id="quota">30</span></div>
+    <div id="prompt" class="prompt hidden"></div>
+    <div id="toast" class="toast hidden"></div>
+    <div class="help">WASD/방향키 이동 · E 상호작용 · Space 휘두르기</div>
+  </div>
+
+  <div id="workMenu" class="panel hidden">
+    <div class="panelHead">
+      <div class="code">O-03-03 · <span class="zayin">ZAYIN</span></div>
+      <div class="name">단 한 번의 악과 수백 가지의 선행</div>
+      <div class="sub">관찰 레벨 <b id="obsLv">0</b> · 작업 피해 WHITE 1~2</div>
+    </div>
+    <div class="works" id="works"></div>
+    <div class="panelFoot"><button id="closeMenu" class="ghost">닫기 (Esc)</button></div>
+  </div>
+
+  <div id="title" class="title">
+    <div class="tBox">
+      <div class="tName">격리 근무 <small>(가제)</small></div>
+      <div class="tSub">ProjectMoon 비공식 2차 창작</div>
+      <button id="start">출근하기</button>
+      <div class="tNote">로보토미 코퍼레이션의 2차 창작 팬게임입니다. 공식 리소스를 사용하지 않았습니다.</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
