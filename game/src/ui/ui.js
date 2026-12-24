@@ -8,6 +8,7 @@ import {
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
 import { DEPTS, FLOORS, FLOOR_UP } from "../scenes/layout.js";
+import { screenInfo } from "./touch.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -58,11 +59,11 @@ export default class UI {
     const mh = $("mHud");
     if (mh && this.s.isMobile) {
       const fl = this.s.myFloor?.() || 0, alerts = (this.s.units || []).filter((u) => u.melt || u.breach).length;
-      mh.innerHTML = `<span class="amber">${G.day}일차</span><span class="lobTag">LOB ${G.lob}</span><span style="color:${DEPTS[fl].color}">${fl + 1}층 ${DEPTS[fl].name}</span>
+      mh.innerHTML = `<span class="amber">${G.day}일차</span><span class="lobTag">LOB ${G.lob}</span><span style="color:${DEPTS[fl].color}">${fl + 1}층</span>
         <span class="mb">에너지<div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div>${en}/${q}</span>
         <span class="mb">HP<div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div>${Math.ceil(e.hp)}</span>
         <span class="mb">SP<div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div>${Math.ceil(e.sp)}</span>
-        <span class="dim">폭주 Lv${m.level} ${m.gauge}/${m.max}</span>${alerts ? `<span class="bad">경보 ${alerts}</span>` : ""}${this.s.isDeployment?.() ? '<span class="amber">배치 단계</span>' : ""}`;
+        <span class="dim">폭주${m.level}</span>${alerts ? `<span class="bad">경보 ${alerts}</span>` : ""}${this.s.isDeployment?.() ? '<span class="amber">배치</span>' : ""}`;
     }
     const k = this.s.settings.keys;
     $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${keyName(k.run)}</b> 달리기 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 (누르고 있으면 연속)<br><b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보 · <b>${keyName(k.menu)}</b> 메뉴<br>작업 미니게임: 클릭 / Space`;
@@ -542,7 +543,8 @@ export default class UI {
       <button class="btn wide" data-act="equipOpen">장비</button>
       <button class="btn wide" data-act="settings">설정</button>
       ${this.s.isClient ? "" : `<button class="btn wide" data-act="multi">멀티플레이${this.s.net ? ` (방 ${this.s.net.code} · ${this.s.players()}명)` : ""}</button>`}
-      <button class="btn wide" data-act="title">${this.s.isClient ? "방 나가기" : this.s.net ? "타이틀로 (방이 닫힙니다)" : "타이틀로 (진행은 자동 저장)"}</button></div>`);
+      <button class="btn wide" data-act="title">${this.s.isClient ? "방 나가기" : this.s.net ? "타이틀로 (방이 닫힙니다)" : "타이틀로 (진행은 자동 저장)"}</button></div>
+      ${this.s.isMobile ? `<div class="small9 dim" style="margin-top:6px">화면 정보: ${screenInfo()}</div>` : ""}`);
   }
 
   openSettings(tab) {

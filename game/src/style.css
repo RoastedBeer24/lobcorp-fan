@@ -251,8 +251,8 @@ body.mobile .keysHelp { display: none; }
 /* the side panels become slide-out drawers */
 body.mobile .side { position: fixed; top: calc(40px + env(safe-area-inset-top)); bottom: 8px; width: min(260px, 42vw); z-index: 5; overflow: auto;
   transition: transform .18s ease-out; visibility: visible; }
-body.mobile #left { left: calc(6px + env(safe-area-inset-left)); transform: translateX(calc(-100% - 20px)); }
-body.mobile #right { right: calc(6px + env(safe-area-inset-right)); transform: translateX(calc(100% + 20px)); }
+body.mobile #left { left: calc(6px + env(safe-area-inset-left)); transform: translateX(calc(-100% - 40px - env(safe-area-inset-left))); }
+body.mobile #right { right: calc(6px + env(safe-area-inset-right)); transform: translateX(calc(100% + 40px + env(safe-area-inset-right))); }
 body.mobile #left.open, body.mobile #right.open { transform: none; }
 body.mobile:not(.ingame) .side { visibility: hidden; }
 body.mobile #right .quick { display: none; }
@@ -301,3 +301,12 @@ body.mobile #stage:has(.mini:not(.hidden)) .prompt { display: none; }
 body.mobile .box h2 { font-size: 14px; } body.mobile .box h3 { margin: 6px 0 3px; }
 body.mobile .abnoHead { grid-template-columns: 44px 1fr; } body.mobile .abnoHead img { width: 44px; height: 44px; }
 .installBtn { display: none; } body.canInstall .installBtn { display: block; }
+
+:root { --sa-top: env(safe-area-inset-top); --sa-right: env(safe-area-inset-right); --sa-bottom: env(safe-area-inset-bottom); --sa-left: env(safe-area-inset-left); }
+html, body { background: #08080b; }
+/* compact HUD: one line, smaller */
+body.mobile .mHud { font-size: 9px; padding: 2px 6px; gap: 6px; max-width: 58vw; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+body.mobile .mHud .bar { width: 34px; height: 4px; }
+body.mobile .mBtns { gap: 3px; }
+body.mobile .mBtns .btn { padding: 2px 6px; font-size: 9px; min-height: 22px; }
+body.mobile .side { top: calc(30px + env(safe-area-inset-top)); }

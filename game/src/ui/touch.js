@@ -12,11 +12,20 @@ export function isMobile() {
 
 // Landscape lock: browsers only allow orientation.lock() in full screen (Android Chrome etc.).
 // iOS Safari has neither, so a "rotate your phone" cover is shown in portrait instead (CSS).
+// An installed app (display: fullscreen in the manifest) is already full screen: asking again for element full screen
+// makes Chrome leave the camera cutout / status bar strip empty, so it only locks the orientation.
+export const isInstalled = () => window.matchMedia?.("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone === true;
 async function goLandscape() {
   try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-    await screen.orientation?.lock?.("landscape");
-  } catch { /* not allowed on this browser: the rotate cover handles portrait */ }
+    if (!isInstalled() && !document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+  } catch { /* refused */ }
+  try { await screen.orientation?.lock?.("landscape"); } catch { /* not allowed on this browser: the rotate cover handles portrait */ }
+}
+// screen size facts for the pause menu (helps when a phone shows bars or gaps)
+export function screenInfo() {
+  const cs = getComputedStyle(document.documentElement), ins = ["top", "right", "bottom", "left"].map((k) => parseInt(cs.getPropertyValue(`--sa-${k}`)) || 0);
+  const mode = ["fullscreen", "standalone", "minimal-ui", "browser"].find((m) => window.matchMedia?.(`(display-mode: ${m})`).matches) || "?";
+  return `${mode} · 창 ${innerWidth}×${innerHeight} · 화면 ${screen.width}×${screen.height} · 배율 ${devicePixelRatio.toFixed(2)} · 여백 ${ins.join("/")}${document.fullscreenElement ? " · 전체화면 API" : ""}`;
 }
 
 export function setupTouch(scene) {
@@ -25,6 +34,10 @@ export function setupTouch(scene) {
   document.body.classList.toggle("mobile", on);
   scene.touch = { x: 0, y: 0, run: false, atk: false };
   if (!on) return;
+  // keep the game canvas the size of the real screen after full screen / rotation / system bars change
+  const refit = () => setTimeout(() => { scene.scale?.refresh(); scene.fitZoom?.(); }, 120);
+  for (const ev of ["resize", "orientationchange", "fullscreenchange"]) window.addEventListener(ev, refit);
+  window.visualViewport?.addEventListener("resize", refit);
 
   // the first touch anywhere asks for full screen + landscape (needs a user gesture)
   const first = () => { goLandscape(); window.removeEventListener("pointerdown", first, true); };
