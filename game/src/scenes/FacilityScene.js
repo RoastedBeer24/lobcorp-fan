@@ -293,7 +293,8 @@ export default class FacilityScene extends Phaser.Scene {
   setupCamera() {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.mapW, this.mapH);
-    cam.startFollow(this.player, true, 0.15, 0.15);
+    this.camTarget = this.add.image(SPAWN.x, SPAWN.y, "px").setVisible(false);
+    cam.startFollow(this.camTarget, true, 1, 1);
     cam.setRoundPixels(true);
     this.fitZoom = () => {
       const z = this.settings?.zoom ?? "auto", w = this.scale.width, h = this.scale.height;
@@ -558,11 +559,14 @@ export default class FacilityScene extends Phaser.Scene {
         const th = Phaser.Math.DegToRad(-110 + 170 * e), f = this.swing.dir, dx = f * Math.cos(th), dy = Math.sin(th);
         this.weapon.setPosition(cx + dx * 7, cy + dy * 7).setRotation(Math.atan2(dx, -dy));
         this.weapon.setDepth(this.emp.depth + (dy < -0.3 ? -1 : 1));
+        this.wpos = { x: this.weapon.x, y: this.weapon.y };
         return;
       }
     }
     const tx = cx + this.facing * 9, ty = cy - 1 + Math.sin(time / 380) * 1.2;
-    this.weapon.x += (tx - this.weapon.x) * 0.2; this.weapon.y += (ty - this.weapon.y) * 0.2;
+    this.wpos = this.wpos || { x: tx, y: ty };
+    this.wpos.x += (tx - this.wpos.x) * 0.25; this.wpos.y += (ty - this.wpos.y) * 0.25;
+    this.weapon.setPosition(Math.round(this.wpos.x), Math.round(this.wpos.y));
     this.weapon.setRotation(this.weapon.rotation * 0.7).setDepth(this.emp.depth + 1);
   }
 
@@ -617,8 +621,9 @@ export default class FacilityScene extends Phaser.Scene {
     }
     if (!this.swing) { if (vx > 0.2) this.facing = 1; else if (vx < -0.2) this.facing = -1; }
     const moving = Math.abs(vx) + Math.abs(vy) > 0 || (this.state.working === "entering");
-    const bob = moving ? -Math.round(Math.abs(Math.sin(time / 90))) : 0;
+    const bob = moving ? (Math.floor(time / 170) % 2 ? -1 : 0) : 0;
     const px = Math.round(this.player.x), py = Math.round(this.player.y + 3 + bob);
+    this.camTarget.setPosition(px, Math.round(this.player.y));
     this.emp.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.player.y + 2).setAngle(this.state.dead ? 90 : 0);
     this.updateWeapon(time);
 
