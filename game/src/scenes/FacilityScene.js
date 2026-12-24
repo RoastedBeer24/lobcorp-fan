@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import ONE_SIN from "../data/one_sin.json";
 import UI from "../ui/ui.js";
+import { Minigame, difficulty } from "../ui/minigame.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings } from "../game/save.js";
 import { drawEmployee, previewURL } from "../game/sprites.js";
 import {
@@ -64,6 +65,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.setupInput();
     this.setupCamera();
     this.ui = new UI(this);
+    this.mini = new Minigame(document.getElementById("stage"), (k, v) => this.sfx(k, "sfx", v));
     this.applySettings();
     this.showTitle();
   }
@@ -267,8 +269,10 @@ export default class FacilityScene extends Phaser.Scene {
       const want = this.settings.attackButton === "right" ? p.rightButtonDown() : p.leftButtonDown();
       const hit = this.interactables.find((o) => Phaser.Math.Distance.Between(w.x, w.y, o.x, o.y) < 12);
       if (hit && this.near(hit) && p.leftButtonDown()) { this.interact(hit); return; }
-      if (want) this.startSwing(w.x);
+      if (want) { this.atkHeld = true; this.startSwing(w.x); }
     });
+    this.input.on("pointerup", () => { this.atkHeld = false; });
+    this.game.canvas.addEventListener("pointerleave", () => { this.atkHeld = false; });
   }
 
   bindKeys() {
@@ -354,34 +358,48 @@ export default class FacilityScene extends Phaser.Scene {
     cells.forEach((c, i) => g.fillStyle(c === 1 ? 0x4fd17a : c === -1 ? 0xe8574a : 0x3a3b48).fillRect(x0 + i * (cw + gap), y0, cw, 4));
   }
 
-  runWork(workId) {
+  // each PE-box is one minigame round; 절제 widens the window, gives more time and shortens the gap between rounds
+  async runWork(workId) {
     const e = this.G.employee, a = this.abno, max = ONE_SIN.pe_box_max;
     const { rate } = successRate(e, a, ONE_SIN, workId);
-    const delay = tickMs(e, a, ONE_SIN);
+    const gap = Math.round(tickMs(e, a, ONE_SIN) * 0.35);
+    const diff = difficulty(rate, e.stats.temperance);
     const w = WORKS.find((x) => x.id === workId);
     const cells = new Array(max).fill(0);
-    let i = 0, pe = 0;
-    const endAt = this.time.now + delay * max;
-    this.workInfo = { name: w.ko, pe: 0, ne: 0, max, rate, left: delay * max };
-    this.workEnd = endAt;
+    const perRound = 2600 * diff.time + gap;
+    let pe = 0, interrupted = false;
+    this.workInfo = { name: w.ko, pe: 0, ne: 0, max, rate, left: perRound * max, flavor: "" };
+    this.workEnd = this.time.now + perRound * max;
     this.drawGauge(cells);
-    this.ui.log(`${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}% · 약 ${Math.round((delay * max) / 1000)}초)`);
-    this.workTimer = this.time.addEvent({
-      delay, repeat: max - 1,
-      callback: () => {
-        if (this.state.working !== true) return;
-        if (Math.random() < rate) { pe++; cells[i] = 1; this.spawnPeBox(); this.sfx("pe_success", "sfx", 0.5); }
-        else {
-          cells[i] = -1;
-          const { type, min, max: dmax } = ONE_SIN.work_damage;
-          this.hurt("sp", damageTaken(e, type, Phaser.Math.Between(min, dmax), ONE_SIN.risk), type);
-        }
-        i++; this.drawGauge(cells);
-        this.workInfo.pe = pe; this.workInfo.ne = i - pe;
-        if (this.state.panic || this.state.dead) { this.workTimer.remove(); this.finishWork(workId, pe, true); return; }
-        if (i >= max) this.finishWork(workId, pe, false);
-      },
-    });
+    this.ui.log(`${w.ko} 작업 시작 (박스당 기본 성공률 ${Math.round(rate * 100)}%)`);
+    this.flavor(0);
+    for (let i = 0; i < max; i++) {
+      if (this.state.working !== true || this.state.panic || this.state.dead) { interrupted = true; break; }
+      const ok = await this.mini.play(workId, diff, `PE-박스 ${i + 1}/${max}`);
+      if (this.state.working !== true || this.state.dead) { interrupted = true; break; }
+      if (ok) { pe++; cells[i] = 1; this.spawnPeBox(); this.sfx("pe_success", "sfx", 0.5); }
+      else {
+        cells[i] = -1;
+        const { type, min, max: dmax } = ONE_SIN.work_damage;
+        this.hurt("sp", damageTaken(e, type, Phaser.Math.Between(min, dmax), ONE_SIN.risk), type);
+      }
+      this.drawGauge(cells);
+      this.workInfo.pe = pe; this.workInfo.ne = i + 1 - pe;
+      this.workEnd = this.time.now + perRound * (max - i - 1);
+      if ([2, 4, 6, 8].includes(i + 1)) this.flavor(i + 1);
+      if (this.state.panic || this.state.dead) { interrupted = true; break; }
+      if (i < max - 1) await new Promise((r) => this.time.delayedCall(gap, r));
+    }
+    this.mini.hide();
+    if (this.state.working === true) this.finishWork(workId, pe, interrupted);
+  }
+
+  flavor(step) {
+    const list = ONE_SIN.flavor?.[String(step)];
+    if (!list) return;
+    const line = list[Math.floor(Math.random() * list.length)];
+    if (this.workInfo) this.workInfo.flavor = line;
+    this.ui.log(`<span class="flavor">${line}</span>`);
   }
 
   spawnPeBox() {
@@ -417,7 +435,7 @@ export default class FacilityScene extends Phaser.Scene {
     }
     this.sfx(`result_${result}`);
     this.ui.result(lines.join("<br>"));
-    this.ui.log(`${w.ko} 작업 ${RESULT_KO[result]} · PE ${pe} · ${w.ko === "본능" ? "용기" : w.ko === "통찰" ? "신중" : w.ko === "애착" ? "자제" : "정의"} 성장 +${gain} (퇴근 시 적용)`, result);
+    this.ui.log(`${w.ko} 작업 ${RESULT_KO[result]} · PE ${pe} · ${w.ko === "본능" ? "용기" : w.ko === "통찰" ? "신중" : w.ko === "애착" ? "절제" : "정의"} 성장 +${gain} (퇴근 시 적용)`, result);
     if (this.dayEnergy >= this.quota() && before < this.quota()) this.ui.log("에너지 목표 달성! 관제실 단말기에서 업무를 종료할 수 있습니다.", "good");
     this.drawGauge(null);
     this.workInfo = null;
@@ -491,6 +509,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.state.panic = { type, lv, dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + Phaser.Math.Between(30000, 60000), recoverAt: this.settings.soloPanicRecover ? now + 20000 : Infinity };
     this.emp.setTexture("emp_panic");
+    this.mini.abort();
     this.sfx("panic");
     if (this.settings.shake) this.cameras.main.shake(300, 0.004);
     this.ui.log(`정신력 붕괴 — ${this.ui.panicText(type)}`, "bad");
@@ -508,6 +527,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   die(reason) {
     this.state.dead = true; this.started = false;
+    this.mini.abort(); this.mini.hide();
     this.player.body.setVelocity(0, 0);
     this.emp.setTexture("emp_dead");
     this.sfx("result_bad");
@@ -615,13 +635,19 @@ export default class FacilityScene extends Phaser.Scene {
       vx = (k.right.isDown || (ar && k.arrowRIGHT.isDown) ? 1 : 0) - (k.left.isDown || (ar && k.arrowLEFT.isDown) ? 1 : 0);
       vy = (k.down.isDown || (ar && k.arrowDOWN.isDown) ? 1 : 0) - (k.up.isDown || (ar && k.arrowUP.isDown) ? 1 : 0);
     }
+    if (this.atkHeld && this.canAct() && !this.state.working) {
+      const wp = this.input.activePointer.positionToCamera(this.cameras.main);
+      this.startSwing(wp.x); // holding the attack button keeps attacking at the weapon's pace
+    }
+    const running = !this.state.panic && k.run?.isDown && !typing && (vx || vy);
+    if (running) mul *= 1.6;
     if (body.enable) {
       const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e) * mul);
       body.setVelocity(v.x, v.y);
     }
     if (!this.swing) { if (vx > 0.2) this.facing = 1; else if (vx < -0.2) this.facing = -1; }
     const moving = Math.abs(vx) + Math.abs(vy) > 0 || (this.state.working === "entering");
-    const bob = moving ? (Math.floor(time / 170) % 2 ? -1 : 0) : 0;
+    const bob = moving ? (Math.floor(time / (running ? 110 : 170)) % 2 ? -1 : 0) : 0;
     const px = Math.round(this.player.x), py = Math.round(this.player.y + 3 + bob);
     this.camTarget.setPosition(px, Math.round(this.player.y));
     this.emp.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.player.y + 2).setAngle(this.state.dead ? 90 : 0);

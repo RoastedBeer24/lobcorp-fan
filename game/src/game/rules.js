@@ -2,7 +2,7 @@
 export const STATS = [
   { id: "fortitude",  ko: "용기", work: "instinct",   color: "#d8443c", sub: "최대 HP" },
   { id: "prudence",   ko: "신중", work: "insight",    color: "#f4f1e8", sub: "최대 SP" },
-  { id: "temperance", ko: "자제", work: "attachment", color: "#a070d8", sub: "성공률·작업속도" },
+  { id: "temperance", ko: "절제", work: "attachment", color: "#a070d8", sub: "성공률·작업속도" },
   { id: "justice",    ko: "정의", work: "repression", color: "#4fc8d0", sub: "공격·이동속도" },
 ];
 export const WORKS = [

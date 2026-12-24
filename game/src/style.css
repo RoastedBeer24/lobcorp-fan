@@ -62,6 +62,33 @@ body:not(.ingame) .side { visibility: hidden; }
 .result { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); min-width: 260px; max-width: calc(100% - 24px); text-align: center; z-index: 2; }
 .result .big { font-size: 20px; }
 
+/* work minigame (sits in the game view, above the prompt) */
+.mini { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); width: min(380px, calc(100% - 16px)); z-index: 3; user-select: none; }
+.miniHead { display: flex; align-items: center; gap: 6px; } .miniHead b { color: var(--amber); font-weight: normal; }
+.miniHelp { margin-top: 4px; }
+.miniArea { position: relative; margin-top: 6px; padding: 8px; background: #121218; border: 2px solid var(--line); cursor: pointer; }
+.miniArea.ok { border-color: var(--good); } .miniArea.ng { border-color: var(--bad); }
+.track { position: relative; height: 22px; background: #1e1e28; }
+.track .zone { position: absolute; top: 0; bottom: 0; background: #2f7a4c; border-left: 2px solid var(--good); border-right: 2px solid var(--good); }
+.track .marker { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: #fff; }
+.timer { height: 4px; margin-top: 6px; background: #1e1e28; } .timer i { display: block; height: 100%; background: var(--amber); }
+.field { position: relative; height: 110px; background: repeating-linear-gradient(0deg, #16161e 0 7px, #1a1a24 7px 8px); }
+.spot { position: absolute; transform: translate(-50%, -50%); border: 2px solid #e8574a; background: rgba(232,87,74,.25); border-radius: 50%; cursor: crosshair; padding: 0; }
+.spot:hover { background: rgba(232,87,74,.5); }
+.miniArea:has(.vtrack) { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: 1fr auto; gap: 6px 10px; align-items: end; }
+.vtrack { position: relative; height: 120px; background: #1e1e28; grid-row: span 2; }
+.vzone { position: absolute; left: 0; right: 0; background: #2a4a6a; border-top: 2px solid #5aa6e8; border-bottom: 2px solid #5aa6e8; }
+.vzone.in { background: #2f7a4c; border-color: var(--good); }
+.needle { position: absolute; left: -4px; right: -4px; height: 3px; margin-bottom: -1px; background: #fff; }
+.fill { height: 10px; background: #1e1e28; } .fill i { display: block; height: 100%; background: #a070d8; }
+.ringBox { position: relative; height: 120px; }
+.ringBox .target, .ringBox .ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; box-sizing: border-box; }
+.ringBox .target { border: 3px solid var(--amber); }
+.ringBox .ring { border: 2px solid #e8e6e0; }
+.ringBox .ring.near { border-color: var(--good); }
+.hits { text-align: center; margin-top: 4px; color: var(--amber); }
+.flavor { color: #c8c6d8; font-style: normal; }
+
 /* modal */
 .modal { position: fixed; inset: 0; background: rgba(5,5,8,.6); display: grid; place-items: center; padding: 12px; z-index: 5; }
 .box { width: min(560px, 100%); max-height: calc(100vh - 24px); overflow: auto; }

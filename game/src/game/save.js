@@ -24,8 +24,8 @@ export function loadGame() {
 export function saveGame(g) { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* unavailable */ } }
 export function clearGame() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
 
-export const DEFAULT_KEYS = { up: "W", down: "S", left: "A", right: "D", interact: "E", equip: "I", info: "C", menu: "ESC" };
-export const KEY_LABELS = { up: "위로 이동", down: "아래로 이동", left: "왼쪽 이동", right: "오른쪽 이동", interact: "상호작용", equip: "장비 창", info: "직원 정보", menu: "메뉴" };
+export const DEFAULT_KEYS = { up: "W", down: "S", left: "A", right: "D", run: "SHIFT", interact: "E", equip: "I", info: "C", menu: "ESC" };
+export const KEY_LABELS = { up: "위로 이동", down: "아래로 이동", left: "왼쪽 이동", right: "오른쪽 이동", run: "달리기 (누르고 있기)", interact: "상호작용", equip: "장비 창", info: "직원 정보", menu: "메뉴" };
 export const DEFAULT_SETTINGS = {
   master: 0.8, sfx: 0.8, ui: 0.7, zoom: "auto",
   keys: { ...DEFAULT_KEYS }, arrows: true,

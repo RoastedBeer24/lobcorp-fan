@@ -46,7 +46,7 @@ export default class UI {
       <div class="statusRow"><span class="small9 dim">폭주 Lv${m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div><span class="small9">${m.gauge}/${m.max}</span></div>
       ${m.active ? '<div class="small9 bad">격리실 O-03-03 폭주 중! 들어가서 진압하세요</div>' : ""}`;
     const k = this.s.settings.keys;
-    $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 · <b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보<br><b>${keyName(k.menu)}</b> 메뉴`;
+    $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${keyName(k.run)}</b> 달리기 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 (누르고 있으면 연속)<br><b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보 · <b>${keyName(k.menu)}</b> 메뉴<br>작업 미니게임: 클릭 / Space`;
     this.renderWork(this.s.workInfo);
   }
 
@@ -58,7 +58,8 @@ export default class UI {
       return;
     }
     box.innerHTML = `<div class="panelTitle">작업 중</div><div class="big">${w.name} 작업</div>
-      <div>PE ${w.pe} · NE ${w.ne} / ${w.max}</div><div>성공률 ${Math.round(w.rate * 100)}% · 남은 시간 약 ${Math.max(0, Math.ceil(w.left / 1000))}초</div>`;
+      <div>PE ${w.pe} · NE ${w.ne} / ${w.max}</div><div>기본 성공률 ${Math.round(w.rate * 100)}% · 남은 시간 약 ${Math.max(0, Math.ceil(w.left / 1000))}초</div>
+      ${w.flavor ? `<div class="flavor" style="margin-top:4px">${w.flavor}</div>` : ""}`;
   }
 
   log(msg, cls = "") {
@@ -150,11 +151,11 @@ export default class UI {
       const { rate, pref } = successRate(e, a, ONE_SIN, w.id);
       const known = a.info.pref[w.id];
       return `<button class="btn work" data-act="doWork" data-id="${w.id}"><img src="assets/ui/${WORK_ICON[w.id]}.png" alt="">
-        <span><span>${w.ko} 작업</span><br><span class="pct">${known ? Math.round(rate * 100) + "%" : "??%"}</span>
+        <span><span>${w.ko} 작업</span><br><span class="pct">${known ? Math.round(rate * 100) + "%" : "??%"}</span> <span class="small9 dim">${{ instinct: "타이밍", insight: "점검", attachment: "교감", repression: "제압" }[w.id]}</span>
         <span class="small9 pref ${known ? pref : ""}"> ${known ? PREF_KO[pref] : "선호도 미확인"}</span></span></button>`;
     }).join("");
     this.open(`<h2>작업 지시</h2>${this.abnoHead()}
-      <div class="small9 dim" style="margin:8px 0">성공률은 PE-박스 1개당 확률입니다. NE-박스(실패)마다 ${a.info.basic ? dmg(ONE_SIN.work_damage.type) : "환상체의"} 피해를 받습니다. 예상 작업 시간 약 ${Math.round((t * ONE_SIN.pe_box_max) / 1000)}초 · 작업 중에는 격리실 안에서 자유롭게 움직일 수 있습니다.</div>
+      <div class="small9 dim" style="margin:8px 0">PE-박스 1개마다 작업 미니게임을 합니다. 성공률이 높을수록(선호도·절제·관찰) 판정 구간이 넓어지고, 절제가 높을수록 시간이 넉넉해집니다. 실패(NE-박스)마다 ${a.info.basic ? dmg(ONE_SIN.work_damage.type) : "환상체의"} 피해를 받습니다. 예상 작업 시간 약 ${Math.round((t * ONE_SIN.pe_box_max) / 1000)}초 · 작업 중에는 격리실 안에서 자유롭게 움직일 수 있습니다.</div>
       <div class="works">${items}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`);
   }
