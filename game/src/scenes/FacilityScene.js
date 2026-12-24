@@ -191,6 +191,8 @@ export default class FacilityScene extends Phaser.Scene {
     this.physics.add.existing(this.doorBody, true);
 
     this.add.image(CONSOLE.x + 12, CONSOLE.y - 2, "console").setDepth(CONSOLE.y);
+    // timers (work cooldown, work in progress, meltdown) show right above the containment door
+    this.doorSign = this.add.text(DOOR.x, DOOR.y - 9, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#f0b429", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5, 1).setDepth(10004);
     this.add.image(END_TERM.x, END_TERM.y - 4, "term").setDepth(END_TERM.y);
 
     // main room furniture: solid, y-sorted by its bottom edge
@@ -295,7 +297,7 @@ export default class FacilityScene extends Phaser.Scene {
     cam.setRoundPixels(true);
     this.fitZoom = () => {
       const z = this.settings?.zoom ?? "auto", w = this.scale.width, h = this.scale.height;
-      cam.setZoom(z === "auto" ? Math.max(2, Math.round(Math.min(w / 320, h / 180))) : +z);
+      cam.setZoom(z === "auto" ? Math.max(2, Math.round(Math.min(w / 300, h / 170))) : +z);
     };
     this.fitZoom();
     this.scale.on("resize", () => this.fitZoom());
@@ -358,6 +360,9 @@ export default class FacilityScene extends Phaser.Scene {
     const w = WORKS.find((x) => x.id === workId);
     const cells = new Array(max).fill(0);
     let i = 0, pe = 0;
+    const endAt = this.time.now + delay * max;
+    this.workInfo = { name: w.ko, pe: 0, ne: 0, max, rate, left: delay * max };
+    this.workEnd = endAt;
     this.drawGauge(cells);
     this.ui.log(`${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}% · 약 ${Math.round((delay * max) / 1000)}초)`);
     this.workTimer = this.time.addEvent({
@@ -371,6 +376,7 @@ export default class FacilityScene extends Phaser.Scene {
           this.hurt("sp", damageTaken(e, type, Phaser.Math.Between(min, dmax), ONE_SIN.risk), type);
         }
         i++; this.drawGauge(cells);
+        this.workInfo.pe = pe; this.workInfo.ne = i - pe;
         if (this.state.panic || this.state.dead) { this.workTimer.remove(); this.finishWork(workId, pe, true); return; }
         if (i >= max) this.finishWork(workId, pe, false);
       },
@@ -413,6 +419,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.ui.log(`${w.ko} 작업 ${RESULT_KO[result]} · PE ${pe} · ${w.ko === "본능" ? "용기" : w.ko === "통찰" ? "신중" : w.ko === "애착" ? "자제" : "정의"} 성장 +${gain} (퇴근 시 적용)`, result);
     if (this.dayEnergy >= this.quota() && before < this.quota()) this.ui.log("에너지 목표 달성! 관제실 단말기에서 업무를 종료할 수 있습니다.", "good");
     this.drawGauge(null);
+    this.workInfo = null;
     this.state.working = false;
     this.ui.renderHud();
     this.save();
@@ -427,22 +434,31 @@ export default class FacilityScene extends Phaser.Scene {
       this.sfx("day_start", "sfx", 0.9);
       if (this.settings.shake) this.cameras.main.flash(250, 120, 20, 20);
       this.ui.log(`클리포트 폭주 레벨 ${m.level}. 격리실 O-03-03에 폭주 발생!`, "bad");
-      this.time.delayedCall(1500, () => { if (!this.state.working) m.active = { until: this.time.now + MELTDOWN_MS }; });
+      this.time.delayedCall(1500, () => { if (!this.state.working) { m.active = { until: this.time.now + MELTDOWN_MS }; this.ui.renderHud(); } });
     }
   }
   clearMeltdown() {
-    if (this.meltdown.active) { this.meltdown.active = null; this.ui.log("격리실에 들어가 폭주를 진압했다.", "good"); }
+    if (this.meltdown.active) { this.meltdown.active = null; this.ui.log("격리실에 들어가 폭주를 진압했다.", "good"); this.ui.renderHud(); }
   }
   updateMeltdown(time) {
     const a = this.meltdown.active;
     if (!a) { this.meltFx.setFillStyle(0xd8282c, 0); this.roomText.setText(""); return; }
     const left = a.until - time;
     this.meltFx.setFillStyle(0xd8282c, 0.12 + 0.08 * Math.sin(time / 150));
-    this.roomText.setText(`폭주 ${Math.ceil(left / 1000)}초`);
+    this.roomText.setText("");
     if (left <= 0) {
-      this.meltdown.active = null;
+      this.meltdown.active = null; this.ui.renderHud();
       this.ui.log("폭주 시간이 지났다. 단악수선은 클리포트 카운터가 없어 아무 일도 일어나지 않았다.", "dim");
     }
+  }
+
+  updateDoorSign(time) {
+    let txt = "", col = "#f0b429";
+    if (this.meltdown.active) { txt = `폭주 ${Math.ceil((this.meltdown.active.until - time) / 1000)}초`; col = "#e8574a"; }
+    else if (this.workInfo) { txt = `작업 중 ${Math.max(0, Math.ceil(this.workInfo.left / 1000))}초`; col = "#4fd17a"; }
+    else if (this.cooldownLeft() > 0) txt = `작업 불가 ${Math.ceil(this.cooldownLeft() / 1000)}초`;
+    if (this.doorSign.text !== txt) this.doorSign.setText(txt);
+    this.doorSign.setColor(col);
   }
 
   // ================= damage / panic / death =================
@@ -622,6 +638,11 @@ export default class FacilityScene extends Phaser.Scene {
       g.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * (this.regen / REGEN_MS)), 2);
       this.updateMeltdown(time);
     }
+
+    if (this.workInfo) this.workInfo.left = this.workEnd - time;
+    this.updateDoorSign(time);
+    this._panelT = (this._panelT || 0) + delta;
+    if (this._panelT > 250) { this._panelT = 0; this.ui.renderWork(this.workInfo); }
 
     const o = this.canAct() && !this.state.working ? this.nearest() : null;
     if (o) {

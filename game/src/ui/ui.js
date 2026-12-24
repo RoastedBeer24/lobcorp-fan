@@ -19,6 +19,8 @@ export default class UI {
     this.modalOpen = false;
     this.capturing = null;
     $("pauseBtn").onclick = () => { scene.sfx("ui_click", "ui"); this.openPause(); };
+    $("qEmp").onclick = () => { if (scene.G) { scene.sfx("ui_click", "ui"); this.openEmployee(); } };
+    $("qEquip").onclick = () => { if (scene.G) { scene.sfx("ui_click", "ui"); this.openEquip(); } };
     $("modal").addEventListener("pointerdown", (e) => { if (e.target.id === "modal" && this.dismissable) this.close(); });
     window.addEventListener("keydown", (e) => this.onKeyCapture(e), true);
   }
@@ -34,19 +36,37 @@ export default class UI {
       <div class="stats">${STATS.map((s) => `<div title="${s.sub}"><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(e.stats[s.id])}</b></div>`).join("")}</div>
       <div class="barRow"><span class="dim">HP</span><div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div><span class="small9">${Math.ceil(e.hp)}/${hpM}</span></div>
       <div class="barRow"><span class="dim">SP</span><div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div><span class="small9">${Math.ceil(e.sp)}/${spM}</span></div>
-      <div class="equip small9"><span>${WEAPONS[e.weapon].name}</span><span>${SUITS[e.suit].name}</span>${e.gift ? `<span>${GIFTS[e.gift].name}</span>` : ""}</div>`;
+      <div class="equip small9"><div><span class="dim">무기</span><b>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</b></div>
+        <div><span class="dim">방어구</span><b>${SUITS[e.suit].name}</b></div><div><span class="dim">기프트</span><b>${e.gift ? GIFTS[e.gift].name : "-"}</b></div>
+        <div><span class="dim">오늘 성장</span><b class="good">${STATS.filter((st) => G.pendingGains[st.id]).map((st) => `${st.ko}+${G.pendingGains[st.id].toFixed(1)}`).join(" ") || "-"}</b></div></div>`;
     const q = this.s.quota(), en = this.s.dayEnergy, m = this.s.meltdown;
     $("topbar").innerHTML = `
-      <span class="day">${G.day}일차</span>
-      <span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9 ${en >= q ? "good" : ""}">${en}/${q}</span>
-      <span class="small9 dim">폭주 ${RANKS[Math.min(4, m.level - 1)] || m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div>`;
+      <div class="row"><span class="day">${G.day}일차</span><span class="sp"></span><span class="small9 ${en >= q ? "good" : "dim"}">${en >= q ? "목표 달성 — 관제실에서 퇴근" : "에너지를 모으세요"}</span></div>
+      <div class="statusRow"><span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9">${en}/${q}</span></div>
+      <div class="statusRow"><span class="small9 dim">폭주 Lv${m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div><span class="small9">${m.gauge}/${m.max}</span></div>
+      ${m.active ? '<div class="small9 bad">격리실 O-03-03 폭주 중! 들어가서 진압하세요</div>' : ""}`;
+    const k = this.s.settings.keys;
+    $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 · <b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보<br><b>${keyName(k.menu)}</b> 메뉴`;
+    this.renderWork(this.s.workInfo);
+  }
+
+  renderWork(w) {
+    const box = $("workBox"); if (!box) return;
+    if (!w) {
+      const cd = this.s.cooldownLeft?.() || 0;
+      box.innerHTML = `<div class="panelTitle">작업</div><div class="dim">${cd > 0 ? `O-03-03 작업 불가 ${Math.ceil(cd / 1000)}초` : "진행 중인 작업 없음"}</div><div class="dim">고유 PE-박스 ${this.s.abno?.uniquePE ?? 0}</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="panelTitle">작업 중</div><div class="big">${w.name} 작업</div>
+      <div>PE ${w.pe} · NE ${w.ne} / ${w.max}</div><div>성공률 ${Math.round(w.rate * 100)}% · 남은 시간 약 ${Math.max(0, Math.ceil(w.left / 1000))}초</div>`;
   }
 
   log(msg, cls = "") {
     const el = document.createElement("div");
     el.innerHTML = cls ? `<span class="${cls}">${msg}</span>` : msg;
     const box = $("log"); box.appendChild(el);
-    while (box.children.length > 6) box.firstChild.remove();
+    while (box.children.length > 40) box.firstChild.remove();
+    box.scrollTop = box.scrollHeight;
   }
 
   prompt(html, onClick) {
@@ -294,13 +314,13 @@ export default class UI {
 
   // ---------- title / creation ----------
   showTitle(hasSave, onContinue, onNew) {
-    $("title").classList.remove("hidden"); $("hud").classList.add("hidden");
+    $("title").classList.remove("hidden"); document.body.classList.remove("ingame");
     const b = $("titleBtns");
     b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button>`;
     if (hasSave) $("tCont").onclick = () => { this.click(); onContinue(); };
     $("tNew").onclick = () => { this.click(); onNew(); };
   }
-  hideTitle() { $("title").classList.add("hidden"); $("hud").classList.remove("hidden"); }
+  hideTitle() { $("title").classList.add("hidden"); document.body.classList.add("ingame"); }
 
   openCreate(onDone) {
     const look = defaultLook();

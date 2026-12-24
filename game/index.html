@@ -8,16 +8,26 @@
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
-  <div id="game"></div>
-
-  <!-- HUD -->
-  <div id="hud" class="hidden">
-    <div id="card" class="frame thin card"></div>
-    <div id="topbar" class="frame thin topbar"></div>
-    <div id="log" class="log"></div>
-    <div id="prompt" class="prompt hidden"></div>
-    <div id="result" class="frame result hidden"></div>
-    <button id="pauseBtn" class="btn small pauseBtn" title="메뉴 (Esc)">메뉴</button>
+  <div id="layout">
+    <aside id="left" class="side">
+      <div id="topbar" class="frame thin status"></div>
+      <div class="frame thin logBox"><div class="panelTitle">시스템 로그</div><div id="log" class="log"></div></div>
+      <div id="keysHelp" class="frame thin keysHelp"></div>
+    </aside>
+    <main id="stage">
+      <div id="game"></div>
+      <div id="prompt" class="prompt hidden"></div>
+      <div id="result" class="frame result hidden"></div>
+    </main>
+    <aside id="right" class="side">
+      <div id="card" class="frame thin card"></div>
+      <div id="workBox" class="frame thin workBox"></div>
+      <div class="frame thin quick">
+        <button class="btn small wide" id="qEmp">직원 정보</button>
+        <button class="btn small wide" id="qEquip">장비</button>
+        <button class="btn small wide" id="pauseBtn">메뉴</button>
+      </div>
+    </aside>
   </div>
 
   <!-- modal layer -->
