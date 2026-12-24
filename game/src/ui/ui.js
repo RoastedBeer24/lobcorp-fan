@@ -57,7 +57,7 @@ export default class UI {
       box.innerHTML = `<div class="panelTitle">작업</div><div class="dim">${cd > 0 ? `O-03-03 작업 불가 ${Math.ceil(cd / 1000)}초` : "진행 중인 작업 없음"}</div><div class="dim">고유 PE-박스 ${this.s.abno?.uniquePE ?? 0}</div>`;
       return;
     }
-    box.innerHTML = `<div class="panelTitle">작업 중</div><div class="big">${w.name} 작업</div>
+    box.innerHTML = `<div class="panelTitle">작업 중</div><div class="big">${w.name} 작업</div>${w.phrase ? `<div class="amber">▶ ${w.phrase}</div>` : ""}
       <div>PE ${w.pe} · NE ${w.ne} / ${w.max}</div><div>기본 성공률 ${Math.round(w.rate * 100)}% · 남은 시간 약 ${Math.max(0, Math.ceil(w.left / 1000))}초</div>
       ${w.flavor ? `<div class="flavor" style="margin-top:4px">${w.flavor}</div>` : ""}`;
   }

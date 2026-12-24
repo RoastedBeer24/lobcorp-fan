@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import ONE_SIN from "../data/one_sin.json";
 import UI from "../ui/ui.js";
-import { Minigame, difficulty } from "../ui/minigame.js";
+import { Minigame, difficulty, pickPhrase, START_PHRASE } from "../ui/minigame.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings } from "../game/save.js";
 import { drawEmployee, previewURL } from "../game/sprites.js";
 import {
@@ -373,9 +373,14 @@ export default class FacilityScene extends Phaser.Scene {
     this.drawGauge(cells);
     this.ui.log(`${w.ko} 작업 시작 (박스당 기본 성공률 ${Math.round(rate * 100)}%)`);
     this.flavor(0);
+    this.workInfo.phrase = START_PHRASE;
+    await this.mini.intro(1200);
+    let lastPhrase = "";
     for (let i = 0; i < max; i++) {
       if (this.state.working !== true || this.state.panic || this.state.dead) { interrupted = true; break; }
-      const ok = await this.mini.play(workId, diff, `PE-박스 ${i + 1}/${max}`);
+      let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;
+      this.workInfo.phrase = phrase;
+      const ok = await this.mini.play(workId, diff, `PE-박스 ${i + 1}/${max}`, phrase);
       if (this.state.working !== true || this.state.dead) { interrupted = true; break; }
       if (ok) { pe++; cells[i] = 1; this.spawnPeBox(); this.sfx("pe_success", "sfx", 0.5); }
       else {
