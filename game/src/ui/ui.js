@@ -55,6 +55,15 @@ export default class UI {
       <div class="statusRow"><span class="small9 dim">폭주 Lv${m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div><span class="small9">${m.gauge}/${m.max}</span></div>
       ${(this.s.units || []).filter((u) => u.data && (u.melt || u.breach || u.penalty)).map((u) => `<div class="small9 bad">${u.data.name_ko}: ${u.breach ? "탈출! 진압하세요" : u.melt ? "클리포트 폭주 — 작업을 끝까지 마쳐 진압" : `진압 실패 누적 성공률 −${Math.round(u.penalty * 100)}%`}</div>`).join("")}
       ${this.s.heartHeld ? `<div class="small9" style="color:#4fc8d0">열망하는 심장 사용 중 — ${this.s.heartHeld.who === "me" ? "나" : esc(this.s.heartHeld.who.name || "")}</div>` : ""}`;
+    const mh = $("mHud");
+    if (mh && this.s.isMobile) {
+      const fl = this.s.myFloor?.() || 0, alerts = (this.s.units || []).filter((u) => u.melt || u.breach).length;
+      mh.innerHTML = `<span class="amber">${G.day}일차</span><span class="lobTag">LOB ${G.lob}</span><span style="color:${DEPTS[fl].color}">${fl + 1}층 ${DEPTS[fl].name}</span>
+        <span class="mb">에너지<div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div>${en}/${q}</span>
+        <span class="mb">HP<div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div>${Math.ceil(e.hp)}</span>
+        <span class="mb">SP<div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div>${Math.ceil(e.sp)}</span>
+        <span class="dim">폭주 Lv${m.level} ${m.gauge}/${m.max}</span>${alerts ? `<span class="bad">경보 ${alerts}</span>` : ""}${this.s.isDeployment?.() ? '<span class="amber">배치 단계</span>' : ""}`;
+    }
     const k = this.s.settings.keys;
     $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${keyName(k.run)}</b> 달리기 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 (누르고 있으면 연속)<br><b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보 · <b>${keyName(k.menu)}</b> 메뉴<br>작업 미니게임: 클릭 / Space`;
     this.renderWork(this.s.workInfo);
@@ -114,7 +123,11 @@ export default class UI {
     const box = $("modalBox");
     box.classList.toggle("wide", wide);
     box.innerHTML = html;
+    const title = (html.match(/<h2>(.*?)<\/h2>/) || [])[1] || html.slice(0, 40);
+    const fresh = title !== this._lastTitle || $("modal").classList.contains("hidden");
+    this._lastTitle = title;
     $("modal").classList.remove("hidden");
+    if (fresh) box.scrollTop = 0;   // a new window starts at its top (after it is shown); re-renders keep the scroll
     this.modalOpen = true; this.dismissable = dismissable;
     box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => { this.click(); this.onAct(b.dataset.act, b.dataset); }));
   }

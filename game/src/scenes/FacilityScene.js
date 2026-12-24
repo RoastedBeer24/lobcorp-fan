@@ -9,6 +9,7 @@ import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLO
   floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, unitOfArea } from "./layout.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../data/abnos.js";
 import { hostMethods } from "../net/host.js";
+import { setupTouch } from "../ui/touch.js";
 import { clientMethods } from "../net/client.js";
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
@@ -65,6 +66,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.setupInput();
     this.setupCamera();
     this.ui = new UI(this);
+    setupTouch(this);
     this.mini = new Minigame(document.getElementById("stage"), (k, v) => this.sfx(k, "sfx", v));
     this.applySettings();
     this.showTitle();
@@ -387,7 +389,7 @@ export default class FacilityScene extends Phaser.Scene {
       const want = this.settings.attackButton === "right" ? p.rightButtonDown() : p.leftButtonDown();
       const hit = this.interactables.find((o) => Phaser.Math.Distance.Between(w.x, w.y, o.x, o.y) < 12);
       if (hit && this.near(hit) && p.leftButtonDown()) { this.interact(hit); return; }
-      if (want) { this.atkHeld = true; this.startSwing(w.x); }
+      if (want && !this.isMobile) { this.atkHeld = true; this.startSwing(w.x); }   // touch: the attack button
     });
     this.input.on("pointerup", () => { this.atkHeld = false; });
     this.game.canvas.addEventListener("pointerleave", () => { this.atkHeld = false; });
@@ -1425,12 +1427,14 @@ export default class FacilityScene extends Phaser.Scene {
       const ar = this.settings.arrows;
       vx = (k.right.isDown || (ar && k.arrowRIGHT.isDown) ? 1 : 0) - (k.left.isDown || (ar && k.arrowLEFT.isDown) ? 1 : 0);
       vy = (k.down.isDown || (ar && k.arrowDOWN.isDown) ? 1 : 0) - (k.up.isDown || (ar && k.arrowUP.isDown) ? 1 : 0);
+      if (this.touch && (this.touch.x || this.touch.y)) { vx = this.touch.x; vy = this.touch.y; }   // virtual joystick
     }
     if (this.atkHeld && this.canAct() && !this.state.working) {
-      const wp = this.input.activePointer.positionToCamera(this.cameras.main);
-      this.startSwing(wp.x); // holding the attack button keeps attacking at the weapon's pace
+      // holding the attack button keeps attacking at the weapon's pace (touch button: toward where you face)
+      const tx = this.touch?.atk ? this.player.x + this.facing * 10 : this.input.activePointer.positionToCamera(this.cameras.main).x;
+      this.startSwing(tx);
     }
-    const running = !this.state.panic && k.run?.isDown && !typing && (vx || vy);
+    const running = !this.state.panic && (k.run?.isDown || this.touch?.run) && !typing && (vx || vy);
     if (running) mul *= 1.6;
     if (body.enable) {
       const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e) * mul);
@@ -1497,7 +1501,7 @@ export default class FacilityScene extends Phaser.Scene {
       }
       if (o.id === "elevator") extra = ` <span class="dim">(지금 ${this.myFloor() + 1}층)</span>`;
       if (o.id === "endday") extra = this.dayEnergy >= this.quota() ? ' <span class="good">퇴근 가능</span>' : this.isDeployment() ? ' <span class="amber">배치 단계</span>' : ` <span class="dim">(${this.dayEnergy}/${this.quota()})</span>`;
-      this.ui.prompt(`<b>[${this.settings.keys.interact}]</b> ${o.label}${extra}`, () => this.interact(o));
+      this.ui.prompt(`<b>[${this.isMobile ? "상호작용" : this.settings.keys.interact}]</b> ${o.label}${extra}`, () => this.interact(o));
     } else if (this.state.working === true) {
       this.ui.prompt(`<span class="amber">작업 중</span> — 끝날 때까지 격리실 안에서 자유롭게 움직일 수 있습니다`);
     } else this.ui.prompt(null);
