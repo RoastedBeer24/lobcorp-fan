@@ -143,12 +143,17 @@ export const DEPT_BUFF = [
   { up: trainUp, fx: (v, lv) => (lv === 3 ? ["fortitude", "prudence", "temperance", "justice"].map((stat) => ({ stat, v })) : [{ growth: v }]) },   // 교육팀
 ];
 // department upgrades bought with LOB (fan rule)
-const OLD_UP = {   // 안전·교육팀: kept until their own research is decided
-  regen: { ko: "재생로 강화", cost: cost(3, 5), val: [15000, 12000, 10000, 8000], show: (v) => `재생로 주기 ${v / 1000}초` },
-  cap: { ko: "인원 확충", cost: cost(2, 5), val: [3, 4, 5], show: (v) => `부서 정원 ${v}명` },
-  security: { ko: "보안 강화", cost: cost(3, 5), val: [0, 15000, 30000, 45000], show: (v) => `클리포트 폭주 제한 시간 +${v / 1000}초` },
+export const FLOOR_UP = {};   // (old temporary upgrades — 재생로·인원·보안 — were replaced by the departments' research)
+export const SAFETY_UP = {   // 안전팀 research (original)
+  regenHp: { ko: "재생로 MK2", cost: cost(1, 5), val: [6, 12], show: (v) => `재생로 체력 회복 ${v}` },
+  regenSp: { ko: "정신 오염 중화 가스", cost: cost(1, 5), val: [6, 12], show: (v) => `재생로 정신력 회복 ${v}` },
+  regenInvaded: { ko: "재생로 판별식 수정", cost: cost(1, 5), val: [0, 1], show: (v) => (v ? "환상체가 침입해도 절반 속도로 작동" : "환상체가 침입하면 재생로 정지") },
 };
-export const FLOOR_UP = OLD_UP;
+export const TRAIN_UP = {   // 교육팀 research (original)
+  manuals: { ko: "교육 매뉴얼 보급", cost: cost(1, 5), val: [0, 50], show: (v) => (v ? `작업으로 얻는 능력치 +${v}% (전 직원)` : "작업 성장 그대로") },
+  clerkEdu: { ko: "직무 교육 강화", cost: [], val: [0], soon: true, show: () => "사무직 강화 — 준비 중 (사무직 추가 후)" },
+  hiring: { ko: "고용 절차 강화", cost: cost(1, 5), val: [0, 5], show: (v) => (v ? `새로 고용한 직원 기본 능력치 +${v}` : "고용 직원 능력치 그대로") },
+};
 export const CMD_UP = {   // 지휘팀
   tt2: { ko: "TT2 프로토콜", cost: cost(4, 3), val: [1, 1.25, 1.5, 1.75, 2], show: (v) => (v > 1 ? `호스트가 배속 설정 가능 (최대 ×${v})` : "배속 없음") },
   joint: { ko: "합동 지휘", cost: cost(1, 3), val: [0, 1], show: (v) => (v ? "다른 부서 환상체에도 NPC 작업 지시 가능" : "NPC는 자기 부서 환상체만") },
@@ -159,7 +164,7 @@ export const INFO_UP = {   // 정보팀 research (original)
   dmgnorm: { ko: "피해 정규화", cost: cost(1, 4), val: [0, 1], show: (v) => (v ? "피해·회복 수치가 숫자로 정확히 보임" : "피해 숫자가 보이지 않음") },
   manual: { ko: "환상체 대응 매뉴얼", cost: cost(1, 4), val: [0, 1], show: (v) => (v ? "환상체 첫 대면 공포 피해 절반" : "공포 피해 그대로") },
 };
-const DEPT_UPS = [CMD_UP, INFO_UP, OLD_UP, OLD_UP];
+const DEPT_UPS = [CMD_UP, INFO_UP, SAFETY_UP, TRAIN_UP];
 export const upTable = (f) => ({ buff: DEPT_BUFF[f].up, ...DEPT_UPS[f] });
 export const deptCapBase = 5;   // every department holds at most 5 people (players included)
 export const newUps = (f) => Object.fromEntries(Object.keys(upTable(f)).map((k) => [k, 0]));

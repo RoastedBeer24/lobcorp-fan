@@ -477,7 +477,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
   myFloor() { return floorOf(this.player); }
   // department size: at most 5 (안전·교육팀 keep the temporary 인원 확충 upgrade: 3 → 4 → 5)
-  deptCap(f) { const up = this.G.floors[f]?.up; return up && "cap" in up ? FLOOR_UP.cap.val[up.cap || 0] : deptCapBase; }
+  deptCap() { return deptCapBase; }
   // members of a department: NPCs, the host and connected players (everyone belongs to one department)
   deptMembers(f) {
     const out = this.G.staff.filter((m) => (m.dept ?? 0) === f).map((m) => ({ key: String(m.id), m, player: false }));
@@ -545,8 +545,12 @@ export default class FacilityScene extends Phaser.Scene {
     for (const [id, m] of Object.entries(this.G.guests || {})) apply(`g:${id}`, m);
     this._rosterSig = null;
   }
-  regenMs(f) { return FLOOR_UP.regen.val[this.G.floors?.[f]?.up?.regen || 0]; }
-  meltMs(f) { return MELTDOWN_MS + FLOOR_UP.security.val[this.G.floors?.[f]?.up?.security || 0]; }
+  regenMs() { return REGEN_MS; }
+  meltMs() { return MELTDOWN_MS; }
+  deptLevel(f, key) { return this.G?.floors?.[f]?.unlocked ? this.G.floors[f].up?.[key] || 0 : 0; }   // research of department f
+  regenHeal() { const S = upTable(2); return [S.regenHp.val[this.deptLevel(2, "regenHp")], S.regenSp.val[this.deptLevel(2, "regenSp")]]; }
+  // original: a main room invaded by an abnormality stops its regenerator (안전팀 '판별식 수정': keeps going at half speed)
+  regenInvaded(f) { return this.breachers.some((b) => b.alive !== false && areaOf(b) === `main@${f}`); }
   infoLevel(key) { return this.G?.floors?.[1]?.unlocked ? this.G.floors[1].up?.[key] || 0 : 0; }   // 정보팀 research
   unlockFloor(f) {
     if (this.isClient) return this.hostOnly();
@@ -939,7 +943,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.dayStats.works++; this.dayStats.results[result]++;
     u.cd = this.time.now + D.work_cooldown_ms;
 
-    const growth = (e.effects || []).reduce((a, x) => a + (x.growth || 0), 0);   // 교육팀 소속 버프
+    const growth = (e.effects || []).reduce((a, x) => a + (x.growth || 0), 0) + upTable(3).manuals.val[this.deptLevel(3, "manuals")];   // 교육팀 소속 버프 + 교육 매뉴얼
     const gain = +(statGain(pe, result, RISK_LV[D.risk]) * (1 + growth / 100)).toFixed(2);
     const bag = me ? this.G.pendingGains : (e.pending = e.pending || {});
     if (gain > 0) {
@@ -1273,7 +1277,8 @@ export default class FacilityScene extends Phaser.Scene {
     const G = this.G, cost = this.hireCost(levels, custom);
     if (!this.isDeployment() || !this.floorUnlocked(dept) || this.deptCount(dept) >= this.deptCap(dept) || G.lob < cost) return false;
     const stats = {};
-    for (const st of STATS) { const r = levels[st.id] || 0; stats[st.id] = r ? LEVEL_MIN[r] : Phaser.Math.Between(15, 25); }
+    const bonus = upTable(3).hiring.val[this.deptLevel(3, "hiring")];   // 교육팀 '고용 절차 강화'
+    for (const st of STATS) { const r = levels[st.id] || 0; stats[st.id] = (r ? LEVEL_MIN[r] : Phaser.Math.Between(15, 25)) + bonus; }
     const m = { id: G.nextStaffId++, name: (custom && name) || randomName([G.employee.name, ...G.staff.map((x) => x.name)]), look: { ...(look || randomLook()) }, stats, dept, hiredDay: G.day, gifts: {} };
     G.lob -= cost; G.staff.push(m); this.refreshDeptBuffs();
     this.sfx("extract");
@@ -1616,12 +1621,14 @@ export default class FacilityScene extends Phaser.Scene {
     if (sim) {
       for (let f = 0; f < FLOORS; f++) {
         if (!this.floorUnlocked(f)) continue;
-        this.regen[f] += delta;
+        const inv = this.regenInvaded(f); if (inv && !this.deptLevel(2, "regenInvaded")) continue;
+        this.regen[f] += inv ? delta / 2 : delta;
         if (this.regen[f] < this.regenMs(f)) continue;
         this.regen[f] = 0;
         const M = MAIN_F(f);
-        if (inRect(this.player, M) && !this.state.dead) { this.heal(REGEN_AMOUNT, REGEN_AMOUNT); this.ui.log(`재생로 작동 — HP·SP ${REGEN_AMOUNT} 회복`, "good"); }
-        this.agents.forEach((ag) => { if (inRect(ag, M)) ag.heal(REGEN_AMOUNT, REGEN_AMOUNT); });
+        const [hh, hs] = this.regenHeal();
+        if (inRect(this.player, M) && !this.state.dead) { this.heal(hh, hs); this.ui.log(`재생로 작동 — HP ${hh} · SP ${hs} 회복`, "good"); }
+        this.agents.forEach((ag) => { if (inRect(ag, M)) ag.heal(hh, hs); });
       }
       this.updateMeltdown(time, delta);
       this.updateFear();

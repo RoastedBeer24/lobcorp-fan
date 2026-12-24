@@ -501,6 +501,7 @@ export default class UI {
         <div class="col"><button class="btn small" data-act="unlockF" data-f="${f}" ${prevOk && G.lob >= d.unlock ? "" : "disabled"}>개방 (${d.unlock} LOB)</button></div></div>`;
       const ups = Object.entries(upTable(f)).map(([k, U]) => {
         const lv = fl.up[k] || 0, cost = U.cost[lv];
+        if (U.soon) return `<span class="small9 dim">${U.ko}</span><span class="small9 dim">${U.show(0)}</span><span class="small9 dim">준비 중</span>`;
         return `<span class="small9">${U.ko} ${lv}/${U.cost.length}</span><span class="small9 dim">${U.show(U.val[lv], lv)}${cost != null ? ` → ${U.show(U.val[lv + 1], lv + 1)}` : ""}</span>
           ${cost == null ? '<span class="small9 dim">최대</span>' : `<button class="btn small" data-act="upF" data-f="${f}" data-key="${k}" ${G.lob >= cost ? "" : "disabled"}>강화 (${cost} LOB)</button>`}`;
       }).join("");
