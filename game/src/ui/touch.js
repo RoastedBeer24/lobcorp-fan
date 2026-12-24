@@ -39,8 +39,11 @@ export function setupTouch(scene) {
   for (const ev of ["resize", "orientationchange", "fullscreenchange"]) window.addEventListener(ev, refit);
   window.visualViewport?.addEventListener("resize", refit);
 
+  // keep the screen awake while the game is open (released by the browser when hidden; asked again on return)
+  const wake = async () => { try { if (document.visibilityState === "visible" && !scene._wake) { scene._wake = await navigator.wakeLock?.request("screen"); scene._wake?.addEventListener("release", () => { scene._wake = null; }); } } catch { /* not supported */ } };
+  document.addEventListener("visibilitychange", wake);
   // the first touch anywhere asks for full screen + landscape (needs a user gesture)
-  const first = () => { goLandscape(); window.removeEventListener("pointerdown", first, true); };
+  const first = () => { goLandscape(); wake(); window.removeEventListener("pointerdown", first, true); };
   window.addEventListener("pointerdown", first, true);
   document.addEventListener("contextmenu", (e) => { if (e.target.closest?.("#touch, #mBtns, #stage")) e.preventDefault(); });
 

@@ -16,6 +16,14 @@ async function boot() {
     physics: { default: "arcade", arcade: { debug: false } },
     scene: [FacilityScene],
   });
+  // In the background the browser stops the game (it simply pauses). On return Phaser's clock would jump ahead by the
+  // hidden time while timed events don't, so cooldowns and work timers would desync: keep the clock continuous.
+  const game = window.__game; let hiddenTotal = 0;
+  game.events.on("resume", (dur) => {
+    hiddenTotal += Math.max(0, dur || 0);
+    const lp = game.loop;
+    if (!lp._shifted && lp.callback) { const cb = lp.callback; lp.callback = (t, d) => cb(t - hiddenTotal, d); lp._shifted = true; }
+  });
 }
 boot();
 

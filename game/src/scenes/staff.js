@@ -255,6 +255,7 @@ export class GuestAgent extends Agent {
     if (!this.hostDriven() && this.state !== "dead") {
       const n = this.netPos;
       this.x += (n.x - this.x) * 0.5; this.y += (n.y - this.y) * 0.5; this.facing = n.f;
+      if (n.rn && n.mv) this.s.runDust(this, this.x, this.y, this.facing);   // a remote player running (host screen)
       this.draw(time, n.mv);
       return;
     }

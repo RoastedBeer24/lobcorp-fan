@@ -544,7 +544,7 @@ export default class UI {
       <button class="btn wide" data-act="settings">설정</button>
       ${this.s.isClient ? "" : `<button class="btn wide" data-act="multi">멀티플레이${this.s.net ? ` (방 ${this.s.net.code} · ${this.s.players()}명)` : ""}</button>`}
       <button class="btn wide" data-act="title">${this.s.isClient ? "방 나가기" : this.s.net ? "타이틀로 (방이 닫힙니다)" : "타이틀로 (진행은 자동 저장)"}</button></div>
-      ${this.s.isMobile ? `<div class="small9 dim" style="margin-top:6px">화면 정보: ${screenInfo()}</div>` : ""}`);
+      <div class="small9 dim" style="margin-top:6px">버전 ${__BUILD__}${this.s.isMobile ? ` · 화면 정보: ${screenInfo()}` : ""}</div>`);
   }
 
   openSettings(tab) {

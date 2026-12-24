@@ -27,7 +27,7 @@ const SFX = ["ui_click", "work_start", "pe_success", "pe_fail", "result_good", "
 const inRect = (p, r) => p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2;
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 // PixelFX sprite sheets (assets/fx/impacts/*.js rendered with vendor/pixelfx): frames, frame size, pivot
-const FXDEF = { telegraph: [19, 40, 24, 20, 12], slam: [16, 48, 32, 24, 18], calm: [16, 24, 28, 12, 20], suppress: [28, 44, 64, 22, 40], hit: [9, 24, 22, 11, 10] };
+const FXDEF = { telegraph: [19, 40, 24, 20, 12], slam: [16, 48, 32, 24, 18], calm: [16, 24, 28, 12, 20], suppress: [28, 44, 64, 22, 40], hit: [9, 24, 22, 11, 10], run: [15, 22, 20, 14, 17] };   // run: moves/lc-run-dust
 const HIT_TYPES = ["RED", "WHITE", "BLACK", "PALE"];
 const AURAS = ["blue", "sky", "orange", "red"];   // Crumbling Armor piece: 북돋아진 용기 → 무모해진 용기 (PixelFX status/lc-aura)
 
@@ -263,9 +263,9 @@ export default class FacilityScene extends Phaser.Scene {
     };
     for (let f = 0; f < FLOORS; f++) {
       const o = f * FLOOR_H * T, rp = REGEN_POS(f);
-      place("bench", 23 * T + 8, 3 * T + 8 + o, 26, 6);
-      place("table", 26 * T + 8, 4 * T + 2 + o, 18, 6);
-      place("bench", 23 * T + 8, 6 * T + 8 + o, 26, 6);
+      place("bench", 13 * T + 4, 3 * T + 8 + o, 26, 6);
+      place("table", 17 * T + 8, 4 * T + 6 + o, 18, 6);
+      place("bench", 13 * T + 4, 6 * T + 8 + o, 26, 6);
       if (f > 0) place("table", 5 * T + 8, 4 * T + 2 + o, 18, 6);   // department office
       this.add.image(rp.x, rp.y, "regen").setDepth(rp.y + 9);
     }
@@ -363,11 +363,11 @@ export default class FacilityScene extends Phaser.Scene {
     this.floorLock = DEPTS.map((d, f) => {
       const o = f * FLOOR_H * T;
       lbl(6 * T, 1 * T + 6 + o, f === 0 ? "관제실" : `${d.name} 사무실`);
-      lbl(24 * T, 1 * T + 6 + o, "휴게실");
+      lbl(14 * T, 1 * T + 6 + o, "휴게실");
       lbl(20 * T + 8, 9 * T + 6 + o, `${f + 1}층 · ${d.name}`, d.color);
       const r = FLOOR_RECT(f);
       const shade = this.add.rectangle(r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1, 0x07070b, 0.82).setOrigin(0).setDepth(9800).setVisible(false);
-      const txt = this.add.text(20 * T + 8, 5 * T + o, "", { fontFamily: "Galmuri9", fontSize: "10px", color: d.color, align: "center", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5).setDepth(9801).setVisible(false);
+      const txt = this.add.text(15 * T + 8, 5 * T + o, "", { fontFamily: "Galmuri9", fontSize: "10px", color: d.color, align: "center", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5).setDepth(9801).setVisible(false);
       return { shade, txt };
     });
   }
@@ -562,6 +562,12 @@ export default class FacilityScene extends Phaser.Scene {
     return sp;
   }
 
+  // running: dust puffs + speed streaks at the heels (PixelFX moves/lc-run-dust), local to each screen
+  runDust(holder, x, y, facing) {
+    const now = this.time.now; if (now < (holder._dustT || 0)) return;
+    holder._dustT = now + 150;
+    this.playFx("run", x, y + 4, { flip: facing < 0, depth: y - 1, local: true });
+  }
   // looping aura behind an employee who wears the Crumbling Armor piece (colour by stage)
   syncAura(holder, m, x, y, depth, alive) {
     const st = m?.gifts?.hat === "armor" ? GIFT_DEFS.armor.stages[Math.min(3, m.armorStage || 0)] : null, key = alive && st ? `fx_aura_${st.aura}` : null;
@@ -921,7 +927,7 @@ export default class FacilityScene extends Phaser.Scene {
       else if (u.breach) { txt = "탈출!"; col = Math.floor(time / 300) % 2 ? "#e8574a" : "#ffb0a0"; }
       else if (u.melt) { txt = `폭주 ${Math.ceil(u.melt.left / 1000)}초`; col = Math.floor(time / 400) % 2 ? "#e8574a" : "#ffb0a0"; }
       else if (u.lock > time) { txt = `봉쇄 ${Math.ceil((u.lock - time) / 1000)}초`; col = "#e8574a"; }
-      else if (u.workInfo) { txt = `작업 중 ${Math.max(0, Math.ceil((u.workEnd - time) / 1000))}초`; col = "#4fd17a"; }
+      else if (u.workInfo) { const s = Math.ceil((u.workEnd - time) / 1000); txt = s > 0 ? `작업 중 ${s}초` : "작업 중"; col = "#4fd17a"; }
       else if (u.data.tool && this.heartHeld) { txt = "사용 중"; col = "#4fc8d0"; }
       else if (this.cooldownLeft(u) > 0) txt = `작업 불가 ${Math.ceil(this.cooldownLeft(u) / 1000)}초`;
       if (u.v.sign.text !== txt) u.v.sign.setText(txt);
@@ -1436,6 +1442,8 @@ export default class FacilityScene extends Phaser.Scene {
     }
     const running = !this.state.panic && (k.run?.isDown || this.touch?.run) && !typing && (vx || vy);
     if (running) mul *= 1.6;
+    this._running = !!running && !remote && body.enable;
+    if (this._running) this.runDust(this, this.player.x, this.player.y, this.facing);
     if (body.enable) {
       const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e) * mul);
       body.setVelocity(v.x, v.y);
@@ -1483,7 +1491,7 @@ export default class FacilityScene extends Phaser.Scene {
     const g = this.regenGauge.clear(), w = 14;
     for (let f = 0; f < FLOORS; f++) {
       if (!this.floorUnlocked(f)) continue;
-      const x0 = 28 * T - 3, y0 = 1 * T + 21 + f * FLOOR_H * T;
+      const x0 = 18 * T - 3, y0 = 1 * T + 21 + f * FLOOR_H * T;
       g.fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * Math.min(1, (this.regen?.[f] || 0) / this.regenMs(f))), 2);
     }
 

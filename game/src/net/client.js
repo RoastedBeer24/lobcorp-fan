@@ -128,7 +128,7 @@ export const clientMethods = {
   applySnap(d, now) {
     for (const s of d.ents) {
       const p = this.puppets.get(s.i); if (!p) continue;
-      p.tx = s.x; p.ty = s.y; p.facing = s.f; p.mv = s.mv; p.hp = s.hp; p.sp = s.sp; p.task = s.tk ? { kind: s.tk } : null;
+      p.tx = s.x; p.ty = s.y; p.facing = s.f; p.mv = s.mv; p.rn = s.rn; p.hp = s.hp; p.sp = s.sp; p.task = s.tk ? { kind: s.tk } : null;
       if (p._st !== s.st) {
         p._st = s.st;
         p.img.setTexture(`${p.key}_${s.st}`).setAngle(s.st === "dead" ? 90 : 0);
@@ -171,6 +171,7 @@ export const clientMethods = {
     for (const p of this.puppets.values()) {
       p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
       p.draw(time, p.mv, p.panic?.type === "prudence" ? (Math.sin(time / 30) > 0 ? 0.5 : -0.5) : 0);
+      if (p.rn && p.mv) this.runDust(p, p.x, p.y, p.facing);
     }
     for (const p of this.brPuppets.values()) {
       p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
@@ -183,7 +184,7 @@ export const clientMethods = {
     }
     if (!rc && time - (this._posT || 0) > 50) {
       this._posT = time;
-      this.net?.send("host", { t: "pos", x: Math.round(this.player.x * 10) / 10, y: Math.round(this.player.y * 10) / 10, f: this.facing, mv: !!moving });
+      this.net?.send("host", { t: "pos", x: Math.round(this.player.x * 10) / 10, y: Math.round(this.player.y * 10) / 10, f: this.facing, mv: !!moving, rn: !!this._running });
     }
     this.regen = (Array.isArray(this.regen) ? this.regen : [0, 0, 0, 0]).map((v) => v + delta);
     this.updateWorld(time, delta, px, py);

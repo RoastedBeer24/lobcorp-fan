@@ -42,7 +42,7 @@ export const hostMethods = {
     const ga = this.guestMap?.get(peer);
     switch (d.t) {
       case "hello": return this.addGuest(peer, d.char);
-      case "pos": if (ga) ga.netPos = { x: +d.x || ga.x, y: +d.y || ga.y, f: d.f < 0 ? -1 : 1, mv: !!d.mv }; return;
+      case "pos": if (ga) ga.netPos = { x: +d.x || ga.x, y: +d.y || ga.y, f: d.f < 0 ? -1 : 1, mv: !!d.mv, rn: !!d.rn }; return;
       case "swing":
         if (ga && ga.alive && !ga.hostDriven()) {
           ga.swing(this.time.now, +d.x);
@@ -202,11 +202,11 @@ export const hostMethods = {
       const e = this.G.employee, b = this.player.body;
       return { i: "h", x: r1(this.player.x), y: r1(this.player.y), f: this.facing, st: this.state.dead ? "dead" : this.state.panic ? "panic" : "normal",
         mv: this.state.working === "entering" || Math.abs(b.velocity.x) + Math.abs(b.velocity.y) > 1, sw: this.swingN || 0,
-        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, wk: this.state.working === true };
+        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, wk: this.state.working === true, rn: !!this._running };
     }
     return { i: o.isGuest ? `g${o.m.id}` : `n${o.id}`, x: r1(o.x), y: r1(o.y), f: o.facing, st: o.state === "dead" ? "dead" : o.panic ? "panic" : "normal",
       mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null,
-      wk: o.state === "work", tk: o.task?.kind || null };
+      wk: o.state === "work", tk: o.task?.kind || null, rn: !!(o.isGuest && !o.hostDriven() && o.netPos.rn) };
   },
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];

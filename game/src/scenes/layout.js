@@ -16,32 +16,33 @@ export const DEPTS = [
 ];
 
 // # wall  . floor  c containment floor  D containment door  E elevator (solid, drawn as a lift door)
-// top row: office (F1: control room) | unit 0 | main room | unit 1 ; corridor with elevators at both ends ;
-// bottom row: unit 2 | tool unit 3
+// top row: office (F1: control room) | main room (a side door joins the two) | tool unit ;
+// corridor with elevators at both ends ; bottom row: units 0 · 1 · 2   (layout drawn by the user)
 const FLOOR_MAP = [
-  "#########################################",
-  "#.........#ccccccccc#.........#ccccccccc#",
-  "#.........#ccccccccc#.........#ccccccccc#",
-  "#.........#ccccccccc#.........#ccccccccc#",
-  "#.........#ccccccccc#.........#ccccccccc#",
-  "#.........#ccccccccc#.........#ccccccccc#",
-  "#.........#ccccccccc#.........#ccccccccc#",
-  "#.........#ccccccccc#.........#ccccccccc#",
-  "#####.#########D#######.###########D#####",
-  "#.......................................#",
-  "E.......................................E",
-  "E.......................................E",
-  "#.......................................#",
-  "#####D#########D#########################",
-  "#ccccccccc#ccccccccc#####################",
-  "#ccccccccc#ccccccccc#####################",
-  "#ccccccccc#ccccccccc#####################",
-  "#ccccccccc#ccccccccc#####################",
-  "#ccccccccc#ccccccccc#####################",
-  "#ccccccccc#ccccccccc#####################",
-  "#ccccccccc#ccccccccc#####################",
-  "#########################################",
-];
+  "###############################",
+  "#.........#.........#ccccccccc#",
+  "#.........#.........#ccccccccc#",
+  "#.........#.........#ccccccccc#",
+  "#.........#.........#ccccccccc#",
+  "#.........#.........#ccccccccc#",
+  "#.........#.........#ccccccccc#",
+  "#.........#.........#ccccccccc#",
+  "#####.#########.#########D#####",
+  "#.............................#",
+  "E.............................E",
+  "E.............................E",
+  "#.............................#",
+  "#####D#########D#########D#####",
+  "#ccccccccc#ccccccccc#ccccccccc#",
+  "#ccccccccc#ccccccccc#ccccccccc#",
+  "#ccccccccc#ccccccccc#ccccccccc#",
+  "#ccccccccc#ccccccccc#ccccccccc#",
+  "#ccccccccc#ccccccccc#ccccccccc#",
+  "#ccccccccc#ccccccccc#ccccccccc#",
+  "#ccccccccc#ccccccccc#ccccccccc#",
+  "###############################",
+].map((r, y) => (y === 4 ? r.slice(0, 10) + "." + r.slice(11) : r));   // door between the control room/office and the main room
+export const MAP_W = FLOOR_MAP[0].length;
 export const MAP = Array.from({ length: FLOORS }, () => FLOOR_MAP).flat();
 
 const oy = (f) => f * FLOOR_H * T;
@@ -58,20 +59,20 @@ function unit(cx, top, f, k) {
   return { top, x, floor: f, k, tool: k === TOOL_SLOT, ...base };
 }
 // global slot index = floor * UNITS_PER_FLOOR + k
-export const UNIT_SLOTS = Array.from({ length: FLOORS }, (_, f) => [unit(15, true, f, 0), unit(35, true, f, 1), unit(5, false, f, 2), unit(15, false, f, 3)]).flat();
+export const UNIT_SLOTS = Array.from({ length: FLOORS }, (_, f) => [unit(5, false, f, 0), unit(15, false, f, 1), unit(25, false, f, 2), unit(25, true, f, 3)]).flat();
 
-export const FLOOR_RECT = (f) => ({ x1: 0, x2: 41 * T, y1: oy(f), y2: oy(f) + FLOOR_H * T });
+export const FLOOR_RECT = (f) => ({ x1: 0, x2: MAP_W * T, y1: oy(f), y2: oy(f) + FLOOR_H * T });
 export const CTRL_F = (f) => R(1, 1, 10, 8, f);
-export const MAIN_F = (f) => R(21, 1, 30, 8, f);
+export const MAIN_F = (f) => R(10, 1, 20, 8, f);   // includes the side doorway from the control room
 export const CTRL = CTRL_F(0), MAIN = MAIN_F(0);
 export const SPAWN = P(6.5, 4.5, 0);                 // the shift starts in the control room (F1)
 export const END_TERM = { x: 3 * T + 8, y: 1 * T + 14 };
-export const REGEN_POS = (f) => ({ x: 28 * T + 4, y: 1 * T + 10 + oy(f) });
+export const REGEN_POS = (f) => ({ x: 18 * T + 4, y: 1 * T + 10 + oy(f) });
 // elevators at both ends of each corridor (interaction point and where you step out)
-export const ELEVATORS = Array.from({ length: FLOORS }, (_, f) => [{ floor: f, side: 0, x: 1.4 * T, y: 11 * T + oy(f), door: P(0.5, 11, f) }, { floor: f, side: 1, x: 39.6 * T, y: 11 * T + oy(f), door: P(40.5, 11, f) }]).flat();
+export const ELEVATORS = Array.from({ length: FLOORS }, (_, f) => [{ floor: f, side: 0, x: 1.4 * T, y: 11 * T + oy(f), door: P(0.5, 11, f) }, { floor: f, side: 1, x: (MAP_W - 1.4) * T, y: 11 * T + oy(f), door: P(MAP_W - 0.5, 11, f) }]).flat();
 
-const NAV_F = (f) => ({ mainCol: 25.4 * T, mainExitIn: P(23.5, 7.6, f), mainExitOut: P(23.5, 9.6, f), ctrlIn: P(5.5, 7.4, f), ctrlOut: P(5.5, 9.6, f), o: oy(f) });
-export const IDLE_F = (f) => [P(25.4, 2.6, f), P(22.5, 4.6, f), P(27.8, 5.6, f), P(27.8, 2.8, f), P(25.4, 5.2, f)];
+const NAV_F = (f) => ({ mainCol: 15.5 * T, mainExitIn: P(15.5, 7.6, f), mainExitOut: P(15.5, 9.6, f), ctrlIn: P(5.5, 7.4, f), ctrlOut: P(5.5, 9.6, f), o: oy(f) });
+export const IDLE_F = (f) => [P(15.5, 2.6, f), P(12.4, 4.6, f), P(17.8, 5.8, f), P(17.6, 2.9, f), P(15.5, 5.2, f)];
 export const IDLE_SPOTS = IDLE_F(0);
 
 export const floorOf = (p) => Math.max(0, Math.min(FLOORS - 1, Math.floor(p.y / (FLOOR_H * T))));
@@ -118,7 +119,7 @@ export function randomPointIn(area) {
   if (k === "ctrl") return { x: between(2 * T, 9 * T), y: between(2 * T, 7.2 * T) + o };
   const u = unitOfArea(area);
   if (u) return { x: between(u.rect.x1 + 16, u.rect.x2 - 16), y: (u.top ? between(5 * T, 7.4 * T) : between(14.4 * T, 16.8 * T)) + o };
-  return { x: between(2 * T, 39 * T), y: between(9.3 * T, 12.4 * T) + o };
+  return { x: between(2 * T, (MAP_W - 2) * T), y: between(9.3 * T, 12.4 * T) + o };
 }
 
 export const slotFloor = (i) => Math.floor(i / UNITS_PER_FLOOR);
