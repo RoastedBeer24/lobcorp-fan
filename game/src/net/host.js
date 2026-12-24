@@ -4,6 +4,7 @@ import { Net } from "./net.js";
 import { GuestAgent } from "../scenes/staff.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
 import { maxHp, maxSp, WEAPONS } from "../game/rules.js";
+import { getSpeed } from "../game/clock.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const clean = (s, n = 12) => String(s ?? "").replace(/[<>&"'`]/g, "").slice(0, n) || "직원";
@@ -71,6 +72,7 @@ export const hostMethods = {
     else { m.name = clean(ch.name); m.look = ch.look || m.look; }
     m.dead = false;
     const spot = { x: LAYOUT.SPAWN.x + Math.round(Math.random() * 20 - 10), y: LAYOUT.SPAWN.y + Math.round(Math.random() * 8) };
+    this.refreshDeptBuffs?.();   // a returning 팀장 gets the department buff again
     const ga = new GuestAgent(this, m, peer, spot);
     this.guestMap.set(peer, ga);
     this.net.send(peer, { t: "welcome", key: `g${m.id}`, x: spot.x, y: spot.y, code: this.net.code });
@@ -239,12 +241,12 @@ export const hostMethods = {
     const h = this.heartHeld;
     this.net.send(peer, {
       t: "state",
-      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals, units: G.units, floors: G.floors,
+      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals, units: G.units, floors: G.floors.map((fl, i) => ({ ...fl, leaderName: this.leaderName(i) })),
         staff: G.staff.map((m) => ({ id: m.id, dept: m.dept || 0, name: m.name, look: m.look, stats: m.stats, hiredDay: m.hiredDay, auto: m.auto, dead: m.dead, gifts: m.gifts, armorStage: m.armorStage, effects: m.effects })),
         employee: { ...ga.m, hp: ga.hp, sp: ga.sp }, pendingGains: ga.m.pending || {}, guests: {} },
       energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level },
       units, heart: h ? { name: h.who === "me" ? G.employee.name : h.who.name, mine: h.who === ga, since: now - h.since, attacked: h.attacked } : null,
-      deployDone: this.deployDone, regen: this.regen, started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
+      deployDone: this.deployDone, regen: this.regen, speed: getSpeed(), started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
     });
   },
 };

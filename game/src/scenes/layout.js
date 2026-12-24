@@ -127,10 +127,23 @@ export const isToolSlot = (i) => i % UNITS_PER_FLOOR === TOOL_SLOT;
 // a random walkable spot on one floor (wandering panics stay on their floor)
 export function randomSpotOnFloor(f) { const k = ["main", "corridor", "ctrl"][Math.floor(Math.random() * 3)]; return randomPointIn(`${k}@${f}`); }
 
+// every department: its members move faster (base +3, fan rule); a team leader gets ×1.5 (rounded down)
+export const MOVE_UP = { ko: "기동 강화", cost: [2, 3, 4], val: [3, 5, 7, 10], show: (v) => `부서 직원 이동 속도 +${v} (팀장 +${Math.floor(v * 1.5)})` };
+export const LEADER_MULT = 1.5;
 // department upgrades bought with LOB (fan rule), per floor: level → value
 export const FLOOR_UP = {
+  move: MOVE_UP,
   regen: { ko: "재생로 강화", cost: [2, 3, 4], val: [15000, 12000, 10000, 8000], show: (v) => `재생로 주기 ${v / 1000}초` },
   cap: { ko: "인원 확충", cost: [2, 3], val: [3, 4, 5], show: (v) => `부서 NPC 정원 ${v}명` },
   security: { ko: "보안 강화", cost: [2, 3, 4], val: [0, 15000, 30000, 45000], show: (v) => `클리포트 폭주 제한 시간 +${v / 1000}초` },
 };
-export const newFloors = () => DEPTS.map((d, f) => ({ unlocked: f === 0, up: { regen: 0, cap: 0, security: 0 } }));
+// 지휘팀 (floor 0) has its own three upgrades instead (fan rule)
+export const CMD_UP = {
+  move: MOVE_UP,
+  tt2: { ko: "TT2 프로토콜", cost: [2, 3, 4, 5], val: [1, 1.25, 1.5, 1.75, 2], show: (v) => (v > 1 ? `호스트가 배속 설정 가능 (최대 ×${v})` : "배속 없음") },
+  joint: { ko: "합동 지휘", cost: [4], val: [0, 1], show: (v) => (v ? "다른 부서 환상체에도 NPC 작업 지시 가능" : "NPC는 자기 부서 환상체만") },
+  recall: { ko: "소집 호출", cost: [3], val: [0, 1], show: (v) => (v ? "전 직원에게 소속 부서 복귀 명령 가능" : "소집 호출 없음") },
+};
+export const upTable = (f) => (f === 0 ? CMD_UP : FLOOR_UP);
+export const newUps = (f) => Object.fromEntries(Object.keys(upTable(f)).map((k) => [k, 0]));
+export const newFloors = () => DEPTS.map((d, f) => ({ unlocked: f === 0, up: newUps(f) }));

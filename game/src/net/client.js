@@ -77,7 +77,8 @@ export const clientMethods = {
     this.G = d.G;
     this.dayEnergy = d.energy;
     this.meltdown = d.meltdown;
-    this.deployDone = d.deployDone; this.regen = d.regen; this.hostName = d.hostName; this.playerCount = d.players;
+    this.deployDone = d.deployDone; this.regen = d.regen;
+    if (this.netSpeed !== d.speed) { this.netSpeed = d.speed || 1; this.applySpeed(); } this.hostName = d.hostName; this.playerCount = d.players;
     if (first || JSON.stringify(this.G.units) !== prevUnits || !this.units.length) this.buildUnits();
     if (first || JSON.stringify(this.G.floors) !== prevFloors) this.refreshFloors();
     d.units.forEach((x, i) => {
@@ -212,7 +213,7 @@ export const clientMethods = {
     for (const p of this.puppets?.values() || []) p.destroy();
     for (const p of this.brPuppets?.values() || []) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); }
     this.puppets = new Map(); this.npcs = []; this.brPuppets = new Map(); this.breachers = [];
-    this.isClient = false; this.started = false; this.G = null; this.remoteCtl = null;
+    this.isClient = false; this.started = false; this.G = null; this.remoteCtl = null; this.netSpeed = 1; this.applySpeed?.();
     this.mini.abort(); this.mini.hide();
     document.getElementById("stage").classList.remove("alarm");
     if (!silent) { this.ui.forceClose(); this.showTitle(); }

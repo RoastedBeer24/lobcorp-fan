@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import FacilityScene from "./scenes/FacilityScene.js";
+import { installClock } from "./game/clock.js";
 
 async function boot() {
   // wait for the pixel fonts so in-world labels render with them
@@ -16,14 +17,7 @@ async function boot() {
     physics: { default: "arcade", arcade: { debug: false } },
     scene: [FacilityScene],
   });
-  // In the background the browser stops the game (it simply pauses). On return Phaser's clock would jump ahead by the
-  // hidden time while timed events don't, so cooldowns and work timers would desync: keep the clock continuous.
-  const game = window.__game; let hiddenTotal = 0;
-  game.events.on("resume", (dur) => {
-    hiddenTotal += Math.max(0, dur || 0);
-    const lp = game.loop;
-    if (!lp._shifted && lp.callback) { const cb = lp.callback; lp.callback = (t, d) => cb(t - hiddenTotal, d); lp._shifted = true; }
-  });
+  installClock(window.__game);   // TT2 speed, seamless resume, background keep-alive (game/clock.js)
 }
 boot();
 

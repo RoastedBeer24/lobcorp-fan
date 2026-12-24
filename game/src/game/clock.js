@@ -1,0 +1,69 @@
+// The game's own clock, between the browser's frames and Phaser:
+// - TT2 protocol speed: game time (timers, cooldowns, movement, animations) runs `speed`× faster.
+// - Hidden app: normally the game simply pauses and resumes where it was (no time jump).
+//   With background keep-alive on (multiplayer host), a timer keeps stepping the game while the app is hidden,
+//   and a near-silent sound keeps the browser from freezing the page (Android shows a media notification).
+let speed = 1, vt = null, last = null, skipNext = false, keep = false, timer = 0, audio = null;
+
+export function getSpeed() { return speed; }
+export function setSpeed(s) { speed = Math.max(1, Math.min(2, +s || 1)); }
+
+function tick(game, t, d, headless) {
+  if (last === null) { last = t; vt = t; }
+  let dt = t - last; last = t;
+  if (dt < 0 || skipNext) { dt = 0; skipNext = false; }
+  vt += dt * speed;
+  const sd = Math.min(250, (d || dt) * speed);
+  if (headless) game.headlessStep(vt, sd); else game.step(vt, sd);
+}
+
+export function installClock(game) {
+  const wrap = () => {
+    const lp = game.loop; if (lp._clock) return true;
+    if (!lp.started || !lp.running) return false;   // before start() the callback is a placeholder that start() replaces
+    lp.callback = (t, d) => tick(game, t, d, false); lp._clock = true; return true;
+  };
+  // the loop starts only after boot: attach on the first frames
+  if (!wrap()) { const tryWrap = () => { if (wrap()) game.events.off("poststep", tryWrap); }; game.events.on("poststep", tryWrap); }
+  // note: the first frame after attaching starts from the raw time, so game time never jumps backwards
+  game.events.on("pause", () => { if (keep) startBackground(game); });
+  game.events.on("resume", () => { stopBackground(); last = performance.now(); if (!keep) skipNext = true; });
+}
+
+// ---- background keep-alive ----
+export function setBackgroundKeep(on) { keep = !!on; if (!keep) stopBackground(); }
+export function backgroundKeep() { return keep; }
+
+function startBackground(game) {
+  if (timer) return;
+  last = performance.now();
+  timer = setInterval(() => tick(game, performance.now(), 0, true), 50);
+  playKeepAlive();
+}
+function stopBackground() { if (timer) { clearInterval(timer); timer = 0; } audio?.pause(); }
+
+// a looping, practically inaudible sound (−60 dB noise): browsers treat a page playing sound as in use
+function keepAliveAudio() {
+  if (audio) return audio;
+  const rate = 8000, n = rate * 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const s = (o, str) => [...str].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  s(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); s(8, "WAVE"); s(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  s(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round((Math.random() * 2 - 1) * 32), true);
+  audio = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+  audio.loop = true; audio.volume = 1;
+  return audio;
+}
+// call from a tap (user gesture) once so the browser allows playing it later while hidden
+export function primeKeepAlive() { const a = keepAliveAudio(); a.play().then(() => { if (!document.hidden) a.pause(); }).catch(() => {}); }
+function playKeepAlive() {
+  const a = keepAliveAudio();
+  a.play().catch(() => {});
+  try {
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: "격리 근무 — 시설 가동 중", artist: "백그라운드 유지 모드" });
+      navigator.mediaSession.playbackState = "playing";
+    }
+  } catch { /* no media session */ }
+}

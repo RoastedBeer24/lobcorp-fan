@@ -1,4 +1,4 @@
-import { newFloors, FLOORS, UNITS_PER_FLOOR, TOOL_SLOT } from "../scenes/layout.js";
+import { newFloors, newUps, upTable, FLOORS, UNITS_PER_FLOOR, TOOL_SLOT } from "../scenes/layout.js";
 import { ABNOS } from "../data/abnos.js";
 // Persistent state in localStorage (per browser). Wrapped in try/catch: storage can be unavailable.
 const KEY = "lcfan.save.v2";
@@ -42,6 +42,12 @@ function migrate(g) {
     g.units = out;
   }
   if (!g.floors) { g.floors = newFloors(); for (let i = 0; i < g.units.length; i++) if (g.units[i]) g.floors[Math.floor(i / UNITS_PER_FLOOR)].unlocked = true; }
+  // each department's upgrade set (지휘팀 got its own three): refund LOB for levels of upgrades that no longer exist there
+  g.floors.forEach((fl, f) => {
+    const T = upTable(f), up = fl.up || {};
+    for (const [k, lv] of Object.entries(up)) if (!T[k]) { const old = f === 0 ? upTable(1)[k] : null; if (old) for (let i = 0; i < lv; i++) g.lob += old.cost[i] || 0; }
+    fl.up = { ...newUps(f), ...Object.fromEntries(Object.entries(up).filter(([k]) => T[k])) };
+  });
   for (const m of g.staff) if (typeof m.dept !== "number") m.dept = 0;
   g.nextStaffId = Math.max(g.nextStaffId || 1, ...g.staff.map((m) => (+m.id || 0) + 1));   // ids must never repeat (textures are keyed by id)
   const fixGift = (m) => { if (!m) return; if (!m.gifts) m.gifts = m.gift ? { hat: m.gift } : {}; delete m.gift; };

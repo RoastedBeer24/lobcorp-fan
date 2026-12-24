@@ -6,7 +6,8 @@ import { drawEmployee, previewURL, randomLook } from "../game/sprites.js";
 import { Agent } from "./staff.js";
 import { Breacher } from "./breach.js";
 import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
-  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, unitOfArea } from "./layout.js";
+  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, upTable, unitOfArea, MOVE_UP, LEADER_MULT } from "./layout.js";
+import { setSpeed, getSpeed, setBackgroundKeep } from "../game/clock.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../data/abnos.js";
 import { hostMethods } from "../net/host.js";
 import { setupTouch } from "../ui/touch.js";
@@ -74,7 +75,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   // ================= session / save =================
   showTitle() {
-    this.started = false;
+    this.started = false; setSpeed(1);
     this.ui.showTitle(!!loadGame(), () => this.startSession(loadGame()), () => {
       this.ui.hideTitle();
       this.ui.openCreate((name, look, stats) => { clearGame(); const g = newGame(name, look, stats); saveGame(g); this.startSession(g); });
@@ -98,6 +99,8 @@ export default class FacilityScene extends Phaser.Scene {
     this.breachers.forEach((b) => b.destroy()); this.breachers = [];
     this.buildUnits();
     this.refreshFloors();
+    this.applySpeed();
+    this.refreshDeptBuffs();
     this.player.body.enable = true;
     this.player.body.reset(SPAWN.x, SPAWN.y);
     this.refreshLook();
@@ -144,6 +147,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.G.lob += lob;
     const dead = this.G.staff.filter((m) => m.dead);
     this.G.staff = this.G.staff.filter((m) => !m.dead);   // the dead don't come back (original)
+    for (const fl of this.G.floors) if (fl.leader != null && !this.memberOf(fl.leader)) fl.leader = null;   // a dead 팀장 leaves the post
     // next abnormality: up to 3 candidates nobody has extracted yet, if a unit slot is free
     const left = EXTRACT_POOL.filter((id) => !this.G.units.includes(id) && this.freeSlot(!!ABNOS[id].tool) >= 0);
     this.voteCands = left.length ? Phaser.Utils.Array.Shuffle([...left]).slice(0, 3) : null;
@@ -473,7 +477,50 @@ export default class FacilityScene extends Phaser.Scene {
   }
   myFloor() { return floorOf(this.player); }
   deptCap(f) { return FLOOR_UP.cap.val[this.G.floors[f]?.up.cap || 0]; }
-  deptCount(f) { return this.G.staff.filter((m) => (m.dept || 0) === f).length; }
+  // members: NPCs of the department, plus a player who leads it (players belong to a department only as 팀장)
+  deptCount(f) { const L = this.G.floors[f]?.leader; return this.G.staff.filter((m) => (m.dept || 0) === f).length + (L && (L === "me" || String(L).startsWith("g:")) ? 1 : 0); }
+  leaderName(f) { const fl = this.G.floors[f]; if (this.isClient) return fl?.leaderName || null; const L = fl?.leader; if (!L) return null; const m = this.memberOf(L); return m ? m.name : null; }
+  selfKey() { return this.isClient ? `g:${this.myChar?.id}` : "me"; }
+  leaderOf(key) { return (this.G.floors || []).findIndex((fl) => fl.leader != null && String(fl.leader) === String(key)); }
+  // 팀장: one per department, a person leads at most one; the host picks
+  setLeader(f, key) {
+    if (this.isClient) return this.hostOnly();
+    const fl = this.G.floors[f]; if (!fl?.unlocked) return false;
+    if (key == null || key === "") { fl.leader = null; }
+    else {
+      key = String(key); const m = this.memberOf(key); if (!m) return false;
+      const isPlayer = key === "me" || key.startsWith("g:");
+      if (!isPlayer && (m.dept || 0) !== f) return false;
+      if (this.leaderOf(key) >= 0 && this.leaderOf(key) !== f) return false;   // already leads another department
+      if (isPlayer && String(fl.leader) !== key && this.deptCount(f) - (String(fl.leader || "").match(/^(me|g:)/) ? 1 : 0) >= this.deptCap(f)) return false;
+      fl.leader = key;
+    }
+    this.refreshDeptBuffs();
+    this.ui.log(`${DEPTS[f].name} 팀장 — ${this.leaderName(f) || "없음"}`, "amber");
+    this.save(); this.ui.renderHud();
+    return true;
+  }
+  // department movement buff as a persistent effect (so speed, sync and the info card all see it)
+  deptMove(key, m) {
+    let f = this.leaderOf(key), lead = f >= 0;
+    if (!lead) { if (key === "me" || String(key).startsWith("g:")) return 0; f = m.dept || 0; }
+    if (!this.floorUnlocked(f)) return 0;
+    const v = MOVE_UP.val[this.G.floors[f].up.move || 0];
+    return lead ? Math.floor(v * LEADER_MULT) : v;
+  }
+  refreshDeptBuffs() {
+    if (!this.G || this.isClient) return;
+    const apply = (key, m) => {
+      if (!m) return;
+      const v = this.deptMove(key, m);
+      m.effects = (m.effects || []).filter((x) => x.src !== "dept");
+      if (v) m.effects.push({ sub: "move", v, src: "dept" });
+    };
+    apply("me", this.G.employee);
+    for (const m of this.G.staff) apply(String(m.id), m);
+    for (const [id, m] of Object.entries(this.G.guests || {})) apply(`g:${id}`, m);
+    this._rosterSig = null;
+  }
   regenMs(f) { return FLOOR_UP.regen.val[this.G.floors?.[f]?.up.regen || 0]; }
   meltMs(f) { return MELTDOWN_MS + FLOOR_UP.security.val[this.G.floors?.[f]?.up.security || 0]; }
   unlockFloor(f) {
@@ -486,12 +533,40 @@ export default class FacilityScene extends Phaser.Scene {
     this.save(); this.ui.renderHud();
     return true;
   }
+  // ---- 지휘팀 upgrades: TT2 protocol (speed), joint command, recall ----
+  cmdLevel(key) { return this.G?.floors?.[0]?.up?.[key] || 0; }
+  maxSpeed() { return CMD_UP.tt2.val[this.cmdLevel("tt2")]; }
+  setGameSpeed(v) {
+    if (this.isClient) return this.hostOnly();
+    v = Math.min(this.maxSpeed(), Math.max(1, +v || 1));
+    this.G.speed = v; setSpeed(v);
+    this.ui.log(`TT2 프로토콜 — 시설 시간 ×${v}`, "amber");
+    this.save(); this.ui.renderHud();
+  }
+  applySpeed() { setSpeed(this.isClient ? this.netSpeed || 1 : Math.min(this.maxSpeed(), this.G?.speed || 1)); }
+  canRecall() { return !this.isClient && this.started && this.cmdLevel("recall") > 0 && this.time.now >= (this.recallReady || 0); }
+  recallAll() {
+    if (this.isClient) return this.hostOnly();
+    if (!this.canRecall()) return false;
+    const now = this.time.now; this.recallReady = now + 20000; this.recallUntil = now + 10000;
+    let n = 0;
+    for (const ag of this.npcs || []) {
+      if (!ag.alive || ag.panic) continue;
+      if (ag.task?.kind === "work" && ag.state !== "work") for (const u of this.units) if (u.user === ag) u.user = null;   // still walking to a unit
+      if (ag.state !== "work") { ag.task = null; ag.goHome(); n++; }
+    }
+    this.sfx("panic", "sfx", 0.5);
+    this.ui.log(`<b>소집 호출</b> — 전 직원 소속 부서로 복귀 (${n}명 이동, 작업 중인 직원은 작업을 마치고 복귀)`, "amber");
+    this.ui.renderHud();
+    return true;
+  }
   upgradeFloor(f, key) {
     if (this.isClient) return this.hostOnly();
-    const fl = this.G.floors[f], U = FLOOR_UP[key]; if (!fl?.unlocked || !U) return false;
+    const fl = this.G.floors[f], U = upTable(f)[key]; if (!fl?.unlocked || !U) return false;
     const lv = fl.up[key] || 0, cost = U.cost[lv];
     if (cost == null || this.G.lob < cost) return false;
     this.G.lob -= cost; fl.up[key] = lv + 1;
+    if (key === "move") this.refreshDeptBuffs();
     this.sfx("pe_success", "ui");
     this.ui.log(`${DEPTS[f].name} ${U.ko} ${lv + 1}단계 — ${U.show(U.val[lv + 1])} (LOB −${cost})`, "amber");
     this.save(); this.ui.renderHud();
@@ -1134,7 +1209,7 @@ export default class FacilityScene extends Phaser.Scene {
     const stats = {};
     for (const st of STATS) { const r = levels[st.id] || 0; stats[st.id] = r ? LEVEL_MIN[r] : Phaser.Math.Between(15, 25); }
     const m = { id: G.nextStaffId++, name: (custom && name) || randomName([G.employee.name, ...G.staff.map((x) => x.name)]), look: { ...(look || randomLook()) }, stats, dept, hiredDay: G.day, gifts: {} };
-    G.lob -= cost; G.staff.push(m);
+    G.lob -= cost; G.staff.push(m); this.refreshDeptBuffs();
     this.sfx("extract");
     this.ui.log(`${m.name} 직원을 ${DEPTS[dept].name}에 고용했다. (LOB −${cost})`, "amber");
     this.refreshStaff(); this.save(); this.ui.renderHud();
@@ -1159,13 +1234,15 @@ export default class FacilityScene extends Phaser.Scene {
     if (!this.isDeployment()) return;
     const m = this.memberOf(id); if (!m || id === "me") return;
     this.G.staff = this.G.staff.filter((x) => x !== m);
+    for (const fl of this.G.floors) if (String(fl.leader) === String(id)) fl.leader = null;
     this.ui.log(`${m.name} 직원을 해고했다.`, "dim");
     this.refreshStaff(); this.save(); this.ui.renderHud();
   }
   moveStaff(id, f) {
     if (this.isClient) return this.hostOnly();
     const m = this.memberOf(id); if (!m || id === "me" || !this.isDeployment() || !this.floorUnlocked(f) || (m.dept || 0) === f || this.deptCount(f) >= this.deptCap(f)) return false;
-    m.dept = f;
+    for (const fl of this.G.floors) if (String(fl.leader) === String(id)) fl.leader = null;   // a moved 팀장 steps down
+    m.dept = f; this.refreshDeptBuffs();
     this.ui.log(`${m.name} 직원을 ${DEPTS[f].name}로 옮겼다.`, "dim");
     this.refreshStaff(); this.save(); this.ui.renderHud();
     return true;
@@ -1291,7 +1368,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   // ---- NPC work ----
-  canOrder(ag, u) { return ag && !ag.isGuest && ag.alive && !ag.panic && ag.state !== "work" && (ag.m.dept || 0) === u.slot.floor && this.workable(u) && this.started; }
+  canOrder(ag, u) { return ag && !ag.isGuest && ag.alive && !ag.panic && ag.state !== "work" && ((ag.m.dept || 0) === u.slot.floor || this.cmdLevel("joint") > 0) && this.workable(u) && this.started; }
   // an NPC still walking to the unit can be called off so someone else takes the work (fan rule)
   canTakeOver(u) {
     if (this.isClient) return !!u?.takeable;
@@ -1360,7 +1437,7 @@ export default class FacilityScene extends Phaser.Scene {
   // automatic work: an idle NPC with 자동 작업 on takes a free unit (melting units first)
   // NPCs only work in their own department (floor), and not while an abnormality is loose on it
   updateAutoWork(time) {
-    if (!this.deployDone) return;
+    if (!this.deployDone || time < (this.recallUntil || 0)) return;
     const free = this.units.filter((u) => this.workable(u) && !(this.state.unit === u));
     for (const u of this.units) if (!free.includes(u)) u.freeSince = 0;
     if (!free.length) return;
@@ -1415,6 +1492,8 @@ export default class FacilityScene extends Phaser.Scene {
 
   // ================= loop =================
   update(time, delta) {
+    // background keep-alive only matters for a host with guests (solo: the game just pauses while hidden)
+    setBackgroundKeep(!!this.settings?.bgKeep && this.net?.role === "host" && this.guestMap?.size > 0 && this.started);
     if (this.isClient) { this.clientUpdate(time, delta); return; }
     if (!this.G) return;
     const { px, py } = this.movePlayer(time);

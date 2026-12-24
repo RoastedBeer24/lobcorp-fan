@@ -4,7 +4,7 @@ import Phaser from "phaser";
 import { drawEmployee } from "../game/sprites.js";
 import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS } from "../game/rules.js";
 
-import { T, IDLE_SPOTS, areaOf, pathTo } from "./layout.js";
+import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS } from "./layout.js";
 export { T, IDLE_SPOTS, areaOf, pathTo };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -51,6 +51,16 @@ export class Agent {
   speed() { return moveSpeed(this.m) * (this.panic?.type === "temperance" ? 1 + lvOf(this.m) * 0.1 : 1); }
 
   go(target, onArrive, direct = false) {
+    // another floor (합동 지휘 work, or going home afterwards): walk to the nearer elevator, ride it, then go on
+    const f0 = floorOf(this), f1 = floorOf(target);
+    if (!direct && f0 !== f1) {
+      const here = ELEVATORS.filter((e) => e.floor === f0).sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x))[0];
+      const there = ELEVATORS.find((e) => e.floor === f1 && e.side === here.side);
+      this.path = pathTo(this, { x: here.x, y: here.y });
+      this.onArrive = () => { this.x = there.x + (there.side ? -4 : 4); this.y = there.y; this.go(target, onArrive); };
+      if (this.state !== "panic") this.state = "move";
+      return;
+    }
     this.path = direct ? [target] : pathTo(this, target);
     this.onArrive = onArrive || null;
     if (this.state !== "panic") this.state = "move";
@@ -138,7 +148,7 @@ export class Agent {
   // idle: suppress a panicking colleague in the same area, otherwise wait
   think(time) {
     if (this.task?.kind === "fight") return this.doFight(time);
-    if (time < this.nextThink) return;
+    if (time < this.nextThink || time < (this.s.recallUntil || 0)) return;   // 소집 호출: heading home, no new tasks
     this.nextThink = time + 400;
     const target = this.s.panickedNear(this);
     if (target) this.task = { kind: "suppress", target };

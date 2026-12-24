@@ -7,7 +7,8 @@ import {
 } from "../game/rules.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
-import { DEPTS, FLOORS, FLOOR_UP } from "../scenes/layout.js";
+import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, upTable } from "../scenes/layout.js";
+import { getSpeed, primeKeepAlive } from "../game/clock.js";
 import { screenInfo } from "./touch.js";
 
 const $ = (id) => document.getElementById(id);
@@ -42,7 +43,7 @@ export default class UI {
     const G = this.s.G; if (!G) return;
     const e = G.employee, lv = lvOf(e), hpM = maxHp(e), spM = maxSp(e), ef = eff(e);
     $("card").innerHTML = `
-      <div class="row"><span class="nm">${esc(e.name)}</span><span class="sp"></span><span class="lv">직원 등급 ${RANKS[lv - 1]}</span></div>
+      <div class="row"><span class="nm">${esc(e.name)}</span>${this.s.leaderOf?.(this.s.selfKey()) >= 0 ? `<span class="small9 amber">&nbsp;${DEPTS[this.s.leaderOf(this.s.selfKey())].name} 팀장</span>` : ""}<span class="sp"></span><span class="lv">직원 등급 ${RANKS[lv - 1]}</span></div>
       <div class="stats">${STATS.map((s) => `<div title="${s.sub}"><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(ef[s.id])}</b></div>`).join("")}</div>
       <div class="barRow"><span class="dim">HP</span><div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div><span class="small9">${Math.ceil(e.hp)}/${hpM}</span></div>
       <div class="barRow"><span class="dim">SP</span><div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div><span class="small9">${Math.ceil(e.sp)}/${spM}</span></div>
@@ -51,7 +52,7 @@ export default class UI {
         <div><span class="dim">오늘 성장</span><b class="good">${STATS.filter((st) => G.pendingGains[st.id]).map((st) => `${st.ko}+${G.pendingGains[st.id].toFixed(1)}`).join(" ") || "-"}</b></div></div>`;
     const q = this.s.quota(), en = this.s.dayEnergy, m = this.s.meltdown;
     $("topbar").innerHTML = `
-      <div class="row"><span class="day">${G.day}일차</span><span class="small9 lobTag">&nbsp;LOB ${G.lob}</span><span class="small9" style="color:${DEPTS[this.s.myFloor?.() || 0].color}">&nbsp;${(this.s.myFloor?.() || 0) + 1}층 ${DEPTS[this.s.myFloor?.() || 0].name}</span><span class="sp"></span><span class="small9 ${en >= q ? "good" : this.s.isDeployment?.() ? "amber" : "dim"}">${en >= q ? "목표 달성 — 관제실에서 퇴근" : this.s.isDeployment?.() ? "배치 단계 — 인사 관리 가능" : "에너지를 모으세요"}</span></div>
+      <div class="row"><span class="day">${G.day}일차</span><span class="small9 lobTag">&nbsp;LOB ${G.lob}</span><span class="small9" style="color:${DEPTS[this.s.myFloor?.() || 0].color}">&nbsp;${(this.s.myFloor?.() || 0) + 1}층 ${DEPTS[this.s.myFloor?.() || 0].name}</span>${getSpeed() > 1 ? `<span class="small9 amber">&nbsp;×${getSpeed()}</span>` : ""}<span class="sp"></span><span class="small9 ${en >= q ? "good" : this.s.isDeployment?.() ? "amber" : "dim"}">${en >= q ? "목표 달성 — 관제실에서 퇴근" : this.s.isDeployment?.() ? "배치 단계 — 인사 관리 가능" : "에너지를 모으세요"}</span></div>
       <div class="statusRow"><span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9">${en}/${q}</span></div>
       <div class="statusRow"><span class="small9 dim">폭주 Lv${m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div><span class="small9">${m.gauge}/${m.max}</span></div>
       ${(this.s.units || []).filter((u) => u.data && (u.melt || u.breach || u.penalty)).map((u) => `<div class="small9 bad">${u.data.name_ko}: ${u.breach ? "탈출! 진압하세요" : u.melt ? "클리포트 폭주 — 작업을 끝까지 마쳐 진압" : `진압 실패 누적 성공률 −${Math.round(u.penalty * 100)}%`}</div>`).join("")}
@@ -59,7 +60,7 @@ export default class UI {
     const mh = $("mHud");
     if (mh && this.s.isMobile) {
       const fl = this.s.myFloor?.() || 0, alerts = (this.s.units || []).filter((u) => u.melt || u.breach).length;
-      mh.innerHTML = `<span class="amber">${G.day}일차</span><span class="lobTag">LOB ${G.lob}</span><span style="color:${DEPTS[fl].color}">${fl + 1}층</span>
+      mh.innerHTML = `<span class="amber">${G.day}일차</span><span class="lobTag">LOB ${G.lob}</span><span style="color:${DEPTS[fl].color}">${fl + 1}층</span>${getSpeed() > 1 ? `<span class="amber">×${getSpeed()}</span>` : ""}
         <span class="mb">에너지<div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div>${en}/${q}</span>
         <span class="mb">HP<div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div>${Math.ceil(e.hp)}</span>
         <span class="mb">SP<div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div>${Math.ceil(e.sp)}</span>
@@ -77,7 +78,7 @@ export default class UI {
       const st = !ag.alive ? '<span class="bad">사망</span>' : ag.panic ? `<span class="bad">패닉·${PANIC[ag.panic.type].ko}</span>` : ag.state === "work" ? '<span class="good">작업 중</span>'
         : ag.task?.kind === "work" ? "작업하러 이동" : ag.task?.kind === "suppress" ? '<span class="amber">제압 중</span>' : ag.task?.kind === "fight" ? '<span class="bad">진압 중</span>' : ag.state === "move" ? "이동" : "대기";
       const hpM = maxHp(ag.m), spM = maxSp(ag.m);
-      const pl = ag.isGuest || ag.isHost || ag.isRemote ? ' <span class="small9" style="color:#4fc8d0">플레이어</span>' : ` <span class="small9" style="color:${DEPTS[ag.m.dept || 0].color}">${DEPTS[ag.m.dept || 0].name}</span>`;
+      const pl = ag.isGuest || ag.isHost || ag.isRemote ? ' <span class="small9" style="color:#4fc8d0">플레이어</span>' : ` <span class="small9" style="color:${DEPTS[ag.m.dept || 0].color}">${DEPTS[ag.m.dept || 0].name}${s.leaderOf?.(String(ag.id)) >= 0 ? " 팀장" : ""}</span>`;
       return `<div class="tm"><div class="row"><span>${esc(ag.name)}${pl}</span><span class="sp"></span><span class="small9">${st}</span></div>
         <div class="tmBars"><i class="hp" style="width:${ag.alive ? (ag.hp / hpM) * 100 : 0}%"></i></div><div class="tmBars"><i class="spb ${ag.panic ? "pn" : ""}" style="width:${ag.alive ? (ag.sp / spM) * 100 : 0}%"></i></div></div>`;
     }).join("");
@@ -151,6 +152,10 @@ export default class UI {
       case "who": this.workWho = d.who; return this.openWork();
       case "takeover": if (s.takeOver(this.u)) { this.workWho = "me"; return this.openWork(); } return this.openConsole(this.u);
       case "depts": return this.openDepts();
+      case "leader": return this.openLeader(+d.f);
+      case "setLeader": s.setLeader(+d.f, d.key); return this.openDepts();
+      case "speed": s.setGameSpeed(+d.v); return d.from === "pause" ? this.openPause() : this.openControl();
+      case "recall": if (s.recallAll()) this.forceClose(); else this.openControl(); return;
       case "unlockF": s.unlockFloor(+d.f); return d.el ? this.openElevator(this._el) : this.openDepts();
       case "upF": s.upgradeFloor(+d.f, d.key); return this.openDepts();
       case "ride": this.forceClose(); s.rideElevator(+d.f, +d.side); return;
@@ -234,7 +239,7 @@ export default class UI {
 
   openWork() {
     const s = this.s, u = this.u, D = u.data, a = u.st;
-    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isGuest && !ag.isHost && !ag.isRemote && (ag.m.dept || 0) === u.slot.floor).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
+    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isGuest && !ag.isHost && !ag.isRemote && ((ag.m.dept || 0) === u.slot.floor || s.cmdLevel?.("joint") > 0)).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
     if (!cands.find((c) => c.id === this.workWho && c.ok)) this.workWho = "me";
     const cur = cands.find((c) => c.id === this.workWho);
     const e = cur.m, t = tickMs(e, a, D);
@@ -362,6 +367,7 @@ export default class UI {
         <div class="col" style="margin-top:8px">
           <button class="btn wide" data-act="staff">인사 관리 (보기)</button>
           <button class="btn wide" data-act="depts">부서 현황 (보기)</button>
+          ${getSpeed() > 1 ? `<div class="small9 amber">TT2 프로토콜 — 시설 시간 ×${getSpeed()} (호스트 설정)</div>` : ""}
           <button class="btn wide" data-act="upg" data-who="me" ${dep ? "" : "disabled"}>내 능력치 조정 (LOB)</button>
           <button class="btn wide" data-act="tryEnd" ${en >= q ? "" : "disabled"}>업무 종료 ${en >= q ? "" : `(${en}/${q})`}</button>
           <button class="btn wide" data-act="close">닫기</button></div>`);
@@ -374,6 +380,8 @@ export default class UI {
         <button class="btn wide" data-act="staff">인사 관리 (직원 구조)</button>
         <button class="btn wide" data-act="hire" ${dep && this.hireRoom() >= 0 ? "" : "disabled"}>직원 고용 (${HIRE_COST} LOB~)</button>
         <button class="btn wide" data-act="depts">부서 관리 (개방 · 업그레이드)</button>
+        ${this.speedRow("control")}
+        ${s.cmdLevel("recall") ? `<button class="btn wide" data-act="recall" ${s.canRecall() ? "" : "disabled"}>소집 호출 — 전 직원 소속 부서로 복귀${s.canRecall() ? "" : " (대기 중)"}</button>` : ""}
         <button class="btn wide" data-act="tryEnd" ${en >= q ? "" : "disabled"}>업무 종료 ${en >= q ? "" : `(${en}/${q})`}</button>
         <button class="btn wide" data-act="close">닫기</button>
       </div>`);
@@ -383,10 +391,10 @@ export default class UI {
 
   openStaff() {
     const s = this.s, G = s.G, e = G.employee, dep = s.isDeployment();
-    const me = `<div class="staffRow"><img src="${s.lookURL()}" alt=""><div><div>${esc(e.name)} <span class="small9 amber">나 · 직원 등급 ${RANKS[lvOf(e) - 1]}</span></div>
+    const me = `<div class="staffRow"><img src="${s.lookURL()}" alt=""><div><div>${esc(e.name)} <span class="small9 amber">나 · 직원 등급 ${RANKS[lvOf(e) - 1]}${s.leaderOf(s.selfKey()) >= 0 ? ` · ${DEPTS[s.leaderOf(s.selfKey())].name} 팀장` : ""}</span></div>
         <div class="ranks">${this.ranksHtml(eff(e))}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div></div>
         <div class="col"><button class="btn small" data-act="upg" data-who="me">능력치 조정</button><button class="btn small" data-act="look" data-who="me">외형</button></div></div>`;
-    const row = (m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
+    const row = (m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)}${s.leaderOf(String(m.id)) >= 0 ? ' <span class="small9 amber">팀장</span>' : ""} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
         <div class="ranks">${this.ranksHtml(eff(m))}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div></div>
         <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.moveBtn(m, dep)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
     const depts = DEPTS.map((d, f) => {
@@ -462,6 +470,12 @@ export default class UI {
     const hn = $("hName"); if (hn) hn.oninput = () => keepName();
   }
 
+  // TT2 protocol: speed buttons for the host once 지휘팀 has bought it
+  speedRow(from) {
+    const s = this.s; if (s.isClient || !s.G || s.cmdLevel("tt2") < 1) return "";
+    const opts = CMD_UP.tt2.val.filter((v) => v <= s.maxSpeed()), cur = getSpeed();
+    return `<div class="row" style="flex-wrap:wrap;gap:4px"><span class="small9 amber">TT2 배속</span>${opts.map((v) => `<button class="btn small ${v === cur ? "on" : ""}" data-act="speed" data-v="${v}" data-from="${from}">×${v}</button>`).join("")}</div>`;
+  }
   // first unlocked department with room for another NPC (−1 if none)
   hireRoom() { const s = this.s; return DEPTS.findIndex((d, f) => s.G.floors[f].unlocked && s.deptCount(f) < s.deptCap(f)); }
   moveBtn(m, dep) {
@@ -480,18 +494,37 @@ export default class UI {
       if (!fl.unlocked) return `<div class="staffRow"><div style="grid-column:1/3"><div style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 bad">잠김</span></div>
         <div class="small9 dim">격리실 4개 (도구형 1) · ${prevOk ? "" : "이전 부서를 먼저 개방해야 합니다"}</div></div>
         <div class="col"><button class="btn small" data-act="unlockF" data-f="${f}" ${prevOk && G.lob >= d.unlock ? "" : "disabled"}>개방 (${d.unlock} LOB)</button></div></div>`;
-      const ups = Object.entries(FLOOR_UP).map(([k, U]) => {
+      const ups = Object.entries(upTable(f)).map(([k, U]) => {
         const lv = fl.up[k] || 0, cost = U.cost[lv];
         return `<span class="small9">${U.ko} ${lv}/${U.cost.length}</span><span class="small9 dim">${U.show(U.val[lv])}${cost != null ? ` → ${U.show(U.val[lv + 1])}` : ""}</span>
           ${cost == null ? '<span class="small9 dim">최대</span>' : `<button class="btn small" data-act="upF" data-f="${f}" data-key="${k}" ${G.lob >= cost ? "" : "disabled"}>강화 (${cost} LOB)</button>`}`;
       }).join("");
-      return `<div style="margin-top:8px"><div style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">NPC ${s.deptCount(f)}/${s.deptCap(f)} · ${units}</span></div>
+      return `<div style="margin-top:8px"><div style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">인원 ${s.deptCount(f)}/${s.deptCap(f)} · ${units}</span></div>
+        <div class="row small9" style="gap:6px;margin:2px 0"><span>팀장: <b class="amber">${esc(s.leaderName(f) || "없음")}</b></span><span class="dim">(부서 버프 ×1.5, 내림)</span><span class="sp"></span>${s.isClient ? "" : `<button class="btn small" data-act="leader" data-f="${f}">지명</button>`}</div>
         <div class="lvGrid" style="grid-template-columns:auto 1fr auto">${ups}</div></div>`;
     }).join("");
     this.open(`<h2>부서 관리</h2>
       <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 부서마다 한 층, 격리실 4개(하나는 도구형). 층은 복도 양 끝 엘리베이터로 오갑니다.${s.isClient ? " 개방·강화는 호스트만 할 수 있습니다." : ""}</div>
       ${rows}
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="control">뒤로</button></div>`, { wide: true });
+  }
+
+  // pick a 팀장: the department's NPCs, the host and connected players (one department each)
+  openLeader(f) {
+    const s = this.s, G = s.G, fl = G.floors[f], cur = fl.leader != null ? String(fl.leader) : null;
+    const cands = [{ key: "me", name: `${G.employee.name} (나)`, player: true },
+      ...[...(s.guestMap?.values() || [])].map((g) => ({ key: `g:${g.m.id}`, name: `${g.m.name} (플레이어)`, player: true })),
+      ...G.staff.filter((m) => (m.dept || 0) === f).map((m) => ({ key: String(m.id), name: m.name, player: false }))];
+    const full = s.deptCount(f) - (cur && /^(me|g:)/.test(cur) ? 1 : 0) >= s.deptCap(f);
+    const rows = cands.map((c) => {
+      const other = s.leaderOf(c.key), busy = other >= 0 && other !== f, noRoom = c.player && cur !== c.key && full;
+      return `<div class="row" style="margin:3px 0"><span>${esc(c.name)}</span><span class="small9 dim">${busy ? `${DEPTS[other].name} 팀장` : noRoom ? "부서 정원 초과" : cur === c.key ? "현재 팀장" : ""}</span><span class="sp"></span>
+        <button class="btn small" data-act="setLeader" data-f="${f}" data-key="${c.key}" ${busy || noRoom || cur === c.key ? "disabled" : ""}>지명</button></div>`;
+    }).join("");
+    this.open(`<h2>${DEPTS[f].name} 팀장 지명</h2>
+      <div class="small9 dim">팀장은 부서 직원 버프를 1.5배(내림)로 받습니다. 한 사람은 한 부서의 팀장만 맡을 수 있고, 플레이어가 팀장이 되면 그 부서 인원(최대 ${s.deptCap(f)}명)에 포함됩니다.</div>
+      ${rows}
+      <div class="row" style="margin-top:8px">${cur ? `<button class="btn small" data-act="setLeader" data-f="${f}" data-key="">팀장 해제</button>` : ""}<span class="sp"></span><button class="btn small" data-act="depts">뒤로</button></div>`);
   }
 
   openElevator(el) {
@@ -542,6 +575,7 @@ export default class UI {
       <button class="btn wide" data-act="emp">직원 정보</button>
       <button class="btn wide" data-act="equipOpen">장비</button>
       <button class="btn wide" data-act="settings">설정</button>
+      ${this.speedRow("pause")}
       ${this.s.isClient ? "" : `<button class="btn wide" data-act="multi">멀티플레이${this.s.net ? ` (방 ${this.s.net.code} · ${this.s.players()}명)` : ""}</button>`}
       <button class="btn wide" data-act="title">${this.s.isClient ? "방 나가기" : this.s.net ? "타이틀로 (방이 닫힙니다)" : "타이틀로 (진행은 자동 저장)"}</button></div>
       <div class="small9 dim" style="margin-top:6px">버전 ${__BUILD__}${this.s.isMobile ? ` · 화면 정보: ${screenInfo()}` : ""}</div>`);
@@ -560,7 +594,8 @@ export default class UI {
     if (tab === "keys") body = `<table class="t keys">${Object.keys(KEY_LABELS).map((k) => `<tr><th>${KEY_LABELS[k]}</th><td><kbd>${this.capturing === k ? "키를 누르세요…" : keyName(st.keys[k])}</kbd></td><td><button class="btn small" data-act="rebind" data-key="${k}">변경</button></td></tr>`).join("")}
         <tr><th>기본 공격</th><td colspan="2"><select id="sAtk"><option value="left" ${st.attackButton === "left" ? "selected" : ""}>마우스 왼쪽</option><option value="right" ${st.attackButton === "right" ? "selected" : ""}>마우스 오른쪽</option></select></td></tr></table>`
       + check("sArrows", "방향키로도 이동", st.arrows) + `<button class="btn small" data-act="resetKeys">기본값으로</button>`;
-    if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.");
+    if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.")
+      + check("sBg", "백그라운드 유지 (멀티 호스트)", st.bgKeep, "방을 연 호스트가 앱을 내리거나 화면을 꺼도 시설이 계속 돌아갑니다. 그동안 폭주·탈출도 그대로 일어납니다. 안드로이드는 '시설 가동 중' 재생 알림이 뜨며, 배터리 설정에서 이 앱(크롬)의 백그라운드 사용을 '제한 없음'으로 두면 오래 유지됩니다. iPhone은 지원되지 않습니다. 혼자 할 때는 지금처럼 자동 일시정지입니다.");
     this.open(`<h2>설정</h2><div class="tabs">${tabs.map(([k, n]) => `<button class="btn small ${k === tab ? "on" : ""}" data-act="settings" data-tab="${k}">${n}</button>`).join("")}</div>
       <div class="col">${body}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="pause">뒤로</button></div>`);
@@ -574,6 +609,7 @@ export default class UI {
     bind("sArrows", (el) => { st.arrows = el.checked; }, "change");
     bind("sAtk", (el) => { st.attackButton = el.value; }, "change");
     bind("sSolo", (el) => { st.soloPanicRecover = el.checked; }, "change");
+    bind("sBg", (el) => { st.bgKeep = el.checked; if (el.checked) primeKeepAlive(); }, "change");
     const f = $("sFull"); if (f) f.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* refused */ } };
   }
 
