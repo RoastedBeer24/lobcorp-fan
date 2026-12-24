@@ -530,7 +530,7 @@ export default class FacilityScene extends Phaser.Scene {
     const f = m.dept; if (f == null || !this.floorUnlocked(f)) return [];
     const D = DEPT_BUFF[f], lv = this.G.floors[f].up.buff || 0, base = D.up.val[lv];
     const v = String(this.G.floors[f].leader) === String(key) ? Math.floor(base * LEADER_MULT) : base;
-    return D.fx(v).map((x) => ({ ...x, src: "dept" }));
+    return D.fx(v, lv).map((x) => ({ ...x, src: "dept" }));
   }
   refreshDeptBuffs() {
     if (!this.G || this.isClient) return;
@@ -593,7 +593,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.G.lob -= cost; fl.up[key] = lv + 1;
     if (key === "buff") this.refreshDeptBuffs();
     this.sfx("pe_success", "ui");
-    this.ui.log(`${DEPTS[f].name} ${U.ko} ${lv + 1}단계 — ${U.show(U.val[lv + 1])} (LOB −${cost})`, "amber");
+    this.ui.log(`${DEPTS[f].name} ${U.ko} ${lv + 1}단계 — ${U.show(U.val[lv + 1], lv + 1)} (LOB −${cost})`, "amber");
     this.save(); this.ui.renderHud();
     return true;
   }
@@ -629,7 +629,7 @@ export default class FacilityScene extends Phaser.Scene {
       if (u.cocoons) { this.dayEnergy = Math.min(this.quota(), this.dayEnergy + u.cocoons); lines.push(`고치 ${u.cocoons}개가 PE-박스 ${u.cocoons}개를 더 만들었다.`); }
       if (workId === "insight" || rankIndex(eff(e).prudence) === 0) {
         u.cocoons++; this.addCocoon(u);
-        const why = workId === "insight" ? "통찰 작업 중 거미봉오리의 고치가 되었다." : "신중이 낮아 새끼 거미를 밟았고, 거미봉오리의 고치가 되었다.";
+        const why = workId === "insight" ? "통찰 작업 중 거미봉오리의 고치가 되었다." : "지혜가 낮아 새끼 거미를 밟았고, 거미봉오리의 고치가 되었다.";
         this.time.delayedCall(250, () => { this.ui.log(`<b>${me ? "" : `${who.name} `}— ${why}</b>`, "bad"); if (me) this.die("거미봉오리의 고치가 되어"); else who.die(); });
         return true;
       }

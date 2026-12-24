@@ -17,7 +17,7 @@ export const ABNOS = {
     special: "spider", info_cost: { basic: 12, pref_each: 4, tips_each: 4, escape: 20 },
     observation_bonus: [{ level: 1, success_rate: 0.04 }, { level: 2, work_speed: 6, unlock: "gift" }, { level: 3, success_rate: 0.06, unlock: "weapon" }, { level: 4, work_speed: 4, unlock: "suit" }],
     gift_unlock: 2,
-    guidelines: ["신중이 낮은(I) 직원이 바닥의 새끼 거미를 밟았다. 어미 거미가 내려와 그 직원을 고치로 감쌌다.",
+    guidelines: ["지혜가 낮은(I) 직원이 바닥의 새끼 거미를 밟았다. 어미 거미가 내려와 그 직원을 고치로 감쌌다.",
       "통찰 작업으로 격리실을 청소하던 직원이 순식간에 고치가 되었다.",
       "고치는 PE-박스를 만든다. 고치가 많을수록 작업마다 에너지가 더 모인다."],
     story: [{ obs: 0, text: "어둠 속 천장에 매달린 거대한 거미. 맨눈으로는 잘 보이지 않고, 바닥에는 새끼 거미들이 기어 다닌다." },

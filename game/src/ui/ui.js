@@ -501,7 +501,7 @@ export default class UI {
         <div class="col"><button class="btn small" data-act="unlockF" data-f="${f}" ${prevOk && G.lob >= d.unlock ? "" : "disabled"}>개방 (${d.unlock} LOB)</button></div></div>`;
       const ups = Object.entries(upTable(f)).map(([k, U]) => {
         const lv = fl.up[k] || 0, cost = U.cost[lv];
-        return `<span class="small9">${U.ko} ${lv}/${U.cost.length}</span><span class="small9 dim">${U.show(U.val[lv])}${cost != null ? ` → ${U.show(U.val[lv + 1])}` : ""}</span>
+        return `<span class="small9">${U.ko} ${lv}/${U.cost.length}</span><span class="small9 dim">${U.show(U.val[lv], lv)}${cost != null ? ` → ${U.show(U.val[lv + 1], lv + 1)}` : ""}</span>
           ${cost == null ? '<span class="small9 dim">최대</span>' : `<button class="btn small" data-act="upF" data-f="${f}" data-key="${k}" ${G.lob >= cost ? "" : "disabled"}>강화 (${cost} LOB)</button>`}`;
       }).join("");
       return `<div style="margin-top:8px"><div style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">인원 ${s.deptCount(f)}/${s.deptCap(f)} · ${units}</span></div>
