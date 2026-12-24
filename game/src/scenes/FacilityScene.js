@@ -1,12 +1,14 @@
 import Phaser from "phaser";
 import ONE_SIN from "../data/one_sin.json";
 import UI from "../ui/ui.js";
-import { Minigame, difficulty, pickPhrase, START_PHRASE } from "../ui/minigame.js";
-import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings } from "../game/save.js";
-import { drawEmployee, previewURL } from "../game/sprites.js";
+import { Minigame, pickPhrase, START_PHRASE } from "../ui/minigame.js";
+import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../game/save.js";
+import { drawEmployee, previewURL, randomLook } from "../game/sprites.js";
 import {
   WORKS, WEAPONS, SUITS, GIFTS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq, employeeLevel,
+  STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost,
 } from "../game/rules.js";
 
 const T = 16;
@@ -36,7 +38,9 @@ const SPAWN = { x: 24 * T + 8, y: 5 * T + 4 };
 const ROOM = { x1: 11 * T, x2: 20 * T, y1: 1 * T, y2: 8 * T };        // containment unit
 const MAIN = { x1: 21 * T, x2: 29 * T, y1: 1 * T, y2: 8 * T };        // department main room (break room)
 const REGEN_MS = 15000, REGEN_AMOUNT = 6;                              // original: heals 6 HP/SP when the gauge fills
-const MELTDOWN_MS = 60000;
+const MELTDOWN_MS = 60000;                // original: 60 s before the meltdown resolves
+const LOCKDOWN_MS = 30000;                // fan rule: a failed meltdown locks the unit (One Sin has no Qliphoth counter)
+const STAFF_SPOTS = [[22.5, 4.6], [25, 6.4], [27.5, 5.4], [24.6, 2.4], [28, 3.7]].map(([x, y]) => ({ x: x * T, y: y * T }));
 const SFX = ["ui_click", "work_start", "pe_success", "pe_fail", "result_good", "result_normal", "result_bad", "swing", "panic", "day_start", "extract"];
 const inRect = (p, r) => p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2;
 
@@ -88,13 +92,18 @@ export default class FacilityScene extends Phaser.Scene {
     this.daySnapshot = JSON.stringify(this.G);
     this.dayEnergy = 0;
     this.dayStats = { works: 0, results: { good: 0, normal: 0, bad: 0 } };
-    this.meltdown = { gauge: 0, max: meltdownMax(this.G.day), level: 1, active: null };
+    this.meltdown = { gauge: 0, max: meltdownMax(this.G.day), level: 1, active: null, pending: false };
+    document.getElementById("stage").classList.remove("alarm");
+    this.halo?.clearTint();
+    this.lockdownUntil = 0;
+    this.dayPenalty = { rate: 0 };
     this.state = { working: false, panic: null, dead: false };
     this.regen = 0;
     this.abnoCooldownUntil = 0;
     this.player.body.enable = true;
     this.player.body.reset(SPAWN.x, SPAWN.y);
     this.refreshLook();
+    this.refreshStaff();
     this.started = true;
     this.sfx("day_start");
     this.ui.log(`<b class="amber">${this.G.day}일차</b> 업무 시작. 목표 에너지 ${this.quota()}.`);
@@ -116,9 +125,16 @@ export default class FacilityScene extends Phaser.Scene {
     for (const [k, v] of Object.entries(this.G.pendingGains)) e.stats[k] = Math.min(100, e.stats[k] + v); // original: growth applies at day end
     const gains = { ...this.G.pendingGains };
     this.G.pendingGains = {};
+    // LOB points (original): base by day × grade from the share of living employees, minus breach penalties
+    const total = 1 + this.G.staff.length, alive = 1 + this.G.staff.filter((m) => !m.dead).length;
+    const { grade, mult } = dayGrade(alive / total);
+    const base = lobBase(this.G.day), penalty = 0; // no breaching abnormality exists yet
+    const lob = Math.max(0, base * mult - penalty);
+    this.G.lob += lob;
     this.save();
     this.sfx("result_good");
-    this.ui.openDayEnd({ day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...e.stats } });
+    this.ui.openDayEnd({ day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...e.stats },
+      lob: { base, grade, mult, penalty, gained: lob, total: this.G.lob, alive, staff: total } });
   }
 
   nextDay() { this.G.day++; this.beginDay(); }
@@ -213,7 +229,7 @@ export default class FacilityScene extends Phaser.Scene {
 
     this.interactables = [
       { id: "console", x: CONSOLE.x, y: CONSOLE.y, r: 18, label: "격리실 단말기 — 단 한 번의 악과 수백 가지의 선행" },
-      { id: "endday", x: END_TERM.x, y: END_TERM.y + 10, r: 18, label: "관제실 단말기 — 업무 종료" },
+      { id: "endday", x: END_TERM.x, y: END_TERM.y + 10, r: 18, label: "관제실 단말기 — 인사 관리 · 업무 종료" },
     ];
   }
 
@@ -225,6 +241,9 @@ export default class FacilityScene extends Phaser.Scene {
     this.tweens.add({ targets: this.abnoBob, y: -2, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.peGauge = this.add.graphics().setDepth(10000);
     this.meltFx = this.add.rectangle(ROOM.x1, ROOM.y1, ROOM.x2 - ROOM.x1, ROOM.y2 - ROOM.y1, 0xd8282c, 0).setOrigin(0).setDepth(9000);
+    // alarm lamps beside the containment door and in the corridor (blink during a meltdown)
+    this.lamps = [[-11, -5], [11, -5], [-48, 6], [48, 6]].map(([dx, dy]) => this.add.rectangle(DOOR.x + dx, DOOR.y + dy, 3, 3, 0x3a1a1a).setDepth(10003));
+    this.lampGlow = this.add.circle(DOOR.x, DOOR.y + 8, 34, 0xd8282c, 0).setDepth(9001).setBlendMode(Phaser.BlendModes.ADD);
     this.roomText = this.add.text(ROOM.x1 + 4, ROOM.y1 + 2, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#e8574a", stroke: "#0c0c12", strokeThickness: 2 }).setDepth(10001);
   }
 
@@ -323,10 +342,7 @@ export default class FacilityScene extends Phaser.Scene {
     if (!o) return;
     this.sfx("ui_click", "ui");
     if (o.id === "console") this.ui.openConsole();
-    if (o.id === "endday") {
-      if (this.dayEnergy >= this.quota()) this.endDay();
-      else this.ui.log(`에너지 목표 미달 (${this.dayEnergy}/${this.quota()}). 업무를 종료할 수 없습니다.`, "bad");
-    }
+    if (o.id === "endday") this.ui.openControl();
   }
 
   // ================= work =================
@@ -336,8 +352,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.player.body.enable = false;
     this.sfx("work_start");
     this.doorImg.setTexture("door_open");
-    this.bumpMeltdown();                 // original: the meltdown gauge counts works started
-    this.clearMeltdown();                // entering the unit clears a meltdown on it
+    if (!this.meltdown.active) this.bumpMeltdown(); // original: counts works started on units that are not melting down
     const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, WORK_SPOT.x, WORK_SPOT.y);
     this.tweens.add({
       targets: this.player, x: WORK_SPOT.x, y: WORK_SPOT.y, duration: Math.max(200, (d / 60) * 1000),
@@ -358,20 +373,23 @@ export default class FacilityScene extends Phaser.Scene {
     cells.forEach((c, i) => g.fillStyle(c === 1 ? 0x4fd17a : c === -1 ? 0xe8574a : 0x3a3b48).fillRect(x0 + i * (cw + gap), y0, cw, 4));
   }
 
-  // each PE-box is one minigame round; 절제 widens the window, gives more time and shortens the gap between rounds
+  // each PE-box: the minigame must be cleared AND the success roll must pass (clearing adds SKILL_BONUS).
+  // A failed minigame is always an NE-box. 절제 gives more time and shortens the gap between rounds.
   async runWork(workId) {
     const e = this.G.employee, a = this.abno, max = ONE_SIN.pe_box_max;
-    const { rate } = successRate(e, a, ONE_SIN, workId);
+    const melt = !!this.meltdown.active;
+    const { rate: baseRate, pref } = successRate(e, a, ONE_SIN, workId);
+    const rate = Math.max(0, baseRate - (melt ? MELTDOWN_RATE : 0) - this.dayPenalty.rate);
     const gap = Math.round(tickMs(e, a, ONE_SIN) * 0.35);
-    const diff = difficulty(rate, e.stats.temperance);
+    const diff = workDifficulty(pref, e.stats.temperance, melt);
     const w = WORKS.find((x) => x.id === workId);
     const cells = new Array(max).fill(0);
     const perRound = 2600 * diff.time + gap;
     let pe = 0, interrupted = false;
-    this.workInfo = { name: w.ko, pe: 0, ne: 0, max, rate, left: perRound * max, flavor: "" };
+    this.workInfo = { name: w.ko, pe: 0, ne: 0, max, rate, left: perRound * max, flavor: "", melt };
     this.workEnd = this.time.now + perRound * max;
     this.drawGauge(cells);
-    this.ui.log(`${w.ko} 작업 시작 (박스당 기본 성공률 ${Math.round(rate * 100)}%)`);
+    this.ui.log(`${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}%, 미니게임 성공 시 +${SKILL_BONUS * 100}%p)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
     this.flavor(0);
     this.workInfo.phrase = START_PHRASE;
     await this.mini.intro(1200);
@@ -380,13 +398,16 @@ export default class FacilityScene extends Phaser.Scene {
       if (this.state.working !== true || this.state.panic || this.state.dead) { interrupted = true; break; }
       let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;
       this.workInfo.phrase = phrase;
-      const ok = await this.mini.play(workId, diff, `PE-박스 ${i + 1}/${max}`, phrase);
+      const cleared = await this.mini.play(workId, diff, `PE-박스 ${i + 1}/${max}`, phrase, melt);
       if (this.state.working !== true || this.state.dead) { interrupted = true; break; }
+      const ok = cleared && Math.random() < Math.min(0.95, rate + SKILL_BONUS);
+      if (cleared && !ok) this.mini.verdict("성공률 판정 실패 — NE-박스", false);
       if (ok) { pe++; cells[i] = 1; this.spawnPeBox(); this.sfx("pe_success", "sfx", 0.5); }
       else {
         cells[i] = -1;
         const { type, min, max: dmax } = ONE_SIN.work_damage;
-        this.hurt("sp", damageTaken(e, type, Phaser.Math.Between(min, dmax), ONE_SIN.risk), type);
+        const raw = Phaser.Math.Between(min, dmax) * (melt ? MELTDOWN_DMG : 1);
+        this.hurt("sp", damageTaken(e, type, raw, ONE_SIN.risk), type);
       }
       this.drawGauge(cells);
       this.workInfo.pe = pe; this.workInfo.ne = i + 1 - pe;
@@ -396,7 +417,7 @@ export default class FacilityScene extends Phaser.Scene {
       if (i < max - 1) await new Promise((r) => this.time.delayedCall(gap, r));
     }
     this.mini.hide();
-    if (this.state.working === true) this.finishWork(workId, pe, interrupted);
+    if (this.state.working === true) this.finishWork(workId, pe, interrupted, melt);
   }
 
   flavor(step) {
@@ -412,7 +433,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.tweens.add({ targets: b, y: b.y - 14, alpha: 0, duration: 700, ease: "Quad.out", onComplete: () => b.destroy() });
   }
 
-  finishWork(workId, pe, interrupted) {
+  finishWork(workId, pe, interrupted, melt) {
     const e = this.G.employee, a = this.abno, w = WORKS.find((x) => x.id === workId);
     const result = resultOf(pe, ONE_SIN);
     const before = Math.min(this.dayEnergy, this.quota());
@@ -438,6 +459,13 @@ export default class FacilityScene extends Phaser.Scene {
       const had = e.gift; e.gift = "penitence";
       if (!had) { lines.push(`<span class="amber">E.G.O GIFT '${GIFTS.penitence.name}' 획득!</span>`); this.sfx("extract"); this.refreshLook(); }
     }
+    if (melt && this.meltdown.active) {
+      if (!interrupted) {
+        a.uniquePE += MELTDOWN_BONUS_PE;
+        lines.push(`<span class="amber">클리포트 폭주 진압 — 고유 PE-박스 +${MELTDOWN_BONUS_PE}</span>`);
+        this.clearMeltdown(true);
+      } else lines.push('<span class="bad">작업이 중단되어 폭주가 계속된다.</span>');
+    }
     this.sfx(`result_${result}`);
     this.ui.result(lines.join("<br>"));
     this.ui.log(`${w.ko} 작업 ${RESULT_KO[result]} · PE ${pe} · ${w.ko === "본능" ? "용기" : w.ko === "통찰" ? "신중" : w.ko === "애착" ? "절제" : "정의"} 성장 +${gain} (퇴근 시 적용)`, result);
@@ -450,35 +478,75 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   // ================= qliphoth meltdown =================
+  // Fan rule: walking in no longer clears it. A full work must be finished on the melting unit
+  // (harder: lower success rate, harsher minigame, more NE damage). The timer pauses while someone
+  // works inside or the unit is on cooldown (original). Expiry costs energy (5 × level, original)
+  // and, since One Sin has no Qliphoth counter, locks the unit for a while and lowers its success rate for the day.
   bumpMeltdown() {
     const m = this.meltdown;
     m.gauge++;
     if (m.gauge >= m.max) {
       m.gauge = 0; m.level = Math.min(10, m.level + 1);
-      this.sfx("day_start", "sfx", 0.9);
-      if (this.settings.shake) this.cameras.main.flash(250, 120, 20, 20);
-      this.ui.log(`클리포트 폭주 레벨 ${m.level}. 격리실 O-03-03에 폭주 발생!`, "bad");
-      this.time.delayedCall(1500, () => { if (!this.state.working) { m.active = { until: this.time.now + MELTDOWN_MS }; this.ui.renderHud(); } });
+      m.pending = true;
+      this.ui.log(`클리포트 폭주 레벨 ${m.level} 상승.`, "bad");
     }
   }
-  clearMeltdown() {
-    if (this.meltdown.active) { this.meltdown.active = null; this.ui.log("격리실에 들어가 폭주를 진압했다.", "good"); this.ui.renderHud(); }
+  triggerMeltdown() {
+    const m = this.meltdown;
+    m.pending = false;
+    m.active = { left: MELTDOWN_MS, level: m.level, nextSiren: 0 };
+    this.sfx("panic", "sfx", 0.8);
+    if (this.settings.shake) { this.cameras.main.flash(300, 160, 20, 20); this.cameras.main.shake(250, 0.003); }
+    document.getElementById("stage").classList.add("alarm");
+    this.halo.setTint(0xff5040);
+    this.ui.log(`<b>격리실 O-03-03에 클리포트 폭주 발생!</b> 60초 안에 작업을 끝까지 마쳐야 진압됩니다.`, "bad");
+    this.ui.result(`<div class="big bad">클리포트 폭주</div>O-03-03 · 60초 안에 작업을 완료하세요<br><span class="small9 dim">폭주 중 작업: 성공률 −${MELTDOWN_RATE * 100}%p · 판정이 엄격해지고 NE 피해 ×${MELTDOWN_DMG}</span>`, 4000);
+    this.ui.renderHud();
   }
-  updateMeltdown(time) {
-    const a = this.meltdown.active;
-    if (!a) { this.meltFx.setFillStyle(0xd8282c, 0); this.roomText.setText(""); return; }
-    const left = a.until - time;
-    this.meltFx.setFillStyle(0xd8282c, 0.12 + 0.08 * Math.sin(time / 150));
-    this.roomText.setText("");
-    if (left <= 0) {
-      this.meltdown.active = null; this.ui.renderHud();
-      this.ui.log("폭주 시간이 지났다. 단악수선은 클리포트 카운터가 없어 아무 일도 일어나지 않았다.", "dim");
-    }
+  clearMeltdown(byWork) {
+    if (!this.meltdown.active) return;
+    this.meltdown.active = null;
+    document.getElementById("stage").classList.remove("alarm");
+    this.halo.clearTint();
+    if (byWork) this.ui.log("작업을 마쳐 클리포트 폭주를 진압했다.", "good");
+    this.ui.renderHud();
+  }
+  updateMeltdown(time, delta) {
+    const m = this.meltdown, a = m.active;
+    if (!a && m.pending && !this.state.working && this.cooldownLeft() <= 0) this.triggerMeltdown();
+    const blink = Math.floor(time / 300) % 2 === 0;
+    const lampOn = (a && blink) || (this.lockdownUntil > time && Math.floor(time / 700) % 2 === 0);
+    this.lamps.forEach((l, i) => l.setFillStyle(lampOn ? (i % 2 ? 0xff6050 : 0xe8302a) : 0x3a1a1a));
+    this.lampGlow.setFillStyle(0xd8282c, a ? (blink ? 0.14 : 0.04) : 0);
+    if (this.lockdownUntil > time) { this.meltFx.setFillStyle(0x101018, 0.45); return; }
+    if (!a) { this.meltFx.setFillStyle(0xd8282c, 0); this.abnoSprite.clearTint(); return; }
+    const paused = !!this.state.working || this.cooldownLeft() > 0;
+    if (!paused) a.left -= delta;
+    // flickering red lights in the unit
+    const flick = Math.random() < 0.06 ? 0.38 : 0.16 + 0.1 * Math.sin(time / 140);
+    this.meltFx.setFillStyle(0xd8282c, flick);
+    this.abnoSprite.setTint(Math.sin(time / 200) > 0 ? 0xffb0a0 : 0xffffff);
+    if (!paused && time > a.nextSiren) { a.nextSiren = time + 2600; this.sfx("pe_fail", "sfx", 0.35); }
+    if (a.left <= 0) this.failMeltdown(a.level);
+  }
+  failMeltdown(level) {
+    const loss = 5 * level;
+    this.dayEnergy = Math.max(0, this.dayEnergy - loss);
+    this.lockdownUntil = this.time.now + LOCKDOWN_MS;
+    this.abnoCooldownUntil = Math.max(this.abnoCooldownUntil, this.lockdownUntil);
+    this.dayPenalty.rate = +(this.dayPenalty.rate + 0.05).toFixed(2);
+    this.clearMeltdown(false);
+    this.sfx("result_bad");
+    if (this.settings.shake) this.cameras.main.shake(400, 0.006);
+    this.ui.log(`폭주 진압 실패 — 에너지 −${loss}. 격리실이 ${LOCKDOWN_MS / 1000}초간 봉쇄되고, 오늘 이 환상체의 작업 성공률이 −${Math.round(this.dayPenalty.rate * 100)}%가 됩니다.`, "bad");
+    this.ui.result(`<div class="big bad">폭주 진압 실패</div>에너지 −${loss} · 격리실 봉쇄 ${LOCKDOWN_MS / 1000}초<br>오늘 작업 성공률 −${Math.round(this.dayPenalty.rate * 100)}%`, 4500);
+    this.ui.renderHud();
   }
 
   updateDoorSign(time) {
     let txt = "", col = "#f0b429";
-    if (this.meltdown.active) { txt = `폭주 ${Math.ceil((this.meltdown.active.until - time) / 1000)}초`; col = "#e8574a"; }
+    if (this.meltdown.active) { txt = `폭주 ${Math.ceil(this.meltdown.active.left / 1000)}초`; col = Math.floor(time / 400) % 2 ? "#e8574a" : "#ffb0a0"; }
+    else if (this.lockdownUntil > time) { txt = `봉쇄 ${Math.ceil((this.lockdownUntil - time) / 1000)}초`; col = "#e8574a"; }
     else if (this.workInfo) { txt = `작업 중 ${Math.max(0, Math.ceil(this.workInfo.left / 1000))}초`; col = "#4fd17a"; }
     else if (this.cooldownLeft() > 0) txt = `작업 불가 ${Math.ceil(this.cooldownLeft() / 1000)}초`;
     if (this.doorSign.text !== txt) this.doorSign.setText(txt);
@@ -628,6 +696,72 @@ export default class FacilityScene extends Phaser.Scene {
     this.refreshLook(); this.save(); this.ui.renderHud();
   }
 
+  // ================= staff: LOB hiring / stat levels (original numbers) =================
+  // Hiring and stat changes are allowed only in the deployment phase: before the first work of the day.
+  isDeployment() { return this.started && this.dayStats.works === 0 && !this.state.working; }
+  tryEndDay() {
+    if (this.dayEnergy >= this.quota()) { this.endDay(); return true; }
+    this.ui.log(`에너지 목표 미달 (${this.dayEnergy}/${this.quota()}). 업무를 종료할 수 없습니다.`, "bad");
+    return false;
+  }
+  memberOf(id) { return id === "me" ? this.G.employee : this.G.staff.find((m) => m.id === +id); }
+  hireCost(levels, custom) {
+    let c = HIRE_COST + (custom ? CUSTOM_COST : 0);
+    for (const st of STATS) for (let r = 0; r < (levels[st.id] || 0); r++) c += levelUpCost(st.id, r);
+    return c;
+  }
+  hire({ name, look, levels = {}, custom = false }) {
+    const G = this.G, cost = this.hireCost(levels, custom);
+    if (!this.isDeployment() || G.staff.length + 1 >= DEPT_MAX || G.lob < cost) return false;
+    const stats = {};
+    for (const st of STATS) { const r = levels[st.id] || 0; stats[st.id] = r ? LEVEL_MIN[r] : Phaser.Math.Between(15, 25); }
+    const m = { id: G.nextStaffId++, name: (custom && name) || randomName([G.employee.name, ...G.staff.map((x) => x.name)]), look: { ...(look || randomLook()) }, stats, dept: "control", hiredDay: G.day };
+    G.lob -= cost; G.staff.push(m);
+    this.sfx("extract");
+    this.ui.log(`${m.name} 직원을 컨트롤 팀에 고용했다. (LOB −${cost})`, "amber");
+    this.refreshStaff(); this.save(); this.ui.renderHud();
+    return true;
+  }
+  upgradeStat(who, statId) {
+    const m = this.memberOf(who); if (!m || !this.isDeployment()) return false;
+    const idx = rankIndex(m.stats[statId]), cost = levelUpCost(statId, idx);
+    if (cost == null || this.G.lob < cost) return false;
+    this.G.lob -= cost;
+    m.stats[statId] = LEVEL_MIN[idx + 1];
+    if (who === "me") { m.hp = maxHp(m); m.sp = maxSp(m); }
+    this.sfx("pe_success", "ui");
+    this.ui.log(`${m.name}: ${STATS.find((x) => x.id === statId).ko} ${rankOf(m.stats[statId])} 달성 (LOB −${cost})`, "amber");
+    this.save(); this.ui.renderHud();
+    return true;
+  }
+  fire(id) {
+    if (!this.isDeployment()) return;
+    const m = this.memberOf(id); if (!m || id === "me") return;
+    this.G.staff = this.G.staff.filter((x) => x !== m);
+    this.ui.log(`${m.name} 직원을 해고했다.`, "dim");
+    this.refreshStaff(); this.save(); this.ui.renderHud();
+  }
+  staffURL(m, scale = 4) { return previewURL(m.look, "standard", null, scale); }
+  // NPC employees wait in the main room for now (their own work/panic AI comes later)
+  refreshStaff() {
+    (this.staffSprites || []).forEach((o) => o.img.destroy());
+    this.staffSprites = this.G.staff.map((m, i) => {
+      const key = `npc_${m.id}`;
+      if (this.textures.exists(key)) this.textures.remove(key); // ids can repeat after a day retry
+      this.textures.addCanvas(key, drawEmployee(m.look, "standard", null, "normal"));
+      const p = STAFF_SPOTS[i % STAFF_SPOTS.length];
+      const img = this.add.image(p.x, p.y, key).setOrigin(0.5, 1).setDepth(p.y);
+      return { img, x: p.x, y: p.y, flip: Math.random() < 0.5, next: 0, phase: Math.random() * 1000 };
+    });
+  }
+  updateStaff(time) {
+    for (const o of this.staffSprites || []) {
+      if (time > o.next) { o.next = time + Phaser.Math.Between(1800, 4200); o.flip = Math.random() < 0.5; }
+      const bob = Math.floor((time + o.phase) / 700) % 2 ? 0 : -1 * (Math.floor((time + o.phase) / 2800) % 3 === 0 ? 1 : 0);
+      o.img.setPosition(o.x, o.y + bob).setFlipX(o.flip);
+    }
+  }
+
   // ================= loop =================
   update(time, delta) {
     if (!this.G) return;
@@ -658,6 +792,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.emp.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.player.y + 2).setAngle(this.state.dead ? 90 : 0);
     this.updateWeapon(time);
 
+    this.updateStaff(time);
     this.halo.y = ABNO_POS.y - 2 + this.abnoBob.y;
     this.abnoSprite.y = ABNO_POS.y + Math.round(this.abnoBob.y);
     this.overhead.setPosition(px, py - 16).setText(this.state.panic ? "!" : "");
@@ -672,7 +807,7 @@ export default class FacilityScene extends Phaser.Scene {
       }
       const g = this.regenGauge, x0 = 28 * T - 3, y0 = 1 * T + 21, w = 14;
       g.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * (this.regen / REGEN_MS)), 2);
-      this.updateMeltdown(time);
+      this.updateMeltdown(time, delta);
     }
 
     if (this.workInfo) this.workInfo.left = this.workEnd - time;
@@ -684,7 +819,7 @@ export default class FacilityScene extends Phaser.Scene {
     if (o) {
       let extra = "";
       if (o.id === "console" && this.cooldownLeft() > 0) extra = ` <span class="dim">(작업 불가 ${Math.ceil(this.cooldownLeft() / 1000)}초)</span>`;
-      if (o.id === "endday") extra = this.dayEnergy >= this.quota() ? ' <span class="good">가능</span>' : ` <span class="dim">(${this.dayEnergy}/${this.quota()})</span>`;
+      if (o.id === "endday") extra = this.dayEnergy >= this.quota() ? ' <span class="good">퇴근 가능</span>' : this.isDeployment() ? ' <span class="amber">배치 단계</span>' : ` <span class="dim">(${this.dayEnergy}/${this.quota()})</span>`;
       this.ui.prompt(`<b>[${this.settings.keys.interact}]</b> ${o.label}${extra}`, () => this.interact(o));
     } else if (this.state.working === true) {
       this.ui.prompt(`<span class="amber">작업 중</span> — 끝날 때까지 격리실 안에서 자유롭게 움직일 수 있습니다`);

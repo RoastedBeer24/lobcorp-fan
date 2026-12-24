@@ -15,11 +15,29 @@ export function newGame(name, look, stats) {
     stock: { weapons: { penitence: 0 }, suits: { penitence: 0 } },
     abno: { one_sin: { works: 0, uniquePE: 0, info: { basic: false, pref: {}, tips: {}, escape: false } } },
     totals: { works: 0, energy: 0 },
+    lob: 0,
+    staff: [],          // hired NPC employees (department: 컨트롤 팀)
+    nextStaffId: 1,
   };
 }
 
+// fill fields added after a save was made
+function migrate(g) {
+  if (g.lob == null) g.lob = 0;
+  if (!g.staff) g.staff = [];
+  if (!g.nextStaffId) g.nextStaffId = 1;
+  return g;
+}
+
+const NAMES = ["김하늘", "이도윤", "박서진", "최민재", "정유나", "강지호", "윤채원", "장태오", "임소율", "한결", "오세린", "서준", "신다온", "권하람",
+  "황보미", "안지후", "송이안", "류가온", "전새벽", "홍은재", "문시우", "배나래", "조이든", "남궁별"];
+export function randomName(taken = []) {
+  const free = NAMES.filter((n) => !taken.includes(n));
+  return (free.length ? free : NAMES)[Math.floor(Math.random() * (free.length || NAMES.length))];
+}
+
 export function loadGame() {
-  try { const s = localStorage.getItem(KEY); const g = s ? JSON.parse(s) : null; return g && g.v === 2 ? g : null; } catch { return null; }
+  try { const s = localStorage.getItem(KEY); const g = s ? JSON.parse(s) : null; return g && g.v === 2 ? migrate(g) : null; } catch { return null; }
 }
 export function saveGame(g) { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* unavailable */ } }
 export function clearGame() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }

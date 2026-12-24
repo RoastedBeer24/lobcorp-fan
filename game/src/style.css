@@ -208,3 +208,23 @@ select { font: inherit; font-size: 14px; color: var(--ink); background: #15161c;
   .quick { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .log div { animation: none; } .bar > i { transition: none; } }
+
+/* ---- qliphoth meltdown ---- */
+#stage.alarm::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  box-shadow: inset 0 0 60px 14px #d8282c88; animation: alarm 0.9s steps(2) infinite; }
+@keyframes alarm { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+.mini.melt { box-shadow: 0 0 0 2px #e8574a, 0 0 18px #d8282c88; }
+.mini.melt .miniArea { border-color: #6a2a2a; }
+.verdict { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-4deg); padding: 3px 8px;
+  background: #0c0c12ee; border: 2px solid currentColor; font-size: 11px; white-space: nowrap; pointer-events: none; z-index: 4; }
+.verdict.bad { color: var(--bad); } .verdict.good { color: var(--good); }
+
+/* ---- personnel ---- */
+.staffList { display: flex; flex-direction: column; gap: 4px; }
+.staffRow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 4px 6px; background: #14141b; border: 1px solid var(--line); }
+.staffRow img { width: 39px; height: 45px; image-rendering: pixelated; }
+.staffRow .ranks { display: flex; gap: 8px; }
+.staffRow .ranks b { margin-left: 2px; }
+.lvGrid { display: grid; grid-template-columns: 54px 40px 40px 1fr; gap: 4px 8px; align-items: center; }
+.lobTag { color: #f0b429; }
+.slotEmpty { padding: 8px; border: 1px dashed var(--line); color: #6c6a7c; text-align: center; }

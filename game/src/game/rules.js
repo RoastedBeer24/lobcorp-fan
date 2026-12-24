@@ -122,3 +122,39 @@ export function panicType(emp) {
 
 export function quotaFor(day) { return 20 + (day - 1) * 10; }
 export function meltdownMax(day) { return 4 + Math.floor((day - 1) / 2); }
+
+// ---------------- LOB points (original numbers, wiki "LOB Points") ----------------
+// base LOB by day: rows are day ranges 1-5, 6-10, ... ; columns are the position inside the range
+const LOB_TABLE = [[1, 1, 2, 1, 3], [1, 1, 2, 1, 3], [2, 2, 3, 2, 5], [3, 3, 4, 3, 6], [5, 5, 6, 5, 8],
+  [4, 4, 5, 4, 7], [4, 4, 5, 4, 7], [5, 5, 6, 5, 8], [5, 5, 6, 5, 8], [6, 8, 8, 10, 10]];
+export function lobBase(day) {
+  const row = LOB_TABLE[Math.min(LOB_TABLE.length - 1, Math.floor((day - 1) / 5))];
+  return row[(day - 1) % 5];
+}
+// grade from the share of living employees at day end
+export function dayGrade(alivePct) {
+  const g = alivePct >= 1 ? "S" : alivePct >= 0.9 ? "A" : alivePct >= 0.7 ? "B" : alivePct >= 0.5 ? "C" : alivePct >= 0.3 ? "D" : "F";
+  return { grade: g, mult: { S: 3, A: 3, B: 2, C: 2, D: 2, F: 1 }[g] };
+}
+export const BREACH_PENALTY = { ZAYIN: 0, TETH: 1, HE: 3, WAW: 5, ALEPH: Infinity };
+
+// ---------------- hiring / stat levels (original numbers, wiki "Hiring") ----------------
+export const HIRE_COST = 1, CUSTOM_COST = 1, DEPT_MAX = 5;
+export const LEVEL_MIN = [0, 30, 45, 65, 85, 100];            // value at which each level (I..EX) starts
+const LEVEL_COST = [0, 1, 2, 3, 4, 6];                        // LOB to go up into level II..EX
+export function levelUpCost(statId, curRankIdx) {             // cost to raise from rank index curRankIdx to the next
+  if (curRankIdx >= 5) return null;
+  return LEVEL_COST[curRankIdx + 1] * (statId === "justice" ? 3 : 1);
+}
+
+// ---------------- work difficulty ----------------
+// minigame window comes from the abnormality's preference for the work (not from the success rate),
+// time from temperance. During a meltdown both get harsher.
+const PREF_ZONE = { veryhigh: 0.38, high: 0.32, common: 0.26, low: 0.2, verylow: 0.15 };
+export function workDifficulty(pref, temperance, meltdown) {
+  return { zone: Math.max(0.1, (PREF_ZONE[pref] ?? 0.26) - (meltdown ? 0.06 : 0)), time: (1 + temperance / 100) * (meltdown ? 0.8 : 1) };
+}
+export const SKILL_BONUS = 0.15;       // a cleared minigame adds this to the box's success roll
+export const MELTDOWN_RATE = 0.15;     // success-rate penalty while the unit is melting down
+export const MELTDOWN_DMG = 1.5;       // NE damage multiplier while melting down
+export const MELTDOWN_BONUS_PE = 2;    // extra unique PE for finishing a work on a melting unit

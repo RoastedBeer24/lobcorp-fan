@@ -58,9 +58,6 @@ const HELP = {
   sever: "붉게 빛나는 회로만 끊으세요 (클릭). 푸른 회로를 끊으면 실패",
 };
 
-export function difficulty(rate, temperance) {
-  return { zone: 0.08 + rate * 0.34, time: 1 + temperance / 100 };
-}
 export function pickPhrase(workId) { return pick(PHRASES[workId]); }
 export const START_PHRASE = PHRASES.common;
 
@@ -73,7 +70,13 @@ export class Minigame {
     stage.appendChild(this.el);
   }
 
-  hide() { this.el.classList.add("hidden"); this.el.innerHTML = ""; }
+  hide() { this.el.classList.add("hidden"); this.el.classList.remove("melt"); this.el.innerHTML = ""; }
+  /** short stamp over the round that just ended (e.g. cleared the minigame but lost the success roll) */
+  verdict(text, good) {
+    const v = document.createElement("div");
+    v.className = `verdict ${good ? "good" : "bad"}`; v.textContent = text;
+    this.el.appendChild(v);
+  }
   abort() { if (this._finish) this._finish(false, true); }
 
   /** Shows the start sequence line briefly. */
@@ -84,10 +87,11 @@ export class Minigame {
   }
 
   /** resolves true (PE) or false (NE) */
-  play(workId, diff, label, phrase) {
+  play(workId, diff, label, phrase, melt = false) {
     const arch = ARCH_OF[phrase] || { instinct: "vital", insight: "dust", attachment: "emotion", repression: "seal" }[workId];
     this.el.classList.remove("hidden");
-    this.el.innerHTML = `<div class="miniHead"><b>${phrase}</b><span class="sp"></span><span class="small9 dim">${label}</span></div>
+    this.el.classList.toggle("melt", melt);
+    this.el.innerHTML = `<div class="miniHead"><b>${phrase}</b><span class="sp"></span>${melt ? '<span class="small9 bad">클리포트 폭주&nbsp;</span>' : ""}<span class="small9 dim">${label}</span></div>
       <div class="miniArea" id="miniArea"></div><div class="small9 dim miniHelp">${HELP[arch]}</div>`;
     const area = $("miniArea");
     return new Promise((resolve) => {
