@@ -310,3 +310,4 @@ body.mobile .mHud .bar { width: 34px; height: 4px; }
 body.mobile .mBtns { gap: 3px; }
 body.mobile .mBtns .btn { padding: 2px 6px; font-size: 9px; min-height: 22px; }
 body.mobile .side { top: calc(30px + env(safe-area-inset-top)); }
+.deptSel { font: 10px "Galmuri9", monospace; background: #14141b; color: var(--ink); border: 1px solid var(--line); padding: 2px; }

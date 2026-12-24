@@ -75,7 +75,6 @@ export class Breacher {
     const bob = !this.anim && moving ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
     const lift = !this.anim && this.phase === "windup" ? -3 : 0;
     this.img.setPosition(Math.round(this.x), Math.round(this.y + 3 + bob + lift)).setFlipX(this.facing < 0).setDepth(this.y + 2);
-    const g = this.bar.clear(), w = 22, x0 = Math.round(this.x - w / 2), y0 = Math.round(this.y - this.img.height - 4);
-    g.fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0xd8443c).fillRect(x0, y0, Math.round(w * Math.max(0, this.hp / this.hpMax)), 2);
+    this.bar.clear();   // HP is shown by the scene's G.O ring (정보팀 research)
   }
 }

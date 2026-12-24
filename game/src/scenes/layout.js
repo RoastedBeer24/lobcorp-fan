@@ -127,23 +127,34 @@ export const isToolSlot = (i) => i % UNITS_PER_FLOOR === TOOL_SLOT;
 // a random walkable spot on one floor (wandering panics stay on their floor)
 export function randomSpotOnFloor(f) { const k = ["main", "corridor", "ctrl"][Math.floor(Math.random() * 3)]; return randomPointIn(`${k}@${f}`); }
 
-// every department: its members move faster (base +3, fan rule); a team leader gets ×1.5 (rounded down)
-export const MOVE_UP = { ko: "기동 강화", cost: [2, 3, 4], val: [3, 5, 7, 10], show: (v) => `부서 직원 이동 속도 +${v} (팀장 +${Math.floor(v * 1.5)})` };
+// 소속 버프 (original "Continued Service Benefits", fan progression): base level, raised with LOB; a 팀장 gets ×1.5 (rounded down)
 export const LEADER_MULT = 1.5;
-// department upgrades bought with LOB (fan rule), per floor: level → value
-export const FLOOR_UP = {
-  move: MOVE_UP,
+const buffUp = (ko, val, unit, desc) => ({ ko: `소속 버프: ${ko}`, cost: [2, 3, 4], val, buff: true, show: (v) => `${desc} +${v}${unit} (팀장 +${Math.floor(v * LEADER_MULT)}${unit})` });
+export const DEPT_BUFF = [
+  { up: buffUp("이동 속도", [3, 5, 7, 10], "", "부서 직원 이동 속도"), fx: (v) => [{ sub: "move", v }] },                       // 지휘팀
+  { up: buffUp("절제", [3, 5, 7, 10], "", "부서 직원 절제"), fx: (v) => [{ stat: "temperance", v }] },                            // 정보팀
+  { up: buffUp("용기·신중", [3, 5, 7, 10], "", "부서 직원 용기·신중"), fx: (v) => [{ stat: "fortitude", v }, { stat: "prudence", v }] }, // 안전팀
+  { up: buffUp("성장률", [5, 10, 15, 20], "%", "부서 직원 작업 성장률"), fx: (v) => [{ growth: v }] },                          // 교육팀
+];
+// department upgrades bought with LOB (fan rule)
+const OLD_UP = {   // 안전·교육팀: kept until their own research is decided
   regen: { ko: "재생로 강화", cost: [2, 3, 4], val: [15000, 12000, 10000, 8000], show: (v) => `재생로 주기 ${v / 1000}초` },
-  cap: { ko: "인원 확충", cost: [2, 3], val: [3, 4, 5], show: (v) => `부서 NPC 정원 ${v}명` },
+  cap: { ko: "인원 확충", cost: [2, 3], val: [3, 4, 5], show: (v) => `부서 정원 ${v}명` },
   security: { ko: "보안 강화", cost: [2, 3, 4], val: [0, 15000, 30000, 45000], show: (v) => `클리포트 폭주 제한 시간 +${v / 1000}초` },
 };
-// 지휘팀 (floor 0) has its own three upgrades instead (fan rule)
-export const CMD_UP = {
-  move: MOVE_UP,
+export const FLOOR_UP = OLD_UP;
+export const CMD_UP = {   // 지휘팀
   tt2: { ko: "TT2 프로토콜", cost: [2, 3, 4, 5], val: [1, 1.25, 1.5, 1.75, 2], show: (v) => (v > 1 ? `호스트가 배속 설정 가능 (최대 ×${v})` : "배속 없음") },
   joint: { ko: "합동 지휘", cost: [4], val: [0, 1], show: (v) => (v ? "다른 부서 환상체에도 NPC 작업 지시 가능" : "NPC는 자기 부서 환상체만") },
   recall: { ko: "소집 호출", cost: [3], val: [0, 1], show: (v) => (v ? "전 직원에게 소속 부서 복귀 명령 가능" : "소집 호출 없음") },
 };
-export const upTable = (f) => (f === 0 ? CMD_UP : FLOOR_UP);
+export const INFO_UP = {   // 정보팀 research (original)
+  govis: { ko: "G.O 시각화", cost: [3], val: [0, 1], show: (v) => (v ? "직원 체력·정신력, 탈출한 환상체 체력이 원형 게이지로 보임" : "다른 직원·환상체의 체력이 보이지 않음") },
+  dmgnorm: { ko: "피해 정규화", cost: [2], val: [0, 1], show: (v) => (v ? "피해·회복 수치가 숫자로 정확히 보임" : "피해 숫자가 보이지 않음") },
+  manual: { ko: "환상체 대응 매뉴얼", cost: [3], val: [0, 1], show: (v) => (v ? "환상체 첫 대면 공포 피해 절반" : "공포 피해 그대로") },
+};
+const DEPT_UPS = [CMD_UP, INFO_UP, OLD_UP, OLD_UP];
+export const upTable = (f) => ({ buff: DEPT_BUFF[f].up, ...DEPT_UPS[f] });
+export const deptCapBase = 5;   // every department holds at most 5 people (players included)
 export const newUps = (f) => Object.fromEntries(Object.keys(upTable(f)).map((k) => [k, 0]));
-export const newFloors = () => DEPTS.map((d, f) => ({ unlocked: f === 0, up: newUps(f) }));
+export const newFloors = () => DEPTS.map((d, f) => ({ unlocked: f === 0, up: newUps(f), leader: f === 0 ? "me" : null }));   // the host starts as 지휘팀 팀장

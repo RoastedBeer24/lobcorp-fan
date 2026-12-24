@@ -226,14 +226,7 @@ export class Agent {
       this.wpn.setPosition(px + this.facing * 9, Math.round(py - 9 + Math.sin(time / 380 + this.bobPhase) * 1.2)).setRotation(0).setDepth(this.y + 3);
     }
     this.mark.setPosition(px, py - 16).setText(this.panic ? "!" : "");
-    // tiny HP/SP bars when hurt
-    const g = this.bars.clear(), hpM = maxHp(this.m), spM = maxSp(this.m);
-    if (this.hp < hpM || this.sp < spM || this.panic) {
-      const x0 = px - 6, y0 = py + 1;
-      g.fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, 14, 5);
-      g.fillStyle(0xd8443c).fillRect(x0, y0, Math.round(12 * this.hp / hpM), 1);
-      g.fillStyle(this.panic ? 0x7a52b8 : 0xe8e6e0).fillRect(x0, y0 + 2, Math.round(12 * this.sp / spM), 1);
-    }
+    this.bars.clear();   // health is shown by the scene's G.O rings (정보팀 research)
   }
 }
 

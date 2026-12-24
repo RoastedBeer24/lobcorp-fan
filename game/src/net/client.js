@@ -179,8 +179,7 @@ export const clientMethods = {
       animBreacher(p.img, p.an, p.ph, p.mv);
       const bob = !p.an && p.mv ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
       p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (!p.an && p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
-      const w = 22, x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y - p.img.height - 4);
-      p.bar.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0xd8443c).fillRect(x0, y0, Math.round(w * Math.max(0, p.hp / p.hpM)), 2);
+      p.bar.clear();
 
     }
     if (!rc && time - (this._posT || 0) > 50) {

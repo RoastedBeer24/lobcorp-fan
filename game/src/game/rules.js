@@ -139,7 +139,8 @@ export function damageTaken(emp, type, amount, attackerRisk = "ZAYIN") {
 }
 
 // movement: original base 40 + 0.4 per Movement Speed point (scaled to this map's pixels)
-export function moveSpeed(emp) { return (40 + (eff(emp).justice + subs(emp).move) * 0.4) * 1.25; }
+// movement: original base 40 + 0.4 per Justice; bonus movement (department buff, GIFT) counts double here so +3~+10 is felt
+export function moveSpeed(emp) { return (40 + eff(emp).justice * 0.4 + subs(emp).move * 0.8) * 1.25; }
 // attack interval: weapon base / (1 + 0.87% per Attack Speed point)
 export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon || "baton"].baseCd / (1 + (eff(emp).justice + subs(emp).atk) * 0.0087)); }
 

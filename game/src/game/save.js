@@ -11,7 +11,7 @@ export function newGame(name, look, stats) {
     employee: {
       name, look, stats: { ...stats },
       hp: stats.fortitude, sp: stats.prudence,
-      weapon: "baton", suit: "standard", gifts: {},
+      weapon: "baton", suit: "standard", gifts: {}, dept: 0,   // the host starts in 지휘팀 (as its 팀장)
     },
     pendingGains: {},
     stock: { weapons: {}, suits: {} },
@@ -42,12 +42,17 @@ function migrate(g) {
     g.units = out;
   }
   if (!g.floors) { g.floors = newFloors(); for (let i = 0; i < g.units.length; i++) if (g.units[i]) g.floors[Math.floor(i / UNITS_PER_FLOOR)].unlocked = true; }
-  // each department's upgrade set (지휘팀 got its own three): refund LOB for levels of upgrades that no longer exist there
+  // each department's upgrade set changes over versions: keep what still exists, refund LOB for what no longer does
+  const OLD_COST = { regen: [2, 3, 4], cap: [2, 3], security: [2, 3, 4] };
   g.floors.forEach((fl, f) => {
-    const T = upTable(f), up = fl.up || {};
-    for (const [k, lv] of Object.entries(up)) if (!T[k]) { const old = f === 0 ? upTable(1)[k] : null; if (old) for (let i = 0; i < lv; i++) g.lob += old.cost[i] || 0; }
+    const T = upTable(f), up = { ...(fl.up || {}) };
+    if (up.move != null) { up.buff = Math.max(up.buff || 0, up.move); delete up.move; }   // 기동 강화 → the department's 소속 버프
+    for (const [k, lv] of Object.entries(up)) if (!T[k]) for (let i = 0; i < lv; i++) g.lob += OLD_COST[k]?.[i] || 0;
     fl.up = { ...newUps(f), ...Object.fromEntries(Object.entries(up).filter(([k]) => T[k])) };
+    if (fl.leader === undefined) fl.leader = null;
   });
+  if (typeof g.employee.dept !== "number") g.employee.dept = 0;
+  if (!g.floors.some((fl) => fl.leader === "me") && g.floors[0].leader == null && g.employee.dept === 0) g.floors[0].leader = "me";
   for (const m of g.staff) if (typeof m.dept !== "number") m.dept = 0;
   g.nextStaffId = Math.max(g.nextStaffId || 1, ...g.staff.map((m) => (+m.id || 0) + 1));   // ids must never repeat (textures are keyed by id)
   const fixGift = (m) => { if (!m) return; if (!m.gifts) m.gifts = m.gift ? { hat: m.gift } : {}; delete m.gift; };

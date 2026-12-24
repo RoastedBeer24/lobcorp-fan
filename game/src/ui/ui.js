@@ -43,7 +43,7 @@ export default class UI {
     const G = this.s.G; if (!G) return;
     const e = G.employee, lv = lvOf(e), hpM = maxHp(e), spM = maxSp(e), ef = eff(e);
     $("card").innerHTML = `
-      <div class="row"><span class="nm">${esc(e.name)}</span>${this.s.leaderOf?.(this.s.selfKey()) >= 0 ? `<span class="small9 amber">&nbsp;${DEPTS[this.s.leaderOf(this.s.selfKey())].name} 팀장</span>` : ""}<span class="sp"></span><span class="lv">직원 등급 ${RANKS[lv - 1]}</span></div>
+      <div class="row"><span class="nm">${esc(e.name)}</span>${e.dept != null ? `<span class="small9" style="color:${DEPTS[e.dept].color}">&nbsp;${DEPTS[e.dept].name}${this.s.leaderOf?.(this.s.selfKey()) >= 0 ? " 팀장" : ""}</span>` : ""}<span class="sp"></span><span class="lv">직원 등급 ${RANKS[lv - 1]}</span></div>
       <div class="stats">${STATS.map((s) => `<div title="${s.sub}"><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(ef[s.id])}</b></div>`).join("")}</div>
       <div class="barRow"><span class="dim">HP</span><div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div><span class="small9">${Math.ceil(e.hp)}/${hpM}</span></div>
       <div class="barRow"><span class="dim">SP</span><div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div><span class="small9">${Math.ceil(e.sp)}/${spM}</span></div>
@@ -393,21 +393,25 @@ export default class UI {
     const s = this.s, G = s.G, e = G.employee, dep = s.isDeployment();
     const me = `<div class="staffRow"><img src="${s.lookURL()}" alt=""><div><div>${esc(e.name)} <span class="small9 amber">나 · 직원 등급 ${RANKS[lvOf(e) - 1]}${s.leaderOf(s.selfKey()) >= 0 ? ` · ${DEPTS[s.leaderOf(s.selfKey())].name} 팀장` : ""}</span></div>
         <div class="ranks">${this.ranksHtml(eff(e))}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div></div>
-        <div class="col"><button class="btn small" data-act="upg" data-who="me">능력치 조정</button><button class="btn small" data-act="look" data-who="me">외형</button></div></div>`;
+        <div class="col">${this.deptSelect(s.selfKey(), e.dept)}<button class="btn small" data-act="upg" data-who="me">능력치 조정</button><button class="btn small" data-act="look" data-who="me">외형</button></div></div>`;
+    const guestRow = (g) => `<div class="staffRow"><img src="${s.staffURL(g.m)}" alt=""><div><div>${esc(g.m.name)} <span class="small9" style="color:#4fc8d0">플레이어</span>${s.leaderOf(`g:${g.m.id}`) >= 0 ? ' <span class="small9 amber">팀장</span>' : ""} <span class="small9 dim">직원 등급 ${RANKS[lvOf(g.m) - 1]}</span></div>
+        <div class="ranks">${this.ranksHtml(eff(g.m))}</div><div class="small9 dim">HP ${Math.ceil(g.hp)}/${maxHp(g.m)} · SP ${Math.ceil(g.sp)}/${maxSp(g.m)}</div></div><div class="col">${this.deptSelect(`g:${g.m.id}`, g.m.dept)}</div></div>`;
     const row = (m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)}${s.leaderOf(String(m.id)) >= 0 ? ' <span class="small9 amber">팀장</span>' : ""} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
         <div class="ranks">${this.ranksHtml(eff(m))}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div></div>
-        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.moveBtn(m, dep)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
+        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.deptSelect(String(m.id), m.dept ?? 0)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
+    const guests = [...(s.guestMap?.values() || [])];
     const depts = DEPTS.map((d, f) => {
       if (!G.floors[f].unlocked) return "";
-      const list = G.staff.filter((m) => (m.dept || 0) === f), cap = s.deptCap(f), empty = Math.max(0, cap - list.length);
-      return `<h3 style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">NPC ${list.length}/${cap}</span></h3>
-        <div class="staffList">${f === 0 ? me : ""}${list.map(row).join("")}${empty ? `<div class="slotEmpty small9">빈 자리 ${empty} — ${dep ? `<button class="btn small" data-act="hire" data-f="${f}">직원 고용</button>` : "배치 단계에 고용 가능"}</div>` : ""}</div>`;
-    }).join("");
+      const list = G.staff.filter((m) => (m.dept ?? 0) === f), cap = s.deptCap(f), count = s.deptCount(f), empty = Math.max(0, cap - count);
+      return `<h3 style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">인원 ${count}/${cap}${s.leaderName(f) ? ` · 팀장 ${esc(s.leaderName(f))}` : ""}</span></h3>
+        <div class="staffList">${(e.dept ?? 0) === f ? me : ""}${guests.filter((g) => g.m.dept === f).map(guestRow).join("")}${list.map(row).join("")}${empty ? `<div class="slotEmpty small9">빈 자리 ${empty} — ${dep ? `<button class="btn small" data-act="hire" data-f="${f}">직원 고용</button>` : "배치 단계에 고용 가능"}</div>` : ""}</div>`;
+    }).join("") + ((e.dept == null || guests.some((g) => g.m.dept == null)) ? `<h3>부서 없음 <span class="small9 dim">빈 자리가 생기면 배치하세요</span></h3><div class="staffList">${e.dept == null ? me : ""}${guests.filter((g) => g.m.dept == null).map(guestRow).join("")}</div>` : "");
     this.open(`<h2>인사 관리</h2>
-      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · ${dep ? '<span class="amber">배치 단계</span>' : "업무 중 (조정 불가)"} · NPC는 자기 부서 층에서만 대기·작업합니다.</div>
+      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · ${dep ? '<span class="amber">배치 단계</span>' : "업무 중 (고용·해고·능력치는 다음 배치 단계)"} · 부서 이동은 호스트가 언제든 · 부서마다 최대 5명 · 소속 버프는 부서 관리에서</div>
       ${depts}
       <div class="small9 dim" style="margin-top:6px">자동 작업을 켠 직원은 격리실이 비면(당신에게 먼저 7초 양보) 가장 성공률 높은 작업을 하러 갑니다. 격리실 단말기에서 직접 지시할 수도 있습니다. 패닉에 빠진 동료는 무기로 때려 정신력을 채우면 돌아옵니다.</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="control">뒤로</button></div>`, { wide: true });
+    $("modalBox").querySelectorAll("[data-dsel]").forEach((sel) => sel.onchange = () => { this.click(); s.setDept(sel.dataset.dsel, +sel.value); this.openStaff(); });
   }
 
   // raise stat levels with LOB (original: II 1, III 2, IV 3, V 4, EX 6; 정의 ×3). The value jumps to the level's minimum.
@@ -478,11 +482,12 @@ export default class UI {
   }
   // first unlocked department with room for another NPC (−1 if none)
   hireRoom() { const s = this.s; return DEPTS.findIndex((d, f) => s.G.floors[f].unlocked && s.deptCount(f) < s.deptCap(f)); }
-  moveBtn(m, dep) {
-    const s = this.s, cur = m.dept || 0, opts = DEPTS.map((d, f) => f).filter((f) => f !== cur && s.G.floors[f].unlocked);
-    if (!opts.length) return "";
-    const nx = opts.find((f) => f > cur && s.deptCount(f) < s.deptCap(f)) ?? opts.find((f) => s.deptCount(f) < s.deptCap(f));
-    return `<button class="btn small" data-act="moveDept" data-who="${m.id}" data-f="${nx ?? ""}" ${dep && nx != null ? "" : "disabled"}>${nx != null ? `${DEPTS[nx].name}로 이동` : "부서 이동"}</button>`;
+  // department picker (host, any time): open departments with room
+  deptSelect(key, cur) {
+    const s = this.s;
+    if (s.isClient) return `<span class="small9 dim">${cur != null ? DEPTS[cur].name : "부서 없음"}</span>`;
+    const opts = DEPTS.map((d, f) => (s.G.floors[f].unlocked ? `<option value="${f}" ${f === cur ? "selected" : ""} ${f !== cur && s.deptCount(f) >= s.deptCap(f) ? "disabled" : ""}>${d.name} ${s.deptCount(f)}/${s.deptCap(f)}</option>` : "")).join("");
+    return `<select class="deptSel" data-dsel="${key}">${cur == null ? '<option value="" selected disabled>부서 없음</option>' : ""}${opts}</select>`;
   }
 
   // ---------- departments (floors): unlock + upgrades with LOB ----------
@@ -512,17 +517,15 @@ export default class UI {
   // pick a 팀장: the department's NPCs, the host and connected players (one department each)
   openLeader(f) {
     const s = this.s, G = s.G, fl = G.floors[f], cur = fl.leader != null ? String(fl.leader) : null;
-    const cands = [{ key: "me", name: `${G.employee.name} (나)`, player: true },
-      ...[...(s.guestMap?.values() || [])].map((g) => ({ key: `g:${g.m.id}`, name: `${g.m.name} (플레이어)`, player: true })),
-      ...G.staff.filter((m) => (m.dept || 0) === f).map((m) => ({ key: String(m.id), name: m.name, player: false }))];
-    const full = s.deptCount(f) - (cur && /^(me|g:)/.test(cur) ? 1 : 0) >= s.deptCap(f);
+    const cands = s.deptMembers(f).map((x) => ({ key: x.key, name: x.key === "me" ? `${x.m.name} (나)` : x.player ? `${x.m.name} (플레이어)` : x.m.name, player: x.player }));
+    const full = false;
     const rows = cands.map((c) => {
       const other = s.leaderOf(c.key), busy = other >= 0 && other !== f, noRoom = c.player && cur !== c.key && full;
       return `<div class="row" style="margin:3px 0"><span>${esc(c.name)}</span><span class="small9 dim">${busy ? `${DEPTS[other].name} 팀장` : noRoom ? "부서 정원 초과" : cur === c.key ? "현재 팀장" : ""}</span><span class="sp"></span>
         <button class="btn small" data-act="setLeader" data-f="${f}" data-key="${c.key}" ${busy || noRoom || cur === c.key ? "disabled" : ""}>지명</button></div>`;
     }).join("");
     this.open(`<h2>${DEPTS[f].name} 팀장 지명</h2>
-      <div class="small9 dim">팀장은 부서 직원 버프를 1.5배(내림)로 받습니다. 한 사람은 한 부서의 팀장만 맡을 수 있고, 플레이어가 팀장이 되면 그 부서 인원(최대 ${s.deptCap(f)}명)에 포함됩니다.</div>
+      <div class="small9 dim">팀장은 부서 소속 버프를 1.5배(내림)로 받습니다. 그 부서 소속 직원(플레이어 포함) 중에서 고르며, 한 사람은 한 부서의 팀장만 맡습니다.</div>
       ${rows}
       <div class="row" style="margin-top:8px">${cur ? `<button class="btn small" data-act="setLeader" data-f="${f}" data-key="">팀장 해제</button>` : ""}<span class="sp"></span><button class="btn small" data-act="depts">뒤로</button></div>`);
   }

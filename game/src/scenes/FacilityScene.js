@@ -6,7 +6,7 @@ import { drawEmployee, previewURL, randomLook } from "../game/sprites.js";
 import { Agent } from "./staff.js";
 import { Breacher } from "./breach.js";
 import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
-  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, upTable, unitOfArea, MOVE_UP, LEADER_MULT } from "./layout.js";
+  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase } from "./layout.js";
 import { setSpeed, getSpeed, setBackgroundKeep } from "../game/clock.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../data/abnos.js";
 import { hostMethods } from "../net/host.js";
@@ -95,7 +95,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.meltdown = { gauge: 0, max: meltdownMax(this.G.day), level: 1, pending: 0 };
     document.getElementById("stage").classList.remove("alarm");
     this.state = { working: false, panic: null, dead: false, unit: null };
-    this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.votes = {}; this.voteCands = null; this.heartHeld = null;
+    this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.feared = new Set(); this.votes = {}; this.voteCands = null; this.heartHeld = null;
     this.breachers.forEach((b) => b.destroy()); this.breachers = [];
     this.buildUnits();
     this.refreshFloors();
@@ -476,23 +476,28 @@ export default class FacilityScene extends Phaser.Scene {
     return true;
   }
   myFloor() { return floorOf(this.player); }
-  deptCap(f) { return FLOOR_UP.cap.val[this.G.floors[f]?.up.cap || 0]; }
-  // members: NPCs of the department, plus a player who leads it (players belong to a department only as 팀장)
-  deptCount(f) { const L = this.G.floors[f]?.leader; return this.G.staff.filter((m) => (m.dept || 0) === f).length + (L && (L === "me" || String(L).startsWith("g:")) ? 1 : 0); }
+  // department size: at most 5 (안전·교육팀 keep the temporary 인원 확충 upgrade: 3 → 4 → 5)
+  deptCap(f) { const up = this.G.floors[f]?.up; return up && "cap" in up ? FLOOR_UP.cap.val[up.cap || 0] : deptCapBase; }
+  // members of a department: NPCs, the host and connected players (everyone belongs to one department)
+  deptMembers(f) {
+    const out = this.G.staff.filter((m) => (m.dept ?? 0) === f).map((m) => ({ key: String(m.id), m, player: false }));
+    if ((this.G.employee.dept ?? 0) === f) out.unshift({ key: "me", m: this.G.employee, player: true });
+    for (const g of this.guestMap?.values() || []) if (g.m.dept === f) out.push({ key: `g:${g.m.id}`, m: g.m, player: true });
+    return out;
+  }
+  deptCount(f) { return this.isClient ? this.G.floors[f]?.count ?? 0 : this.deptMembers(f).length; }
   leaderName(f) { const fl = this.G.floors[f]; if (this.isClient) return fl?.leaderName || null; const L = fl?.leader; if (!L) return null; const m = this.memberOf(L); return m ? m.name : null; }
   selfKey() { return this.isClient ? `g:${this.myChar?.id}` : "me"; }
   leaderOf(key) { return (this.G.floors || []).findIndex((fl) => fl.leader != null && String(fl.leader) === String(key)); }
-  // 팀장: one per department, a person leads at most one; the host picks
+  deptOf(key) { if (this.isClient && key === this.selfKey()) return this.G.employee.dept ?? null; const m = this.memberOf(key); return m ? m.dept ?? null : null; }
+  // 팀장: one per department, chosen by the host among its members; a person leads at most one
   setLeader(f, key) {
     if (this.isClient) return this.hostOnly();
     const fl = this.G.floors[f]; if (!fl?.unlocked) return false;
-    if (key == null || key === "") { fl.leader = null; }
+    if (key == null || key === "") fl.leader = null;
     else {
-      key = String(key); const m = this.memberOf(key); if (!m) return false;
-      const isPlayer = key === "me" || key.startsWith("g:");
-      if (!isPlayer && (m.dept || 0) !== f) return false;
-      if (this.leaderOf(key) >= 0 && this.leaderOf(key) !== f) return false;   // already leads another department
-      if (isPlayer && String(fl.leader) !== key && this.deptCount(f) - (String(fl.leader || "").match(/^(me|g:)/) ? 1 : 0) >= this.deptCap(f)) return false;
+      key = String(key); const m = this.memberOf(key); if (!m || (m.dept ?? 0) !== f) return false;
+      if (this.leaderOf(key) >= 0 && this.leaderOf(key) !== f) return false;
       fl.leader = key;
     }
     this.refreshDeptBuffs();
@@ -500,29 +505,49 @@ export default class FacilityScene extends Phaser.Scene {
     this.save(); this.ui.renderHud();
     return true;
   }
-  // department movement buff as a persistent effect (so speed, sync and the info card all see it)
-  deptMove(key, m) {
-    let f = this.leaderOf(key), lead = f >= 0;
-    if (!lead) { if (key === "me" || String(key).startsWith("g:")) return 0; f = m.dept || 0; }
-    if (!this.floorUnlocked(f)) return 0;
-    const v = MOVE_UP.val[this.G.floors[f].up.move || 0];
-    return lead ? Math.floor(v * LEADER_MULT) : v;
+  // the host moves anyone (NPC or player) to any open department with room, at any time
+  setDept(key, f) {
+    if (this.isClient) return this.hostOnly();
+    key = String(key); const m = this.memberOf(key);
+    if (!m || !this.floorUnlocked(f) || (m.dept ?? 0) === f || this.deptCount(f) >= this.deptCap(f)) return false;
+    for (const fl of this.G.floors) if (String(fl.leader) === key) fl.leader = null;   // a moved 팀장 steps down
+    m.dept = f;
+    if (!key.startsWith("g:") && key !== "me") { const ag = this.agentOf(key); if (ag) { ag.home = this.homeSpot(f); if (ag.state === "idle" && !ag.task) ag.goHome(); } }
+    this.refreshDeptBuffs();
+    this.ui.log(`${m.name} — ${DEPTS[f].name}로 이동`, "dim");
+    this.save(); this.ui.renderHud();
+    return true;
+  }
+  homeSpot(f) { const sp = IDLE_F(f), i = this.G.staff.filter((m) => (m.dept ?? 0) === f).length; return sp[i % sp.length]; }
+  // a joining player: their department if it has room, else the first open one with room (지휘팀 first)
+  seatPlayer(m) {
+    const ok = (f) => this.floorUnlocked(f) && this.deptMembers(f).filter((x) => x.m !== m).length < this.deptCap(f);
+    if (m.dept != null && ok(m.dept)) return;
+    const f = [0, 1, 2, 3].find(ok); m.dept = f ?? null;
+  }
+  // 소속 버프 as persistent effects, so stats, speed, sync and the info card all see them
+  deptBuffFx(key, m) {
+    const f = m.dept; if (f == null || !this.floorUnlocked(f)) return [];
+    const D = DEPT_BUFF[f], lv = this.G.floors[f].up.buff || 0, base = D.up.val[lv];
+    const v = String(this.G.floors[f].leader) === String(key) ? Math.floor(base * LEADER_MULT) : base;
+    return D.fx(v).map((x) => ({ ...x, src: "dept" }));
   }
   refreshDeptBuffs() {
     if (!this.G || this.isClient) return;
     const apply = (key, m) => {
       if (!m) return;
-      const v = this.deptMove(key, m);
-      m.effects = (m.effects || []).filter((x) => x.src !== "dept");
-      if (v) m.effects.push({ sub: "move", v, src: "dept" });
+      const was = this._rankMemo?.get(m);
+      m.effects = [...(m.effects || []).filter((x) => x.src !== "dept"), ...this.deptBuffFx(key, m)];
+      if (was) this.statsChanged(key === "me" ? "me" : this.agentOf(key) || this.guestByChar?.(key.slice(2)) || null, m);
     };
     apply("me", this.G.employee);
     for (const m of this.G.staff) apply(String(m.id), m);
     for (const [id, m] of Object.entries(this.G.guests || {})) apply(`g:${id}`, m);
     this._rosterSig = null;
   }
-  regenMs(f) { return FLOOR_UP.regen.val[this.G.floors?.[f]?.up.regen || 0]; }
-  meltMs(f) { return MELTDOWN_MS + FLOOR_UP.security.val[this.G.floors?.[f]?.up.security || 0]; }
+  regenMs(f) { return FLOOR_UP.regen.val[this.G.floors?.[f]?.up?.regen || 0]; }
+  meltMs(f) { return MELTDOWN_MS + FLOOR_UP.security.val[this.G.floors?.[f]?.up?.security || 0]; }
+  infoLevel(key) { return this.G?.floors?.[1]?.unlocked ? this.G.floors[1].up?.[key] || 0 : 0; }   // 정보팀 research
   unlockFloor(f) {
     if (this.isClient) return this.hostOnly();
     const fl = this.G.floors[f], cost = DEPTS[f]?.unlock;
@@ -566,7 +591,7 @@ export default class FacilityScene extends Phaser.Scene {
     const lv = fl.up[key] || 0, cost = U.cost[lv];
     if (cost == null || this.G.lob < cost) return false;
     this.G.lob -= cost; fl.up[key] = lv + 1;
-    if (key === "move") this.refreshDeptBuffs();
+    if (key === "buff") this.refreshDeptBuffs();
     this.sfx("pe_success", "ui");
     this.ui.log(`${DEPTS[f].name} ${U.ko} ${lv + 1}단계 — ${U.show(U.val[lv + 1])} (LOB −${cost})`, "amber");
     this.save(); this.ui.renderHud();
@@ -577,6 +602,7 @@ export default class FacilityScene extends Phaser.Scene {
   // called when a worker reaches the unit; returns true if the worker died on entry (the work still counts)
   onEnterUnit(u, who, workId) {
     const e = who === "me" ? this.G.employee : who.m, name = who === "me" ? "" : `${who.name} `;
+    this.applyFear(who, u.data, `u${u.i}`);
     const killed = (why, reason) => {
       u.cd = this.time.now + (u.data.work_cooldown_ms || 10000);
       this.dayStats.works++;
@@ -642,6 +668,44 @@ export default class FacilityScene extends Phaser.Scene {
     const now = this.time.now; if (now < (holder._dustT || 0)) return;
     holder._dustT = now + 150;
     this.playFx("run", x, y + 4, { flip: facing < 0, depth: y - 1, local: true });
+  }
+  // ---- fear (original): meeting an abnormality of a higher risk level than one's employee level costs SP once ----
+  // contained: once a day per abnormality (at the start of a work); breaching: once per breach (when seen in the same room)
+  applyFear(who, D, tag) {
+    if (!D || D.tool || !this.started) return;
+    const me = who === "me", m = me ? this.G.employee : who.m, key = me ? "me" : who.isGuest ? `g:${who.m.id}` : String(who.id);
+    const id = `${key}|${tag}`; if (this.feared?.has(id)) return; this.feared?.add(id);
+    const diff = (RISK_LV[D.risk] || 1) - lvOf(m); if (diff < 1) return;
+    let pct = [0, 0.1, 0.3, 0.6, 1][Math.min(4, diff)];
+    const manual = this.infoLevel("manual") > 0; if (manual) pct /= 2;   // 환상체 대응 매뉴얼
+    const word = ["", "긴장", "공포", "절망", "압도"][Math.min(4, diff)], dmg = maxSp(m) * pct;
+    if (me) { if (this.state.panic || this.state.dead) return; m.sp = Math.max(0, m.sp - dmg); if (m.sp <= 0) this.startPanic(); this.ui.renderHud(); }
+    else { if (!who.alive || who.panic) return; who.sp = Math.max(0, who.sp - dmg); if (who.sp <= 0) who.startPanic(); }
+    const x = me ? this.player.x : who.x, y = me ? this.player.y : who.y;
+    this.floatTextAt(x, y - 22, word, diff >= 3 ? "#e8574a" : diff === 2 ? "#fcc93a" : "#ffffa1");
+    this.ui.log(`${me ? "" : `${who.name} `}— ${D.name_ko}: ${word} (정신력 −${Math.round(pct * 100)}%${manual ? ", 대응 매뉴얼" : ""})`, diff >= 3 ? "bad" : "dim");
+  }
+  updateFear() {
+    for (const b of this.breachers) {
+      if (!b.alive) continue;
+      b.fearTag ||= `br${b.unit.i}:${Math.round(this.time.now)}`;
+      if (!this.state.dead && this.sameArea(this.player, b) && Phaser.Math.Distance.Between(this.player.x, this.player.y, b.x, b.y) < 120) this.applyFear("me", b.data, b.fearTag);
+      for (const a of this.agents) if (a.alive && this.sameArea(a, b) && Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y) < 120) this.applyFear(a, b.data, b.fearTag);
+    }
+  }
+  // G.O 시각화 (정보팀 research): rings around employees (outer red = HP, inner blue = SP) and breaching abnormalities (HP)
+  drawVitals() {
+    const g = (this.vitalsG ||= this.add.graphics().setDepth(9990)).clear();
+    if (!this.G || !this.infoLevel("govis")) return;
+    const ring = (x, y, r, frac, col) => {
+      g.lineStyle(1, 0x0c0c12, 0.3).strokeCircle(x, y, r);
+      if (frac > 0) { g.lineStyle(1, col, 0.95).beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, frac), false); g.strokePath(); }
+    };
+    const person = (x, y, hp, hpM, sp, spM, panic) => { const cx = Math.round(x), cy = Math.round(y - 5); ring(cx, cy, 11, hp / hpM, 0xe8443c); ring(cx, cy, 9, sp / spM, panic ? 0x7a52b8 : 0x4f9ee8); };
+    const e = this.G.employee;
+    if (!this.state.dead) person(this.player.x, this.player.y, e.hp, maxHp(e), e.sp, maxSp(e), !!this.state.panic);
+    for (const a of this.isClient ? this.puppets?.values() || [] : this.agents) if (a.alive && a.state !== "gone" && a.m?.stats) person(a.x, a.y, a.hp ?? maxHp(a.m), maxHp(a.m), a.sp ?? maxSp(a.m), maxSp(a.m), !!a.panic);
+    for (const b of this.breachers) if (b.alive !== false && (b.hpMax || b.hpM)) ring(Math.round(b.x), Math.round(b.y - 12), 17, b.hp / (b.hpMax || b.hpM), 0xe8443c);
   }
   // looping aura behind an employee who wears the Crumbling Armor piece (colour by stage)
   syncAura(holder, m, x, y, depth, alive) {
@@ -875,7 +939,8 @@ export default class FacilityScene extends Phaser.Scene {
     this.dayStats.works++; this.dayStats.results[result]++;
     u.cd = this.time.now + D.work_cooldown_ms;
 
-    const gain = statGain(pe, result, RISK_LV[D.risk]);
+    const growth = (e.effects || []).reduce((a, x) => a + (x.growth || 0), 0);   // 교육팀 소속 버프
+    const gain = +(statGain(pe, result, RISK_LV[D.risk]) * (1 + growth / 100)).toFixed(2);
     const bag = me ? this.G.pendingGains : (e.pending = e.pending || {});
     if (gain > 0) {
       bag[w.stat] = +((bag[w.stat] || 0) + gain).toFixed(2);   // today's growth (for the report)
@@ -1033,6 +1098,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   floatText(s, color) { this.floatTextAt(this.player.x, this.player.y - 20, s, color); }
   floatTextAt(x, y, s, color) {
+    if (/^[+-]\d/.test(s) && !this.infoLevel("dmgnorm")) return;   // damage/heal numbers need 정보팀 '피해 정규화' research
     const t = this.add.text(x, y, s, { fontFamily: "Galmuri7", fontSize: "8px", color, stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5).setDepth(10003);
     this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, duration: 800, onComplete: () => t.destroy() });
   }
@@ -1238,15 +1304,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.ui.log(`${m.name} 직원을 해고했다.`, "dim");
     this.refreshStaff(); this.save(); this.ui.renderHud();
   }
-  moveStaff(id, f) {
-    if (this.isClient) return this.hostOnly();
-    const m = this.memberOf(id); if (!m || id === "me" || !this.isDeployment() || !this.floorUnlocked(f) || (m.dept || 0) === f || this.deptCount(f) >= this.deptCap(f)) return false;
-    for (const fl of this.G.floors) if (String(fl.leader) === String(id)) fl.leader = null;   // a moved 팀장 steps down
-    m.dept = f; this.refreshDeptBuffs();
-    this.ui.log(`${m.name} 직원을 ${DEPTS[f].name}로 옮겼다.`, "dim");
-    this.refreshStaff(); this.save(); this.ui.renderHud();
-    return true;
-  }
+  moveStaff(id, f) { return this.setDept(String(id), f); }
   staffURL(m, scale = 4) { return previewURL(m.look, m.suit || "standard", m.gifts, scale, m.armorStage || 0); }
 
   // ================= stats / looks =================
@@ -1566,6 +1624,7 @@ export default class FacilityScene extends Phaser.Scene {
         this.agents.forEach((ag) => { if (inRect(ag, M)) ag.heal(REGEN_AMOUNT, REGEN_AMOUNT); });
       }
       this.updateMeltdown(time, delta);
+      this.updateFear();
     } else if (this.isClient) this.clientVisuals(time);
     const g = this.regenGauge.clear(), w = 14;
     for (let f = 0; f < FLOORS; f++) {
@@ -1576,6 +1635,7 @@ export default class FacilityScene extends Phaser.Scene {
 
     for (const u of this.units) if (u.workInfo) u.workInfo.left = u.workEnd - time;
     this.updateDoorSigns(time);
+    this.drawVitals();
     this._panelT = (this._panelT || 0) + delta;
     if (this._panelT > 250) { this._panelT = 0; this.ui.renderWork(this.workInfo); }
 
