@@ -193,9 +193,9 @@ export class Agent {
     // wander inside the current area (wanderers also roam between areas)
     if (!this.path.length && time > p.next) {
       p.next = time + rnd(600, 1600);
-      if (p.type === "temperance" && Math.random() < 0.3) { this.go(s.randomSpotAnywhere()); return; }
+      if (p.type === "temperance" && Math.random() < 0.3) { this.go(s.randomSpotAnywhere(this)); return; }
       const ar = this.area();
-      if (ar === "main") this.go(s.randomPointIn("main")); else this.path = [s.randomPointIn(ar)];
+      if (ar.startsWith("main")) this.go(s.randomPointIn(ar)); else this.path = [s.randomPointIn(ar)];
     }
   }
 

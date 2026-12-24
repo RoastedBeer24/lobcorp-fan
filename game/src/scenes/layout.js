@@ -1,10 +1,24 @@
-// Facility layout: map, containment unit slots, navigation for NPCs / breaching abnormalities.
+// Facility layout: departments stacked as floors, each with its rooms, containment unit slots and elevators.
+// All floors live in one world (floor f is offset by f * FLOOR_H tiles), so everything keeps simulating;
+// people change floors only by elevator (players) — NPCs and breaching abnormalities stay on their floor.
 export const T = 16;
-const P = (x, y) => ({ x: x * T, y: y * T });
+export const FLOOR_H = 22;          // tiles per floor
+export const FLOORS = 4;
+export const UNITS_PER_FLOOR = 4;   // 3 abnormality units + 1 tool unit
+export const TOOL_SLOT = 3;         // index of the tool unit on each floor
 
-// # wall  . floor  c containment floor  D containment door (a separate gate sits on it)
-// top row: control room | unit 0 | main room | unit 1 ; corridor ; bottom row: unit 2 | unit 3 | unit 4
-export const MAP = [
+// departments by floor (the first one is 지휘팀); later ones follow the original's department names
+export const DEPTS = [
+  { id: "command", name: "지휘팀", color: "#f0b429", unlock: 0 },
+  { id: "info", name: "정보팀", color: "#a070d8", unlock: 4 },
+  { id: "safety", name: "안전팀", color: "#4fd17a", unlock: 8 },
+  { id: "training", name: "교육팀", color: "#e8a040", unlock: 12 },
+];
+
+// # wall  . floor  c containment floor  D containment door  E elevator (solid, drawn as a lift door)
+// top row: office (F1: control room) | unit 0 | main room | unit 1 ; corridor with elevators at both ends ;
+// bottom row: unit 2 | tool unit 3
+const FLOOR_MAP = [
   "#########################################",
   "#.........#ccccccccc#.........#ccccccccc#",
   "#.........#ccccccccc#.........#ccccccccc#",
@@ -15,66 +29,83 @@ export const MAP = [
   "#.........#ccccccccc#.........#ccccccccc#",
   "#####.#########D#######.###########D#####",
   "#.......................................#",
+  "E.......................................E",
+  "E.......................................E",
   "#.......................................#",
-  "#.......................................#",
-  "#.......................................#",
-  "#####D#########D#########D###############",
-  "#ccccccccc#ccccccccc#ccccccccc###########",
-  "#ccccccccc#ccccccccc#ccccccccc###########",
-  "#ccccccccc#ccccccccc#ccccccccc###########",
-  "#ccccccccc#ccccccccc#ccccccccc###########",
-  "#ccccccccc#ccccccccc#ccccccccc###########",
-  "#ccccccccc#ccccccccc#ccccccccc###########",
-  "#ccccccccc#ccccccccc#ccccccccc###########",
+  "#####D#########D#########################",
+  "#ccccccccc#ccccccccc#####################",
+  "#ccccccccc#ccccccccc#####################",
+  "#ccccccccc#ccccccccc#####################",
+  "#ccccccccc#ccccccccc#####################",
+  "#ccccccccc#ccccccccc#####################",
+  "#ccccccccc#ccccccccc#####################",
+  "#ccccccccc#ccccccccc#####################",
   "#########################################",
 ];
+export const MAP = Array.from({ length: FLOORS }, () => FLOOR_MAP).flat();
 
-function unit(cx, top) {
-  const x = cx * T + 8;
-  return top
-    ? { top, x, rect: { x1: (cx - 4) * T, x2: (cx + 5) * T, y1: 1 * T, y2: 9 * T }, door: { x, y: 8.5 * T }, out: { x, y: 9.6 * T },
-        console: { x, y: 9 * T + 6 }, consoleImg: { x: x + 12, y: 9 * T + 4 }, workSpot: { x, y: 6.75 * T }, abno: { x, y: 3.75 * T }, label: { x, y: 10 * T } }
-    : { top, x, rect: { x1: (cx - 4) * T, x2: (cx + 5) * T, y1: 13 * T, y2: 21 * T }, door: { x, y: 13.5 * T }, out: { x, y: 12.4 * T },
-        console: { x, y: 12 * T + 10 }, consoleImg: { x: x + 12, y: 12 * T + 12 }, workSpot: { x, y: 15.3 * T }, abno: { x, y: 18.7 * T }, label: { x, y: 12 * T + 2 } };
+const oy = (f) => f * FLOOR_H * T;
+const P = (x, y, f = 0) => ({ x: x * T, y: y * T + oy(f) });
+const R = (x1, y1, x2, y2, f) => ({ x1: x1 * T, x2: x2 * T, y1: y1 * T + oy(f), y2: y2 * T + oy(f) });
+
+function unit(cx, top, f, k) {
+  const x = cx * T + 8, o = oy(f);
+  const base = top
+    ? { rect: R(cx - 4, 1, cx + 5, 9, f), door: { x, y: 8.5 * T + o }, out: { x, y: 9.6 * T + o }, console: { x, y: 9 * T + 6 + o },
+        consoleImg: { x: x + 12, y: 9 * T + 4 + o }, workSpot: { x, y: 6.75 * T + o }, abno: { x, y: 3.75 * T + o }, label: { x, y: 10 * T + o } }
+    : { rect: R(cx - 4, 13, cx + 5, 21, f), door: { x, y: 13.5 * T + o }, out: { x, y: 12.4 * T + o }, console: { x, y: 12 * T + 10 + o },
+        consoleImg: { x: x + 12, y: 12 * T + 12 + o }, workSpot: { x, y: 15.3 * T + o }, abno: { x, y: 18.7 * T + o }, label: { x, y: 12 * T + 2 + o } };
+  return { top, x, floor: f, k, tool: k === TOOL_SLOT, ...base };
 }
-export const UNIT_SLOTS = [unit(15, true), unit(35, true), unit(5, false), unit(15, false), unit(25, false)];
+// global slot index = floor * UNITS_PER_FLOOR + k
+export const UNIT_SLOTS = Array.from({ length: FLOORS }, (_, f) => [unit(15, true, f, 0), unit(35, true, f, 1), unit(5, false, f, 2), unit(15, false, f, 3)]).flat();
 
-export const CTRL = { x1: 1 * T, x2: 10 * T, y1: 1 * T, y2: 8 * T };
-export const MAIN = { x1: 21 * T, x2: 30 * T, y1: 1 * T, y2: 8 * T };
-export const CORRIDOR = { x1: 1 * T, x2: 40 * T, y1: 8 * T, y2: 13 * T };
-export const SPAWN = { x: 6 * T + 8, y: 4 * T + 8 };     // the shift starts in the control room
+export const FLOOR_RECT = (f) => ({ x1: 0, x2: 41 * T, y1: oy(f), y2: oy(f) + FLOOR_H * T });
+export const CTRL_F = (f) => R(1, 1, 10, 8, f);
+export const MAIN_F = (f) => R(21, 1, 30, 8, f);
+export const CTRL = CTRL_F(0), MAIN = MAIN_F(0);
+export const SPAWN = P(6.5, 4.5, 0);                 // the shift starts in the control room (F1)
 export const END_TERM = { x: 3 * T + 8, y: 1 * T + 14 };
+export const REGEN_POS = (f) => ({ x: 28 * T + 4, y: 1 * T + 10 + oy(f) });
+// elevators at both ends of each corridor (interaction point and where you step out)
+export const ELEVATORS = Array.from({ length: FLOORS }, (_, f) => [{ floor: f, side: 0, x: 1.4 * T, y: 11 * T + oy(f), door: P(0.5, 11, f) }, { floor: f, side: 1, x: 39.6 * T, y: 11 * T + oy(f), door: P(40.5, 11, f) }]).flat();
 
-export const NAV = {
-  mainCol: 25.4 * T,                    // free vertical lane in the main room (benches left, table right)
-  mainExitIn: P(23.5, 7.6), mainExitOut: P(23.5, 9.6),
-  ctrlIn: P(5.5, 7.4), ctrlOut: P(5.5, 9.6),
-};
-export const IDLE_SPOTS = [P(25.4, 2.6), P(22.5, 4.6), P(27.8, 5.6), P(27.8, 2.8), P(25.4, 5.2)];
+const NAV_F = (f) => ({ mainCol: 25.4 * T, mainExitIn: P(23.5, 7.6, f), mainExitOut: P(23.5, 9.6, f), ctrlIn: P(5.5, 7.4, f), ctrlOut: P(5.5, 9.6, f), o: oy(f) });
+export const IDLE_F = (f) => [P(25.4, 2.6, f), P(22.5, 4.6, f), P(27.8, 5.6, f), P(27.8, 2.8, f), P(25.4, 5.2, f)];
+export const IDLE_SPOTS = IDLE_F(0);
 
+export const floorOf = (p) => Math.max(0, Math.min(FLOORS - 1, Math.floor(p.y / (FLOOR_H * T))));
 const inR = (p, r) => p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2;
+// "<area>@<floor>": main / ctrl / corridor / u<global slot>
 export function areaOf(p) {
-  if (inR(p, MAIN)) return "main";
-  if (inR(p, CTRL)) return "ctrl";
-  for (let i = 0; i < UNIT_SLOTS.length; i++) if (inR(p, UNIT_SLOTS[i].rect) && !(UNIT_SLOTS[i].top ? p.y > 8 * T + 4 : p.y < 13 * T + 12)) return `u${i}`;
-  return "corridor";
+  const f = floorOf(p), o = oy(f);
+  if (inR(p, MAIN_F(f))) return `main@${f}`;
+  if (inR(p, CTRL_F(f))) return `ctrl@${f}`;
+  for (let k = 0; k < UNITS_PER_FLOOR; k++) {
+    const i = f * UNITS_PER_FLOOR + k, u = UNIT_SLOTS[i];
+    if (inR(p, u.rect) && !(u.top ? p.y > 8 * T + 4 + o : p.y < 13 * T + 12 + o)) return `u${i}@${f}`;
+  }
+  return `corridor@${f}`;
 }
-export const unitOfArea = (a) => (a && a[0] === "u" ? UNIT_SLOTS[+a.slice(1)] : null);
+const kind = (a) => a.split("@")[0];
+export const unitOfArea = (a) => (a && a[0] === "u" ? UNIT_SLOTS[+kind(a).slice(1)] : null);
 
-// path from a point to a target through the room doors (safe nodes only)
+// path from a point to a target on the same floor, through the room doors (safe nodes only)
 export function pathTo(from, to) {
-  const a = areaOf(from), b = areaOf(to), pts = [];
+  const a = areaOf(from), b = areaOf(to), pts = [], N = NAV_F(floorOf(from));
   const leave = (area, p) => {
-    if (area === "main") pts.push({ x: NAV.mainCol, y: p.y }, { x: NAV.mainCol, y: 7.4 * T }, NAV.mainExitIn, NAV.mainExitOut);
-    else if (area === "ctrl") pts.push(NAV.ctrlIn, NAV.ctrlOut);
+    const k = kind(area);
+    if (k === "main") pts.push({ x: N.mainCol, y: p.y }, { x: N.mainCol, y: 7.4 * T + N.o }, N.mainExitIn, N.mainExitOut);
+    else if (k === "ctrl") pts.push(N.ctrlIn, N.ctrlOut);
     else { const u = unitOfArea(area); if (u) pts.push(u.door, u.out); }
   };
   const enter = (area, p) => {
-    if (area === "main") pts.push(NAV.mainExitOut, NAV.mainExitIn, { x: NAV.mainCol, y: 7.4 * T }, { x: NAV.mainCol, y: p.y });
-    else if (area === "ctrl") pts.push(NAV.ctrlOut, NAV.ctrlIn);
+    const k = kind(area);
+    if (k === "main") pts.push(N.mainExitOut, N.mainExitIn, { x: N.mainCol, y: 7.4 * T + N.o }, { x: N.mainCol, y: p.y });
+    else if (k === "ctrl") pts.push(N.ctrlOut, N.ctrlIn);
     else { const u = unitOfArea(area); if (u) pts.push(u.out, u.door); }
   };
-  if (a === b) { if (a === "main") pts.push({ x: NAV.mainCol, y: from.y }, { x: NAV.mainCol, y: to.y }); }
+  if (a === b) { if (kind(a) === "main") pts.push({ x: N.mainCol, y: from.y }, { x: N.mainCol, y: to.y }); }
   else { leave(a, from); enter(b, to); }
   pts.push(to);
   return pts;
@@ -82,9 +113,23 @@ export function pathTo(from, to) {
 
 const between = (a, b) => a + Math.random() * (b - a);
 export function randomPointIn(area) {
-  if (area === "main") return IDLE_SPOTS[Math.floor(Math.random() * IDLE_SPOTS.length)];
-  if (area === "ctrl") return { x: between(2 * T, 9 * T), y: between(2 * T, 7.2 * T) };
+  const [k, fs] = area.split("@"), f = +fs || 0, o = oy(f);
+  if (k === "main") { const s = IDLE_F(f); return s[Math.floor(Math.random() * s.length)]; }
+  if (k === "ctrl") return { x: between(2 * T, 9 * T), y: between(2 * T, 7.2 * T) + o };
   const u = unitOfArea(area);
-  if (u) return { x: between(u.rect.x1 + 16, u.rect.x2 - 16), y: u.top ? between(5 * T, 7.4 * T) : between(14.4 * T, 16.8 * T) };
-  return { x: between(2 * T, 39 * T), y: between(9.3 * T, 12.4 * T) };
+  if (u) return { x: between(u.rect.x1 + 16, u.rect.x2 - 16), y: (u.top ? between(5 * T, 7.4 * T) : between(14.4 * T, 16.8 * T)) + o };
+  return { x: between(2 * T, 39 * T), y: between(9.3 * T, 12.4 * T) + o };
 }
+
+export const slotFloor = (i) => Math.floor(i / UNITS_PER_FLOOR);
+export const isToolSlot = (i) => i % UNITS_PER_FLOOR === TOOL_SLOT;
+// a random walkable spot on one floor (wandering panics stay on their floor)
+export function randomSpotOnFloor(f) { const k = ["main", "corridor", "ctrl"][Math.floor(Math.random() * 3)]; return randomPointIn(`${k}@${f}`); }
+
+// department upgrades bought with LOB (fan rule), per floor: level → value
+export const FLOOR_UP = {
+  regen: { ko: "재생로 강화", cost: [2, 3, 4], val: [15000, 12000, 10000, 8000], show: (v) => `재생로 주기 ${v / 1000}초` },
+  cap: { ko: "인원 확충", cost: [2, 3], val: [3, 4, 5], show: (v) => `부서 NPC 정원 ${v}명` },
+  security: { ko: "보안 강화", cost: [2, 3, 4], val: [0, 15000, 30000, 45000], show: (v) => `클리포트 폭주 제한 시간 +${v / 1000}초` },
+};
+export const newFloors = () => DEPTS.map((d, f) => ({ unlocked: f === 0, up: { regen: 0, cap: 0, security: 0 } }));

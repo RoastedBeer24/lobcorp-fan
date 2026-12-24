@@ -111,6 +111,7 @@ export const hostMethods = {
       case "extract": return u?.data && this.extract(u, a.kind);
       case "equip": return this.equip(a.slot, a.id, key);
       case "order": return u && this.orderNpc(u, a.id, a.workId);
+      case "takeover": return u?.data && this.takeOver(u, ga);
       case "tool": return a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
       case "vote": return this.castVote(key, a.id);
       case "upg": return this.upgradeStat(key, a.statId);
@@ -232,14 +233,14 @@ export const hostMethods = {
     const G = this.G, now = this.time.now;
     const units = this.units.map((u) => ({
       id: u.id, cd: Math.max(0, u.cd - now), lock: Math.max(0, u.lock - now), busy: u.breach ? "탈출 중" : !u.user || u.user === ga ? null : u.user === "me" ? G.employee.name : u.user.name,
-      melt: u.melt ? { left: u.melt.left } : null, breach: !!u.breach, qli: u.qli, penalty: u.penalty, cocoons: u.cocoons,
+      melt: u.melt ? { left: u.melt.left } : null, breach: !!u.breach, takeable: u.user !== ga && this.canTakeOver(u), qli: u.qli, penalty: u.penalty, cocoons: u.cocoons,
       work: u.workInfo ? { ...u.workInfo, left: u.workEnd - now } : null,
     }));
     const h = this.heartHeld;
     this.net.send(peer, {
       t: "state",
-      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals, units: G.units,
-        staff: G.staff.map((m) => ({ id: m.id, name: m.name, look: m.look, stats: m.stats, hiredDay: m.hiredDay, auto: m.auto, dead: m.dead, gifts: m.gifts, armorStage: m.armorStage, effects: m.effects })),
+      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals, units: G.units, floors: G.floors,
+        staff: G.staff.map((m) => ({ id: m.id, dept: m.dept || 0, name: m.name, look: m.look, stats: m.stats, hiredDay: m.hiredDay, auto: m.auto, dead: m.dead, gifts: m.gifts, armorStage: m.armorStage, effects: m.effects })),
         employee: { ...ga.m, hp: ga.hp, sp: ga.sp }, pendingGains: ga.m.pending || {}, guests: {} },
       energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level },
       units, heart: h ? { name: h.who === "me" ? G.employee.name : h.who.name, mine: h.who === ga, since: now - h.since, attacked: h.attacked } : null,

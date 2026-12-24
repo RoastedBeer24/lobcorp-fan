@@ -5,7 +5,8 @@ import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, ran
 import { drawEmployee, previewURL, randomLook } from "../game/sprites.js";
 import { Agent } from "./staff.js";
 import { Breacher } from "./breach.js";
-import { T, MAP, UNIT_SLOTS, MAIN, SPAWN, END_TERM, IDLE_SPOTS, areaOf, randomPointIn, pathTo } from "./layout.js";
+import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
+  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, unitOfArea } from "./layout.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../data/abnos.js";
 import { hostMethods } from "../net/host.js";
 import { clientMethods } from "../net/client.js";
@@ -30,7 +31,7 @@ const HIT_TYPES = ["RED", "WHITE", "BLACK", "PALE"];
 const AURAS = ["blue", "sky", "orange", "red"];   // Crumbling Armor piece: 북돋아진 용기 → 무모해진 용기 (PixelFX status/lc-aura)
 
 export const REGEN_PERIOD = REGEN_MS;
-export const LAYOUT = { SPAWN, T, UNIT_SLOTS };
+export const LAYOUT = { SPAWN, T, UNIT_SLOTS, ELEVATORS };
 
 export default class FacilityScene extends Phaser.Scene {
   constructor() { super("facility"); }
@@ -89,9 +90,10 @@ export default class FacilityScene extends Phaser.Scene {
     this.meltdown = { gauge: 0, max: meltdownMax(this.G.day), level: 1, pending: 0 };
     document.getElementById("stage").classList.remove("alarm");
     this.state = { working: false, panic: null, dead: false, unit: null };
-    this.regen = 0; this.deployDone = false; this.votes = {}; this.voteCands = null; this.heartHeld = null;
+    this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.votes = {}; this.voteCands = null; this.heartHeld = null;
     this.breachers.forEach((b) => b.destroy()); this.breachers = [];
     this.buildUnits();
+    this.refreshFloors();
     this.player.body.enable = true;
     this.player.body.reset(SPAWN.x, SPAWN.y);
     this.refreshLook();
@@ -101,7 +103,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.started = true;
     this.sfx("day_start");
     this.ui.log(`<b class="amber">${this.G.day}일차</b> 업무 시작. 목표 에너지 ${this.quota()}.`);
-    if (this.G.day === 1 && this.G.totals.works === 0) this.ui.log("격리실 앞 단말기에서 작업을 지시하세요. 휴게실(메인룸)의 재생로 게이지가 찰 때마다 안에 있는 직원이 회복합니다.");
+    if (this.G.day === 1 && this.G.totals.works === 0) this.ui.log("격리실 앞 단말기에서 작업을 지시하세요. 휴게실(메인룸)의 재생로 게이지가 찰 때마다 안에 있는 직원이 회복합니다. 복도 양 끝의 엘리베이터로 다른 부서 층에 갈 수 있습니다.");
     this.ui.renderHud();
     saveGame(this.G);
   }
@@ -139,9 +141,8 @@ export default class FacilityScene extends Phaser.Scene {
     const dead = this.G.staff.filter((m) => m.dead);
     this.G.staff = this.G.staff.filter((m) => !m.dead);   // the dead don't come back (original)
     // next abnormality: up to 3 candidates nobody has extracted yet, if a unit slot is free
-    const free = this.G.units.indexOf(null);
-    const left = EXTRACT_POOL.filter((id) => !this.G.units.includes(id));
-    this.voteCands = free >= 0 && left.length ? Phaser.Utils.Array.Shuffle([...left]).slice(0, 3) : null;
+    const left = EXTRACT_POOL.filter((id) => !this.G.units.includes(id) && this.freeSlot(!!ABNOS[id].tool) >= 0);
+    this.voteCands = left.length ? Phaser.Utils.Array.Shuffle([...left]).slice(0, 3) : null;
     this.votes = {};
     this.save();
     this.sfx("result_good");
@@ -163,13 +164,16 @@ export default class FacilityScene extends Phaser.Scene {
     if (this.voteCands?.length) {
       const t = this.voteTally(), top = Math.max(...Object.values(t));
       const pickId = Phaser.Utils.Array.GetRandom(Object.keys(t).filter((k) => t[k] === top));
-      const slot = this.G.units.indexOf(null);
+      const slot = this.freeSlot(!!ABNOS[pickId].tool);
       if (slot >= 0) { this.G.units[slot] = pickId; this.ensureAbnoState(pickId); this.pendingExtractLog = pickId; }
     }
     this.voteCands = null;
     this.G.day++; this.beginDay();
     if (this.pendingExtractLog) { const a = ABNOS[this.pendingExtractLog]; this.ui.log(`새 환상체 수용 — <b>${a.name_ko}</b> (${a.code} · ${a.risk})`, "amber"); this.pendingExtractLog = null; }
   }
+  // first empty unit on an unlocked department floor; tool abnormalities only go into tool units
+  freeSlot(tool) { return this.G.units.findIndex((x, i) => x === null && this.floorUnlocked(Math.floor(i / 4)) && isToolSlot(i) === tool); }
+  floorUnlocked(f) { return !!this.G?.floors?.[f]?.unlocked; }
   ensureAbnoState(id) { if (!this.G.abno[id]) this.G.abno[id] = { works: 0, uniquePE: 0, info: { basic: false, pref: {}, tips: {}, escape: false } }; return this.G.abno[id]; }
 
   applySettings() {
@@ -207,6 +211,10 @@ export default class FacilityScene extends Phaser.Scene {
       for (let i = -T; i < T * 2; i += 6) { g.fillStyle(0xc9a227); g.fillTriangle(i, T, i + 3, T, i + T + 3, 0); g.fillTriangle(i, T, i + T, 0, i + T + 3, 0); }
       g.fillStyle(0x5a5c6c).fillRect(0, 0, 2, T).fillRect(T - 2, 0, 2, T);
     });
+    tile("elev", (g) => {
+      g.fillStyle(0x15151c).fillRect(0, 0, T, T); g.fillStyle(0x6a6c7c).fillRect(2, 0, 12, T); g.fillStyle(0x8a8c9c).fillRect(3, 0, 5, T).fillRect(9, 0, 4, T);
+      g.fillStyle(0x3a3c48).fillRect(8, 0, 1, T); g.fillStyle(0xc9a227).fillRect(2, 0, 12, 1);
+    });
     g.clear(); g.fillStyle(0xffffff).fillRect(0, 0, 1, 1); g.generateTexture("px", 1, 1);
     tile("console", (g) => { g.fillStyle(0x1a1a22).fillRect(0, 0, 10, 8); g.fillStyle(0x4fd17a).fillRect(1, 1, 8, 3); g.fillStyle(0x6a6c7c).fillRect(2, 5, 6, 2); }, 10, 8);
     tile("console_off", (g) => { g.fillStyle(0x1a1a22).fillRect(0, 0, 10, 8); g.fillStyle(0x2a2c36).fillRect(1, 1, 8, 3); g.fillStyle(0x3a3c48).fillRect(2, 5, 6, 2); }, 10, 8);
@@ -229,13 +237,14 @@ export default class FacilityScene extends Phaser.Scene {
     this.mapW = W * T; this.mapH = H * T;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const ch = MAP[y][x], px = x * T, py = y * T;
-      if (ch === "#") {
-        const below = y + 1 < H ? MAP[y + 1][x] : "#";
-        this.add.image(px, py, below === "#" ? "wall_top" : "wall_face").setOrigin(0).setDepth(below === "#" ? -5 : py + T);
+      if (ch === "#" || ch === "E") {
+        const below = y + 1 < H ? MAP[y + 1][x] : "#", solidBelow = below === "#" || below === "E";
+        if (ch === "E") this.add.image(px, py, "elev").setOrigin(0).setDepth(-5);
+        else this.add.image(px, py, solidBelow ? "wall_top" : "wall_face").setOrigin(0).setDepth(solidBelow ? -5 : py + T);
         const r = this.add.rectangle(px + T / 2, py + T / 2, T, T).setVisible(false);
         this.physics.add.existing(r, true); this.walls.add(r);
       } else {
-        const inMain = inRect({ x: px + 8, y: py + 8 }, MAIN);
+        const c = { x: px + 8, y: py + 8 }, inMain = inRect(c, MAIN_F(floorOf(c)));
         this.add.image(px, py, ch === "c" || ch === "D" ? "floor_c" : inMain ? "floor_b" : "floor").setOrigin(0).setDepth(-10);
       }
     }
@@ -248,10 +257,14 @@ export default class FacilityScene extends Phaser.Scene {
       this.physics.add.existing(b, true); this.furniture.add(b);
       return img;
     };
-    place("bench", 23 * T + 8, 3 * T + 8, 26, 6);
-    place("table", 26 * T + 8, 4 * T + 2, 18, 6);
-    place("bench", 23 * T + 8, 6 * T + 8, 26, 6);
-    this.add.image(28 * T + 4, 1 * T + 10, "regen").setDepth(1 * T + 19);
+    for (let f = 0; f < FLOORS; f++) {
+      const o = f * FLOOR_H * T, rp = REGEN_POS(f);
+      place("bench", 23 * T + 8, 3 * T + 8 + o, 26, 6);
+      place("table", 26 * T + 8, 4 * T + 2 + o, 18, 6);
+      place("bench", 23 * T + 8, 6 * T + 8 + o, 26, 6);
+      if (f > 0) place("table", 5 * T + 8, 4 * T + 2 + o, 18, 6);   // department office
+      this.add.image(rp.x, rp.y, "regen").setDepth(rp.y + 9);
+    }
     this.regenGauge = this.add.graphics().setDepth(10000);
     this.anims.create({ key: "halo", frames: this.anims.generateFrameNumbers("halo", { start: 0, end: 179 }), frameRate: 30, repeat: -1 });
     for (const [n, [frames]] of Object.entries(FXDEF)) for (const key of n === "hit" ? HIT_TYPES.map((v) => `fx_hit_${v}`) : [`fx_${n}`])
@@ -272,7 +285,7 @@ export default class FacilityScene extends Phaser.Scene {
       v.sign = this.add.text(sl.door.x, sl.top ? sl.door.y - 9 : sl.door.y + 18, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#f0b429", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5, 1).setDepth(10004);
       v.label = this.add.text(sl.label.x, sl.label.y, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#4fd17a" }).setOrigin(0.5).setDepth(-8);
       v.meltFx = this.add.rectangle(sl.rect.x1, sl.rect.y1, sl.rect.x2 - sl.rect.x1, (sl.top ? 8 : 8) * T, 0xd8282c, 0).setOrigin(0).setDepth(9000);
-      if (!sl.top) v.meltFx.setY(14 * T);
+      if (!sl.top) v.meltFx.setY(sl.rect.y1 + T);
       v.lamps = [[-11, sl.top ? -5 : 5], [11, sl.top ? -5 : 5]].map(([dx, dy]) => this.add.rectangle(sl.door.x + dx, sl.door.y + dy, 3, 3, 0x3a1a1a).setDepth(10003));
       v.lampGlow = this.add.circle(sl.door.x, sl.door.y + (sl.top ? 8 : -8), 34, 0xd8282c, 0).setDepth(9001).setBlendMode(Phaser.BlendModes.ADD);
       v.gauge = this.add.graphics().setDepth(10000);
@@ -294,12 +307,13 @@ export default class FacilityScene extends Phaser.Scene {
       v.sprite.setVisible(!!data); v.halo.setVisible(!!data?.halo); v.tank.setVisible(!!data?.tool);
       if (data) { v.sprite.setTexture(data.sprite).setOrigin(0.5, data.sprite === "spider_bud" ? 0 : 0.5); v.sprite.setPosition(slot.abno.x, data.sprite === "spider_bud" ? slot.rect.y1 + (slot.top ? 0 : 16) : slot.abno.y); }
       v.console.setTexture(data ? "console" : "console_off");
-      v.label.setText(data ? data.code : "빈 격리실").setColor(data ? "#4fd17a" : "#4a4a58");
+      v.label.setText(data ? data.code : slot.tool ? "빈 격리실 (도구형)" : "빈 격리실").setColor(data ? (data.tool ? "#4fc8d0" : "#4fd17a") : "#4a4a58");
       v.doorImg.setTexture("door_closed");
       return u;
     });
     this.interactables = [
-      ...this.units.map((u) => ({ id: "console", unit: u, x: u.slot.console.x, y: u.slot.console.y, r: 18, label: u.data ? `격리실 단말기 — ${u.data.name_ko}` : "빈 격리실" })),
+      ...this.units.map((u) => ({ id: "console", unit: u, x: u.slot.console.x, y: u.slot.console.y, r: 18, label: u.data ? `격리실 단말기 — ${u.data.name_ko}` : u.slot.tool ? "빈 격리실 (도구형)" : "빈 격리실" })),
+      ...ELEVATORS.map((el) => ({ id: "elevator", el, x: el.x, y: el.y, r: 18, label: `엘리베이터 — ${el.floor + 1}층 ${DEPTS[el.floor].name}` })),
       { id: "endday", x: END_TERM.x, y: END_TERM.y + 10, r: 18, label: "관제실 단말기 — 인사 관리 · 업무 종료" },
     ];
   }
@@ -333,8 +347,23 @@ export default class FacilityScene extends Phaser.Scene {
 
   buildLabels() {
     const lbl = (x, y, s, c = "#6c6a7c") => this.add.text(x, y, s, { fontFamily: "Galmuri7", fontSize: "8px", color: c }).setOrigin(0.5).setDepth(-8);
-    lbl(6 * T, 1 * T + 6, "관제실");
-    lbl(24 * T, 1 * T + 6, "휴게실");
+    this.floorLock = DEPTS.map((d, f) => {
+      const o = f * FLOOR_H * T;
+      lbl(6 * T, 1 * T + 6 + o, f === 0 ? "관제실" : `${d.name} 사무실`);
+      lbl(24 * T, 1 * T + 6 + o, "휴게실");
+      lbl(20 * T + 8, 9 * T + 6 + o, `${f + 1}층 · ${d.name}`, d.color);
+      const r = FLOOR_RECT(f);
+      const shade = this.add.rectangle(r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1, 0x07070b, 0.82).setOrigin(0).setDepth(9800).setVisible(false);
+      const txt = this.add.text(20 * T + 8, 5 * T + o, "", { fontFamily: "Galmuri9", fontSize: "10px", color: d.color, align: "center", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5).setDepth(9801).setVisible(false);
+      return { shade, txt };
+    });
+  }
+  // locked departments are dark until bought with LOB
+  refreshFloors() {
+    (this.floorLock || []).forEach((l, f) => {
+      const locked = !this.floorUnlocked(f);
+      l.shade.setVisible(locked); l.txt.setVisible(locked).setText(`${f + 1}층 ${DEPTS[f].name} — 잠김\n관제실 단말기에서 ${DEPTS[f].unlock} LOB로 개방`);
+    });
   }
 
   // ================= input =================
@@ -373,7 +402,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   setupCamera() {
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, this.mapW, this.mapH);
+    const r0 = FLOOR_RECT(0); cam.setBounds(r0.x1, r0.y1, r0.x2 - r0.x1, r0.y2 - r0.y1); this.camFloor = 0;
     this.camTarget = this.add.image(SPAWN.x, SPAWN.y, "px").setVisible(false);
     cam.startFollow(this.camTarget, true, 1, 1);
     cam.setRoundPixels(true);
@@ -408,6 +437,51 @@ export default class FacilityScene extends Phaser.Scene {
     this.sfx("ui_click", "ui");
     if (o.id === "console") { if (o.unit.data) this.ui.openConsole(o.unit); else this.ui.log("비어 있는 격리실입니다. 퇴근할 때 다음 환상체를 추출합니다.", "dim"); }
     if (o.id === "endday") this.ui.openControl();
+    if (o.id === "elevator") this.ui.openElevator(o.el);
+  }
+
+  // ================= departments: floors, elevators, LOB unlocks/upgrades =================
+  rideElevator(f, side = 0) {
+    if (!this.canAct() || this.state.working || this.riding || !this.floorUnlocked(f)) return false;
+    const el = ELEVATORS.find((x) => x.floor === f && x.side === side) || ELEVATORS.find((x) => x.floor === f);
+    this.riding = true; this.player.body.enable = false; this.player.body.setVelocity(0, 0);
+    this.sfx("work_start", "sfx", 0.4);
+    const cam = this.cameras.main;
+    cam.fadeOut(160, 8, 8, 12);
+    cam.once("camerafadeoutcomplete", () => {
+      this.player.body.reset(el.x + (el.side ? -4 : 4), el.y); this.player.body.enable = true;
+      this.riding = false;
+      cam.fadeIn(200, 8, 8, 12);
+      this.ui.log(`${f + 1}층 ${DEPTS[f].name}에 도착했다.`, "dim");
+      this.ui.renderHud();
+    });
+    return true;
+  }
+  myFloor() { return floorOf(this.player); }
+  deptCap(f) { return FLOOR_UP.cap.val[this.G.floors[f]?.up.cap || 0]; }
+  deptCount(f) { return this.G.staff.filter((m) => (m.dept || 0) === f).length; }
+  regenMs(f) { return FLOOR_UP.regen.val[this.G.floors?.[f]?.up.regen || 0]; }
+  meltMs(f) { return MELTDOWN_MS + FLOOR_UP.security.val[this.G.floors?.[f]?.up.security || 0]; }
+  unlockFloor(f) {
+    if (this.isClient) return this.hostOnly();
+    const fl = this.G.floors[f], cost = DEPTS[f]?.unlock;
+    if (!fl || fl.unlocked || (f > 0 && !this.floorUnlocked(f - 1)) || this.G.lob < cost) return false;
+    this.G.lob -= cost; fl.unlocked = true;
+    this.refreshFloors(); this.sfx("extract");
+    this.ui.log(`${f + 1}층 <b>${DEPTS[f].name}</b> 개방 (LOB −${cost}). 다음 환상체부터 이 부서의 격리실에도 수용됩니다.`, "amber");
+    this.save(); this.ui.renderHud();
+    return true;
+  }
+  upgradeFloor(f, key) {
+    if (this.isClient) return this.hostOnly();
+    const fl = this.G.floors[f], U = FLOOR_UP[key]; if (!fl?.unlocked || !U) return false;
+    const lv = fl.up[key] || 0, cost = U.cost[lv];
+    if (cost == null || this.G.lob < cost) return false;
+    this.G.lob -= cost; fl.up[key] = lv + 1;
+    this.sfx("pe_success", "ui");
+    this.ui.log(`${DEPTS[f].name} ${U.ko} ${lv + 1}단계 — ${U.show(U.val[lv + 1])} (LOB −${cost})`, "amber");
+    this.save(); this.ui.renderHud();
+    return true;
   }
 
   // ================= abnormality abilities =================
@@ -497,7 +571,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.ui.result(`<div class="big bad">환상체 탈출</div>${u.data.name_ko} (${u.data.risk})<br><span class="small9 dim">진압하지 못한 채 퇴근하면 LOB 포인트가 줄어듭니다.</span>`, 4500);
     this.refreshAlarm(); this.ui.renderHud();
   }
-  breacherFor() { return this.breachers.find((b) => b.alive) || null; }
+  breacherFor(ag) { return this.breachers.find((b) => b.alive && (!ag || floorOf(b) === floorOf(ag))) || null; }
   breacherStrike(br, box) {
     const a = br.b.attack;
     this.playFx("slam", box.x, box.y + 2);
@@ -752,12 +826,13 @@ export default class FacilityScene extends Phaser.Scene {
     }
   }
   triggerMeltdown(u) {
-    u.melt = { left: MELTDOWN_MS, level: this.meltdown.level, nextSiren: 0 };
+    const ms = this.meltMs(u.slot.floor);
+    u.melt = { left: ms, level: this.meltdown.level, nextSiren: 0 };
     this.sfx("panic", "sfx", 0.8);
     if (this.settings.shake) { this.cameras.main.flash(300, 160, 20, 20); this.cameras.main.shake(250, 0.003); }
     u.v.halo.setTint(0xff5040);
-    this.ui.log(`<b>${u.data.code} ${u.data.name_ko}에 클리포트 폭주 발생!</b> 60초 안에 작업을 끝까지 마쳐야 진압됩니다.`, "bad");
-    this.ui.result(`<div class="big bad">클리포트 폭주</div>${u.data.name_ko} · 60초 안에 작업을 완료하세요<br><span class="small9 dim">폭주 중 작업: 성공률 −${MELTDOWN_RATE * 100}%p · 판정이 엄격해지고 NE 피해 ×${MELTDOWN_DMG}</span>`, 4000);
+    this.ui.log(`<b>${DEPTS[u.slot.floor].name} ${u.data.code} ${u.data.name_ko}에 클리포트 폭주 발생!</b> ${ms / 1000}초 안에 작업을 끝까지 마쳐야 진압됩니다.`, "bad");
+    this.ui.result(`<div class="big bad">클리포트 폭주</div>${DEPTS[u.slot.floor].name} · ${u.data.name_ko} · ${ms / 1000}초 안에 작업을 완료하세요<br><span class="small9 dim">폭주 중 작업: 성공률 −${MELTDOWN_RATE * 100}%p · 판정이 엄격해지고 NE 피해 ×${MELTDOWN_DMG}</span>`, 4000);
     this.refreshAlarm(); this.ui.renderHud();
   }
   clearMeltdown(u, byWork) {
@@ -769,7 +844,7 @@ export default class FacilityScene extends Phaser.Scene {
   updateMeltdown(time, delta) {
     const m = this.meltdown;
     if (m.pending > 0) {
-      const cand = this.units.filter((u) => u.data && !u.data.tool && !u.breach && !u.melt && !u.user && u.lock <= time);
+      const cand = this.units.filter((u) => u.data && !u.data.tool && this.floorUnlocked(u.slot.floor) && !u.breach && !u.melt && !u.user && u.lock <= time);
       if (cand.length) { m.pending--; this.triggerMeltdown(Phaser.Utils.Array.GetRandom(cand)); }
     }
     for (const u of this.units) {
@@ -884,10 +959,10 @@ export default class FacilityScene extends Phaser.Scene {
   // nearest unit console for a "격리실 개방" panic
   panicDoorTarget(p) {
     let best = null, bd = Infinity;
-    for (const u of this.units) if (u.data && !u.data.tool) { const d = Math.hypot(u.slot.console.x - p.x, u.slot.console.y - p.y); if (d < bd) { bd = d; best = u.slot; } }
+    for (const u of this.units) if (u.data && !u.data.tool && u.slot.floor === floorOf(p)) { const d = Math.hypot(u.slot.console.x - p.x, u.slot.console.y - p.y); if (d < bd) { bd = d; best = u.slot; } }
     return best;
   }
-  exitOf(area) { const u = UNIT_SLOTS[+area.slice(1)]; return u ? u.out : SPAWN; }
+  exitOf(area) { const u = unitOfArea(area); return u ? u.out : SPAWN; }
 
   updatePanic(time) {
     const p = this.state.panic;
@@ -1013,16 +1088,16 @@ export default class FacilityScene extends Phaser.Scene {
     for (const st of STATS) for (let r = 0; r < (levels[st.id] || 0); r++) c += levelUpCost(st.id, r);
     return c;
   }
-  hire({ name, look, levels = {}, custom = false }) {
+  hire({ name, look, levels = {}, custom = false, dept = 0 }) {
     if (this.isClient) return this.hostOnly();
     const G = this.G, cost = this.hireCost(levels, custom);
-    if (!this.isDeployment() || G.staff.length + 1 >= DEPT_MAX || G.lob < cost) return false;
+    if (!this.isDeployment() || !this.floorUnlocked(dept) || this.deptCount(dept) >= this.deptCap(dept) || G.lob < cost) return false;
     const stats = {};
     for (const st of STATS) { const r = levels[st.id] || 0; stats[st.id] = r ? LEVEL_MIN[r] : Phaser.Math.Between(15, 25); }
-    const m = { id: G.nextStaffId++, name: (custom && name) || randomName([G.employee.name, ...G.staff.map((x) => x.name)]), look: { ...(look || randomLook()) }, stats, dept: "control", hiredDay: G.day, gifts: {} };
+    const m = { id: G.nextStaffId++, name: (custom && name) || randomName([G.employee.name, ...G.staff.map((x) => x.name)]), look: { ...(look || randomLook()) }, stats, dept, hiredDay: G.day, gifts: {} };
     G.lob -= cost; G.staff.push(m);
     this.sfx("extract");
-    this.ui.log(`${m.name} 직원을 컨트롤 팀에 고용했다. (LOB −${cost})`, "amber");
+    this.ui.log(`${m.name} 직원을 ${DEPTS[dept].name}에 고용했다. (LOB −${cost})`, "amber");
     this.refreshStaff(); this.save(); this.ui.renderHud();
     return true;
   }
@@ -1047,6 +1122,14 @@ export default class FacilityScene extends Phaser.Scene {
     this.G.staff = this.G.staff.filter((x) => x !== m);
     this.ui.log(`${m.name} 직원을 해고했다.`, "dim");
     this.refreshStaff(); this.save(); this.ui.renderHud();
+  }
+  moveStaff(id, f) {
+    if (this.isClient) return this.hostOnly();
+    const m = this.memberOf(id); if (!m || id === "me" || !this.isDeployment() || !this.floorUnlocked(f) || (m.dept || 0) === f || this.deptCount(f) >= this.deptCap(f)) return false;
+    m.dept = f;
+    this.ui.log(`${m.name} 직원을 ${DEPTS[f].name}로 옮겼다.`, "dim");
+    this.refreshStaff(); this.save(); this.ui.renderHud();
+    return true;
   }
   staffURL(m, scale = 4) { return previewURL(m.look, m.suit || "standard", m.gifts, scale, m.armorStage || 0); }
 
@@ -1086,7 +1169,8 @@ export default class FacilityScene extends Phaser.Scene {
   // ================= NPC agents =================
   refreshStaff() {
     (this.npcs || []).forEach((a) => a.destroy());
-    this.npcs = this.G.staff.filter((m) => !m.dead).map((m, i) => new Agent(this, m, IDLE_SPOTS[i % IDLE_SPOTS.length]));
+    const n = {};   // each NPC idles in its own department's main room
+    this.npcs = this.G.staff.filter((m) => !m.dead).map((m) => { const f = m.dept || 0, i = (n[f] = (n[f] ?? -1) + 1), sp = IDLE_F(f); return new Agent(this, m, sp[i % sp.length]); });
   }
   // everyone simulated besides the local player: NPCs and (on a host) remote players
   get agents() { return this.guestMap ? [...(this.npcs || []), ...this.guestMap.values()] : (this.npcs || []); }
@@ -1111,13 +1195,13 @@ export default class FacilityScene extends Phaser.Scene {
     for (const o of this.everyone()) {
       if (o === ag || !o.alive) continue;
       if (o.isPlayer && this.state.working === "entering") continue;
-      const same = this.sameArea(ag, o); if (!same && !anyArea) continue;
+      const same = this.sameArea(ag, o); if (!same && (!anyArea || floorOf(o) !== floorOf(ag))) continue;
       const d = Math.hypot(o.x - ag.x, o.y - ag.y) + (same ? 0 : 400); if (d < bd) { bd = d; best = o; }
     }
     return best;
   }
   randomPointIn(area) { return randomPointIn(area); }
-  randomSpotAnywhere() { return randomPointIn(Phaser.Utils.Array.GetRandom(["main", "corridor", "ctrl"])); }
+  randomSpotAnywhere(p) { return randomSpotOnFloor(floorOf(p || this.player)); }
 
   // suppression hit (baton/WHITE): refills a panicking colleague's SP
   npcSuppress(ag, tg) {
@@ -1168,7 +1252,22 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   // ---- NPC work ----
-  canOrder(ag, u) { return ag && !ag.isGuest && ag.alive && !ag.panic && ag.state !== "work" && this.workable(u) && this.started; }
+  canOrder(ag, u) { return ag && !ag.isGuest && ag.alive && !ag.panic && ag.state !== "work" && (ag.m.dept || 0) === u.slot.floor && this.workable(u) && this.started; }
+  // an NPC still walking to the unit can be called off so someone else takes the work (fan rule)
+  canTakeOver(u) {
+    if (this.isClient) return !!u?.takeable;
+    const ag = u?.user; return !!ag && ag !== "me" && !ag.isGuest && ag.alive && !ag.panic && ag.task?.kind === "work" && ag.state !== "work";
+  }
+  takeOver(u, by = "me") {
+    if (this.isClient) { this.cmd("takeover", { unit: u.i }); return true; }
+    if (!this.canTakeOver(u)) return false;
+    const ag = u.user;
+    ag.task = null; ag.path = []; ag.onArrive = null; ag.state = "idle"; ag.lastWork = this.time.now; ag.goHome();
+    u.user = null; u.freeSince = this.time.now;
+    this.ui.log(`${by === "me" ? this.G.employee.name : by.name}: ${ag.name} 직원의 ${u.data.name_ko} 작업을 취소시키고 대신 맡았다.`, "dim");
+    this.ui.renderHud();
+    return true;
+  }
   orderNpc(u, id, workId) {
     if (this.isClient) { this.cmd("order", { unit: u.i, id, workId }); return true; }
     const ag = this.agentOf(id);
@@ -1220,27 +1319,32 @@ export default class FacilityScene extends Phaser.Scene {
     if (!died && ag.state === "work") { ag.state = "idle"; ag.goHome(); }
   }
   // automatic work: an idle NPC with 자동 작업 on takes a free unit (melting units first)
+  // NPCs only work in their own department (floor), and not while an abnormality is loose on it
   updateAutoWork(time) {
-    if (!this.deployDone || this.breachers.length) return;
+    if (!this.deployDone) return;
     const free = this.units.filter((u) => this.workable(u) && !(this.state.unit === u));
+    for (const u of this.units) if (!free.includes(u)) u.freeSince = 0;
     if (!free.length) return;
     for (const u of free) if (!u.freeSince) u.freeSince = time;
-    for (const u of this.units) if (!free.includes(u)) u.freeSince = 0;
     free.sort((a, b) => (b.melt ? 1 : 0) - (a.melt ? 1 : 0));
-    const u = free.find((x) => time - x.freeSince >= (x.melt ? 2500 : AUTO_DELAY) && !(Phaser.Math.Distance.Between(this.player.x, this.player.y, x.slot.console.x, x.slot.console.y) < 30 && !x.melt));
-    if (!u) return;
-    const pool = (this.npcs || []).filter((ag) => ag.alive && ag.state === "idle" && !ag.task && !ag.panic && ag.m.auto !== false && ag.sp >= maxSp(ag.m) * 0.5 && ag.hp >= maxHp(ag.m) * 0.5);
-    if (!pool.length) return;
-    pool.sort((p, q) => p.lastWork - q.lastWork);
-    const ag = pool[0];
-    // NPCs avoid works their abnormality's rules make lethal for them
-    const e = ag.m, banned = new Set();
-    if (u.data.special === "spider") { banned.add("insight"); if (rankIndex(eff(e).prudence) === 0) return; }
-    if (u.data.special === "armor" && rankIndex(eff(e).fortitude) === 0) return;
-    if (e.gifts?.hat === "armor") banned.add("attachment");
-    let best = null, br = -1;
-    for (const w of WORKS) { if (banned.has(w.id)) continue; const r = successRate(e, u.st, u.data, w.id).rate + Math.random() * 0.02; if (r > br) { br = r; best = w.id; } }
-    if (best) this.orderNpc(u, ag.id, best);
+    for (const u of free) {
+      const f = u.slot.floor;
+      if (time - u.freeSince < (u.melt ? 2500 : AUTO_DELAY)) continue;
+      if (!u.melt && Phaser.Math.Distance.Between(this.player.x, this.player.y, u.slot.console.x, u.slot.console.y) < 30) continue;
+      if (this.breachers.some((b) => b.alive && floorOf(b) === f)) continue;
+      const pool = (this.npcs || []).filter((ag) => (ag.m.dept || 0) === f && ag.alive && ag.state === "idle" && !ag.task && !ag.panic && ag.m.auto !== false && ag.sp >= maxSp(ag.m) * 0.5 && ag.hp >= maxHp(ag.m) * 0.5);
+      if (!pool.length) continue;
+      pool.sort((p, q) => p.lastWork - q.lastWork);
+      const ag = pool[0];
+      // NPCs avoid works their abnormality's rules make lethal for them
+      const e = ag.m, banned = new Set();
+      if (u.data.special === "spider") { banned.add("insight"); if (rankIndex(eff(e).prudence) === 0) continue; }
+      if (u.data.special === "armor" && rankIndex(eff(e).fortitude) === 0) continue;
+      if (e.gifts?.hat === "armor") banned.add("attachment");
+      let best = null, br = -1;
+      for (const w of WORKS) { if (banned.has(w.id)) continue; const r = successRate(e, u.st, u.data, w.id).rate + Math.random() * 0.02; if (r > br) { br = r; best = w.id; } }
+      if (best) { this.orderNpc(u, ag.id, best); return; }
+    }
   }
   // weapon hits from the local player or a remote player: suppress panicking colleagues, hurt breachers;
   // a murderous attacker hurts colleagues too
@@ -1306,6 +1410,8 @@ export default class FacilityScene extends Phaser.Scene {
     const bob = moving ? (Math.floor(time / (running ? 110 : 170)) % 2 ? -1 : 0) : 0;
     const px = Math.round(this.player.x), py = Math.round(this.player.y + 3 + bob);
     this.camTarget.setPosition(px, Math.round(this.player.y));
+    const fl = floorOf(this.player);
+    if (fl !== this.camFloor) { this.camFloor = fl; const r = FLOOR_RECT(fl); this.cameras.main.setBounds(r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1); this.ui.renderHud(); }
     this.emp.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.player.y + 2).setAngle(this.state.dead ? 90 : 0);
     this.syncAura(this, e, px, py, this.player.y + 1, !this.state.dead);
     this.updateWeapon(time);
@@ -1328,16 +1434,23 @@ export default class FacilityScene extends Phaser.Scene {
 
     // department main room regenerator (재생로): gauge fills over time, heals everyone inside, resets
     if (sim) {
-      this.regen += delta;
-      if (this.regen >= REGEN_MS) {
-        this.regen = 0;
-        if (inRect(this.player, MAIN) && !this.state.dead) { this.heal(REGEN_AMOUNT, REGEN_AMOUNT); this.ui.log(`재생로 작동 — HP·SP ${REGEN_AMOUNT} 회복`, "good"); }
-        this.agents.forEach((ag) => { if (inRect(ag, MAIN)) ag.heal(REGEN_AMOUNT, REGEN_AMOUNT); });
+      for (let f = 0; f < FLOORS; f++) {
+        if (!this.floorUnlocked(f)) continue;
+        this.regen[f] += delta;
+        if (this.regen[f] < this.regenMs(f)) continue;
+        this.regen[f] = 0;
+        const M = MAIN_F(f);
+        if (inRect(this.player, M) && !this.state.dead) { this.heal(REGEN_AMOUNT, REGEN_AMOUNT); this.ui.log(`재생로 작동 — HP·SP ${REGEN_AMOUNT} 회복`, "good"); }
+        this.agents.forEach((ag) => { if (inRect(ag, M)) ag.heal(REGEN_AMOUNT, REGEN_AMOUNT); });
       }
       this.updateMeltdown(time, delta);
     } else if (this.isClient) this.clientVisuals(time);
-    const g = this.regenGauge, x0 = 28 * T - 3, y0 = 1 * T + 21, w = 14;
-    g.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * Math.min(1, (this.regen || 0) / REGEN_MS)), 2);
+    const g = this.regenGauge.clear(), w = 14;
+    for (let f = 0; f < FLOORS; f++) {
+      if (!this.floorUnlocked(f)) continue;
+      const x0 = 28 * T - 3, y0 = 1 * T + 21 + f * FLOOR_H * T;
+      g.fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * Math.min(1, (this.regen?.[f] || 0) / this.regenMs(f))), 2);
+    }
 
     for (const u of this.units) if (u.workInfo) u.workInfo.left = u.workEnd - time;
     this.updateDoorSigns(time);
@@ -1351,6 +1464,7 @@ export default class FacilityScene extends Phaser.Scene {
         const cd = this.cooldownLeft(o.unit), busy = this.roomBusyBy(o.unit);
         if (busy) extra = ` <span class="dim">(${busy})</span>`; else if (cd > 0) extra = ` <span class="dim">(작업 불가 ${Math.ceil(cd / 1000)}초)</span>`;
       }
+      if (o.id === "elevator") extra = ` <span class="dim">(지금 ${this.myFloor() + 1}층)</span>`;
       if (o.id === "endday") extra = this.dayEnergy >= this.quota() ? ' <span class="good">퇴근 가능</span>' : this.isDeployment() ? ' <span class="amber">배치 단계</span>' : ` <span class="dim">(${this.dayEnergy}/${this.quota()})</span>`;
       this.ui.prompt(`<b>[${this.settings.keys.interact}]</b> ${o.label}${extra}`, () => this.interact(o));
     } else if (this.state.working === true) {

@@ -7,6 +7,7 @@ import {
 } from "../game/rules.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
+import { DEPTS, FLOORS, FLOOR_UP } from "../scenes/layout.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -49,7 +50,7 @@ export default class UI {
         <div><span class="dim">오늘 성장</span><b class="good">${STATS.filter((st) => G.pendingGains[st.id]).map((st) => `${st.ko}+${G.pendingGains[st.id].toFixed(1)}`).join(" ") || "-"}</b></div></div>`;
     const q = this.s.quota(), en = this.s.dayEnergy, m = this.s.meltdown;
     $("topbar").innerHTML = `
-      <div class="row"><span class="day">${G.day}일차</span><span class="small9 lobTag">&nbsp;LOB ${G.lob}</span><span class="sp"></span><span class="small9 ${en >= q ? "good" : this.s.isDeployment?.() ? "amber" : "dim"}">${en >= q ? "목표 달성 — 관제실에서 퇴근" : this.s.isDeployment?.() ? "배치 단계 — 인사 관리 가능" : "에너지를 모으세요"}</span></div>
+      <div class="row"><span class="day">${G.day}일차</span><span class="small9 lobTag">&nbsp;LOB ${G.lob}</span><span class="small9" style="color:${DEPTS[this.s.myFloor?.() || 0].color}">&nbsp;${(this.s.myFloor?.() || 0) + 1}층 ${DEPTS[this.s.myFloor?.() || 0].name}</span><span class="sp"></span><span class="small9 ${en >= q ? "good" : this.s.isDeployment?.() ? "amber" : "dim"}">${en >= q ? "목표 달성 — 관제실에서 퇴근" : this.s.isDeployment?.() ? "배치 단계 — 인사 관리 가능" : "에너지를 모으세요"}</span></div>
       <div class="statusRow"><span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9">${en}/${q}</span></div>
       <div class="statusRow"><span class="small9 dim">폭주 Lv${m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div><span class="small9">${m.gauge}/${m.max}</span></div>
       ${(this.s.units || []).filter((u) => u.data && (u.melt || u.breach || u.penalty)).map((u) => `<div class="small9 bad">${u.data.name_ko}: ${u.breach ? "탈출! 진압하세요" : u.melt ? "클리포트 폭주 — 작업을 끝까지 마쳐 진압" : `진압 실패 누적 성공률 −${Math.round(u.penalty * 100)}%`}</div>`).join("")}
@@ -61,12 +62,12 @@ export default class UI {
 
   renderTeam() {
     const box = $("teamBox"), s = this.s; if (!box || !s.G) return;
-    if (!s.agents?.length) { box.innerHTML = `<div class="panelTitle">컨트롤 팀</div><div class="small9 dim">동료 없음 — 관제실 단말기에서 고용</div>`; return; }
-    box.innerHTML = `<div class="panelTitle">컨트롤 팀</div>` + s.agents.map((ag) => {
+    if (!s.agents?.length) { box.innerHTML = `<div class="panelTitle">동료 직원</div><div class="small9 dim">동료 없음 — 관제실 단말기에서 고용</div>`; return; }
+    box.innerHTML = `<div class="panelTitle">동료 직원</div>` + s.agents.map((ag) => {
       const st = !ag.alive ? '<span class="bad">사망</span>' : ag.panic ? `<span class="bad">패닉·${PANIC[ag.panic.type].ko}</span>` : ag.state === "work" ? '<span class="good">작업 중</span>'
         : ag.task?.kind === "work" ? "작업하러 이동" : ag.task?.kind === "suppress" ? '<span class="amber">제압 중</span>' : ag.task?.kind === "fight" ? '<span class="bad">진압 중</span>' : ag.state === "move" ? "이동" : "대기";
       const hpM = maxHp(ag.m), spM = maxSp(ag.m);
-      const pl = ag.isGuest || ag.isHost || ag.isRemote ? ' <span class="small9" style="color:#4fc8d0">플레이어</span>' : "";
+      const pl = ag.isGuest || ag.isHost || ag.isRemote ? ' <span class="small9" style="color:#4fc8d0">플레이어</span>' : ` <span class="small9" style="color:${DEPTS[ag.m.dept || 0].color}">${DEPTS[ag.m.dept || 0].name}</span>`;
       return `<div class="tm"><div class="row"><span>${esc(ag.name)}${pl}</span><span class="sp"></span><span class="small9">${st}</span></div>
         <div class="tmBars"><i class="hp" style="width:${ag.alive ? (ag.hp / hpM) * 100 : 0}%"></i></div><div class="tmBars"><i class="spb ${ag.panic ? "pn" : ""}" style="width:${ag.alive ? (ag.sp / spM) * 100 : 0}%"></i></div></div>`;
     }).join("");
@@ -78,7 +79,7 @@ export default class UI {
     if (!w) {
       const list = (this.s.units || []).filter((u) => u.data && !u.data.tool);
       box.innerHTML = `<div class="panelTitle">격리실</div>${list.map((u) => { const cd = this.s.cooldownLeft(u), b = this.s.roomBusyBy(u);
-        return `<div class="small9"><span>${esc(u.data.name_ko)}</span> <span class="${u.breach || u.melt ? "bad" : b ? "good" : "dim"}">${u.breach ? "탈출" : u.melt ? "폭주" : b ? `${esc(b)} 작업 중` : cd > 0 ? `작업 불가 ${Math.ceil(cd / 1000)}초` : "작업 가능"}</span> <span class="dim">· PE ${u.st?.uniquePE ?? 0}</span></div>`; }).join("")}`;
+        return `<div class="small9"><span class="dim">${u.slot.floor + 1}F</span> <span>${esc(u.data.name_ko)}</span> <span class="${u.breach || u.melt ? "bad" : b ? "good" : "dim"}">${u.breach ? "탈출" : u.melt ? "폭주" : b ? `${esc(b)} 작업 중` : cd > 0 ? `작업 불가 ${Math.ceil(cd / 1000)}초` : "작업 가능"}</span> <span class="dim">· PE ${u.st?.uniquePE ?? 0}</span></div>`; }).join("")}`;
       return;
     }
     box.innerHTML = `<div class="panelTitle">작업 중${w.who ? ` — ${esc(w.who)}` : ""}</div><div class="small9 dim">${esc(w.abno || "")}</div><div class="big">${w.name} 작업${w.melt ? ' <span class="bad small9">폭주 진압</span>' : ""}</div>${w.phrase ? `<div class="amber">▶ ${w.phrase}</div>` : ""}
@@ -134,6 +135,12 @@ export default class UI {
         this.forceClose(); return s.startWork(u, d.id);
       }
       case "who": this.workWho = d.who; return this.openWork();
+      case "takeover": if (s.takeOver(this.u)) { this.workWho = "me"; return this.openWork(); } return this.openConsole(this.u);
+      case "depts": return this.openDepts();
+      case "unlockF": s.unlockFloor(+d.f); return d.el ? this.openElevator(this._el) : this.openDepts();
+      case "upF": s.upgradeFloor(+d.f, d.key); return this.openDepts();
+      case "ride": this.forceClose(); s.rideElevator(+d.f, +d.side); return;
+      case "moveDept": s.moveStaff(+d.who, +d.f); return this.openStaff();
       case "heartUse": this.forceClose(); return s.useHeart("me");
       case "heartReturn": this.forceClose(); return s.returnHeart("me");
       case "vote": s.isClient ? s.cmd("vote", { id: d.id }) : s.castVote("me", d.id); this._myVote = d.id; return this.renderVote();
@@ -159,7 +166,7 @@ export default class UI {
       case "staff": return this.openStaff();
       case "upg": if (d.stat) s.upgradeStat(d.who, d.stat); return this.openUpgrade(d.who);
       case "fire": s.fire(+d.who); return this.openStaff();
-      case "hire": this._hire = null; return this.openHire();
+      case "hire": this._hire = null; if (d.f !== undefined) this._hireDept = +d.f; return this.openHire();
       case "hireDo": { const h = this._hire; if (s.hire(h)) { this._hire = null; return this.openStaff(); } return this.openHire(); }
       case "multi": return this.openMulti();
       case "roomOpen":
@@ -190,7 +197,8 @@ export default class UI {
     this.open(`<h2>격리실 단말기</h2>${this.abnoHead(u)}
       ${u.breach ? '<div class="small9 bad" style="margin-top:6px">환상체가 탈출했습니다. 진압하면 다시 작업할 수 있습니다.</div>' : ""}
       <div class="col" style="margin-top:10px">
-        <button class="btn wide" data-act="work" ${cd > 0 || busy ? "disabled" : ""}>작업 지시${busy ? ` (${esc(busy)}${u.breach ? "" : " 직원 작업 중"})` : cd > 0 ? ` (작업 불가 ${Math.ceil(cd / 1000)}초)` : ""}</button>
+        ${s.canTakeOver(u) ? `<button class="btn wide" data-act="takeover">${esc(busy || "NPC")} 직원 작업 취소 · 대신 작업</button>` : ""}
+        <button class="btn wide" data-act="work" ${cd > 0 || busy ? "disabled" : ""}>작업 지시${busy ? ` (${esc(busy)}${u.breach ? "" : s.canTakeOver(u) ? " 직원 이동 중" : " 직원 작업 중"})` : cd > 0 ? ` (작업 불가 ${Math.ceil(cd / 1000)}초)` : ""}</button>
         <button class="btn wide" data-act="info">환상체 정보 (PE-박스로 해금)</button>
         ${D.ego ? '<button class="btn wide" data-act="ego">E.G.O 추출</button>' : ""}
         <button class="btn wide" data-act="close">닫기</button>
@@ -212,7 +220,7 @@ export default class UI {
 
   openWork() {
     const s = this.s, u = this.u, D = u.data, a = u.st;
-    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isGuest && !ag.isHost && !ag.isRemote).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
+    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isGuest && !ag.isHost && !ag.isRemote && (ag.m.dept || 0) === u.slot.floor).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
     if (!cands.find((c) => c.id === this.workWho && c.ok)) this.workWho = "me";
     const cur = cands.find((c) => c.id === this.workWho);
     const e = cur.m, t = tickMs(e, a, D);
@@ -339,17 +347,19 @@ export default class UI {
         <div class="small9 dim">${esc(s.hostName || "호스트")}의 시설 · 보유 <b class="lobTag">${G.lob} LOB</b> · 관리 업무는 호스트가 맡습니다. 내 능력치 조정은 배치 단계에 가능합니다.</div>
         <div class="col" style="margin-top:8px">
           <button class="btn wide" data-act="staff">인사 관리 (보기)</button>
+          <button class="btn wide" data-act="depts">부서 현황 (보기)</button>
           <button class="btn wide" data-act="upg" data-who="me" ${dep ? "" : "disabled"}>내 능력치 조정 (LOB)</button>
           <button class="btn wide" data-act="tryEnd" ${en >= q ? "" : "disabled"}>업무 종료 ${en >= q ? "" : `(${en}/${q})`}</button>
           <button class="btn wide" data-act="close">닫기</button></div>`);
     }
     this.open(`<h2>관제실 단말기</h2>
-      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 컨트롤 팀 ${1 + G.staff.length}/${DEPT_MAX}명 · 내일 기본 지급 ${lobBase(G.day + 1)} LOB (생존 등급 배율 적용)</div>
+      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · NPC 직원 ${G.staff.length}명 · 개방 부서 ${G.floors.filter((f) => f.unlocked).length}/${FLOORS} · 내일 기본 지급 ${lobBase(G.day + 1)} LOB (생존 등급 배율 적용)</div>
       <div class="small9 ${dep ? "amber" : "dim"}" style="margin:4px 0 8px">${dep ? "배치 단계 — 업무 개시(첫 작업 또는 아래 버튼) 전까지 고용·능력치 조정·해고를 할 수 있습니다. 자동 작업 직원은 업무 개시 후 움직입니다." : "업무가 시작되어 인사 변경은 다음 날 배치 단계에서만 가능합니다."}</div>
       <div class="col">
         ${dep ? '<button class="btn wide" data-act="deploy">배치 종료 · 업무 개시</button>' : ""}
         <button class="btn wide" data-act="staff">인사 관리 (직원 구조)</button>
-        <button class="btn wide" data-act="hire" ${dep && 1 + G.staff.length < DEPT_MAX ? "" : "disabled"}>직원 고용 (${HIRE_COST} LOB~)</button>
+        <button class="btn wide" data-act="hire" ${dep && this.hireRoom() >= 0 ? "" : "disabled"}>직원 고용 (${HIRE_COST} LOB~)</button>
+        <button class="btn wide" data-act="depts">부서 관리 (개방 · 업그레이드)</button>
         <button class="btn wide" data-act="tryEnd" ${en >= q ? "" : "disabled"}>업무 종료 ${en >= q ? "" : `(${en}/${q})`}</button>
         <button class="btn wide" data-act="close">닫기</button>
       </div>`);
@@ -362,14 +372,18 @@ export default class UI {
     const me = `<div class="staffRow"><img src="${s.lookURL()}" alt=""><div><div>${esc(e.name)} <span class="small9 amber">나 · 직원 등급 ${RANKS[lvOf(e) - 1]}</span></div>
         <div class="ranks">${this.ranksHtml(eff(e))}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div></div>
         <div class="col"><button class="btn small" data-act="upg" data-who="me">능력치 조정</button><button class="btn small" data-act="look" data-who="me">외형</button></div></div>`;
-    const rows = G.staff.map((m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
+    const row = (m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
         <div class="ranks">${this.ranksHtml(eff(m))}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div></div>
-        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button><button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`).join("");
-    const empty = Math.max(0, DEPT_MAX - 1 - G.staff.length);
+        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.moveBtn(m, dep)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
+    const depts = DEPTS.map((d, f) => {
+      if (!G.floors[f].unlocked) return "";
+      const list = G.staff.filter((m) => (m.dept || 0) === f), cap = s.deptCap(f), empty = Math.max(0, cap - list.length);
+      return `<h3 style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">NPC ${list.length}/${cap}</span></h3>
+        <div class="staffList">${f === 0 ? me : ""}${list.map(row).join("")}${empty ? `<div class="slotEmpty small9">빈 자리 ${empty} — ${dep ? `<button class="btn small" data-act="hire" data-f="${f}">직원 고용</button>` : "배치 단계에 고용 가능"}</div>` : ""}</div>`;
+    }).join("");
     this.open(`<h2>인사 관리</h2>
-      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · ${dep ? '<span class="amber">배치 단계</span>' : "업무 중 (조정 불가)"}</div>
-      <h3>컨트롤 팀 <span class="small9 dim">${1 + G.staff.length}/${DEPT_MAX}</span></h3>
-      <div class="staffList">${me}${rows}${empty ? `<div class="slotEmpty small9">빈 자리 ${empty} — ${dep ? '<button class="btn small" data-act="hire">직원 고용</button>' : "배치 단계에 고용 가능"}</div>` : ""}</div>
+      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · ${dep ? '<span class="amber">배치 단계</span>' : "업무 중 (조정 불가)"} · NPC는 자기 부서 층에서만 대기·작업합니다.</div>
+      ${depts}
       <div class="small9 dim" style="margin-top:6px">자동 작업을 켠 직원은 격리실이 비면(당신에게 먼저 7초 양보) 가장 성공률 높은 작업을 하러 갑니다. 격리실 단말기에서 직접 지시할 수도 있습니다. 패닉에 빠진 동료는 무기로 때려 정신력을 채우면 돌아옵니다.</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="control">뒤로</button></div>`, { wide: true });
   }
@@ -392,7 +406,10 @@ export default class UI {
 
   openHire() {
     const s = this.s, G = s.G;
-    const h = this._hire || (this._hire = { levels: {}, custom: false, look: randomLook(), name: "" });
+    const h = this._hire || (this._hire = { levels: {}, custom: false, look: randomLook(), name: "", dept: this._hireDept ?? Math.max(0, this.hireRoom()) });
+    this._hireDept = undefined;
+    const deptRow = `<div class="choices">${DEPTS.map((d, f) => G.floors[f].unlocked ? `<button class="btn small ${h.dept === f ? "on" : ""}" data-hd="${f}" ${s.deptCount(f) >= s.deptCap(f) ? "disabled" : ""}>${d.name} ${s.deptCount(f)}/${s.deptCap(f)}</button>` : "").join("")}</div>`;
+    const full = s.deptCount(h.dept) >= s.deptCap(h.dept);
     const cost = s.hireCost(h.levels, h.custom);
     const lvRows = STATS.map((x) => {
       const r = h.levels[x.id] || 0;
@@ -414,9 +431,10 @@ export default class UI {
           ${h.custom ? `<div>머리 모양</div>${choices("hair", HAIR_STYLES)}<div>머리 색</div>${swatches("hairColor", HAIR_COLORS)}<div>피부</div>${swatches("skin", SKIN_TONES)}<div>눈</div>${choices("eyes", EYE_TYPES)}${swatches("eyeColor", EYE_COLORS)}<div>입</div>${choices("mouth", MOUTHS)}` : ""}
         </div>
         <div class="col">
+          <div>배치 부서</div>${deptRow}
           <div>시작 능력치 레벨</div><div class="lvGrid">${lvRows}</div>
           <table class="t"><tr><th>예상 직원 등급</th><td>${RANKS[lv - 1]}</td><th>비용</th><td class="lobTag">${cost} LOB</td></tr></table>
-          <button class="btn wide" data-act="hireDo" ${G.lob >= cost ? "" : "disabled"}>고용 (${cost} LOB)</button>
+          <button class="btn wide" data-act="hireDo" ${G.lob >= cost && !full ? "" : "disabled"}>${full ? "부서 정원 초과" : `고용 (${cost} LOB)`}</button>
           <button class="btn wide" data-act="staff">취소</button>
         </div>
       </div>`, { wide: true });
@@ -424,9 +442,56 @@ export default class UI {
     const keepName = () => { const n = $("hName"); if (n) h.name = n.value.trim(); };
     box.querySelectorAll("[data-hl]").forEach((b) => b.onclick = () => { this.click(); keepName(); const id = b.dataset.hl; h.levels[id] = Math.max(0, Math.min(5, (h.levels[id] || 0) + +b.dataset.d)); this.openHire(); });
     box.querySelectorAll("[data-lk]").forEach((b) => b.onclick = () => { this.click(); keepName(); h.look[b.dataset.lk] = b.dataset.v; this.openHire(); });
+    box.querySelectorAll("[data-hd]").forEach((b) => b.onclick = () => { this.click(); keepName(); h.dept = +b.dataset.hd; this.openHire(); });
     $("hNew").onclick = () => { this.click(); keepName(); h.look = randomLook(); this.openHire(); };
     $("hCustom").onchange = (ev) => { keepName(); h.custom = ev.target.checked; this.openHire(); };
     const hn = $("hName"); if (hn) hn.oninput = () => keepName();
+  }
+
+  // first unlocked department with room for another NPC (−1 if none)
+  hireRoom() { const s = this.s; return DEPTS.findIndex((d, f) => s.G.floors[f].unlocked && s.deptCount(f) < s.deptCap(f)); }
+  moveBtn(m, dep) {
+    const s = this.s, cur = m.dept || 0, opts = DEPTS.map((d, f) => f).filter((f) => f !== cur && s.G.floors[f].unlocked);
+    if (!opts.length) return "";
+    const nx = opts.find((f) => f > cur && s.deptCount(f) < s.deptCap(f)) ?? opts.find((f) => s.deptCount(f) < s.deptCap(f));
+    return `<button class="btn small" data-act="moveDept" data-who="${m.id}" data-f="${nx ?? ""}" ${dep && nx != null ? "" : "disabled"}>${nx != null ? `${DEPTS[nx].name}로 이동` : "부서 이동"}</button>`;
+  }
+
+  // ---------- departments (floors): unlock + upgrades with LOB ----------
+  openDepts() {
+    const s = this.s, G = s.G;
+    const rows = DEPTS.map((d, f) => {
+      const fl = G.floors[f], prevOk = f === 0 || G.floors[f - 1].unlocked;
+      const units = s.units.filter((u) => u.slot.floor === f && u.data).map((u) => esc(u.data.name_ko)).join(", ") || "수용된 환상체 없음";
+      if (!fl.unlocked) return `<div class="staffRow"><div style="grid-column:1/3"><div style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 bad">잠김</span></div>
+        <div class="small9 dim">격리실 4개 (도구형 1) · ${prevOk ? "" : "이전 부서를 먼저 개방해야 합니다"}</div></div>
+        <div class="col"><button class="btn small" data-act="unlockF" data-f="${f}" ${prevOk && G.lob >= d.unlock ? "" : "disabled"}>개방 (${d.unlock} LOB)</button></div></div>`;
+      const ups = Object.entries(FLOOR_UP).map(([k, U]) => {
+        const lv = fl.up[k] || 0, cost = U.cost[lv];
+        return `<span class="small9">${U.ko} ${lv}/${U.cost.length}</span><span class="small9 dim">${U.show(U.val[lv])}${cost != null ? ` → ${U.show(U.val[lv + 1])}` : ""}</span>
+          ${cost == null ? '<span class="small9 dim">최대</span>' : `<button class="btn small" data-act="upF" data-f="${f}" data-key="${k}" ${G.lob >= cost ? "" : "disabled"}>강화 (${cost} LOB)</button>`}`;
+      }).join("");
+      return `<div style="margin-top:8px"><div style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">NPC ${s.deptCount(f)}/${s.deptCap(f)} · ${units}</span></div>
+        <div class="lvGrid" style="grid-template-columns:auto 1fr auto">${ups}</div></div>`;
+    }).join("");
+    this.open(`<h2>부서 관리</h2>
+      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 부서마다 한 층, 격리실 4개(하나는 도구형). 층은 복도 양 끝 엘리베이터로 오갑니다.${s.isClient ? " 개방·강화는 호스트만 할 수 있습니다." : ""}</div>
+      ${rows}
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="control">뒤로</button></div>`, { wide: true });
+  }
+
+  openElevator(el) {
+    const s = this.s, G = s.G, cur = s.myFloor(); this._el = el;
+    const rows = DEPTS.map((d, f) => {
+      const fl = G.floors[f], prevOk = f === 0 || G.floors[f - 1].unlocked;
+      const btn = f === cur ? '<span class="small9 amber">현재 층</span>'
+        : fl.unlocked ? `<button class="btn small" data-act="ride" data-f="${f}" data-side="${el.side}">이동</button>`
+        : `<button class="btn small" data-act="unlockF" data-el="1" data-f="${f}" ${!s.isClient && prevOk && G.lob >= d.unlock ? "" : "disabled"}>개방 (${d.unlock} LOB)</button>`;
+      const melt = s.units.filter((u) => u.slot.floor === f && (u.melt || u.breach)).length;
+      return `<div class="row" style="margin:3px 0"><span style="color:${d.color};min-width:90px">${f + 1}층 ${d.name}</span><span class="small9 ${fl.unlocked ? (melt ? "bad" : "dim") : "bad"}">${fl.unlocked ? (melt ? `경보 ${melt}` : "정상") : "잠김"}</span><span class="sp"></span>${btn}</div>`;
+    }).reverse().join("");
+    this.open(`<h2>엘리베이터</h2><div class="small9 dim">이동할 부서 층을 고르세요.</div>${rows}
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="close">닫기</button></div>`);
   }
 
   // free appearance / name change for me or a colleague

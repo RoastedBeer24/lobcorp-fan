@@ -1,3 +1,5 @@
+import { newFloors, FLOORS, UNITS_PER_FLOOR, TOOL_SLOT } from "../scenes/layout.js";
+import { ABNOS } from "../data/abnos.js";
 // Persistent state in localStorage (per browser). Wrapped in try/catch: storage can be unavailable.
 const KEY = "lcfan.save.v2";
 const SKEY = "lcfan.settings.v2";
@@ -16,9 +18,10 @@ export function newGame(name, look, stats) {
     abno: { one_sin: { works: 0, uniquePE: 0, info: { basic: false, pref: {}, tips: {}, escape: false } } },
     totals: { works: 0, energy: 0 },
     lob: 1,             // the facility starts with 1 LOB point
-    staff: [],          // hired NPC employees (department: 컨트롤 팀)
+    staff: [],          // hired NPC employees; m.dept = department (floor) index
     nextStaffId: 1,
-    units: ["one_sin", null, null, null, null],   // containment unit slots
+    units: ["one_sin", ...new Array(FLOORS * UNITS_PER_FLOOR - 1).fill(null)],   // unit slots: floor * 4 + k (k = 3 is the tool unit)
+    floors: newFloors(),   // departments: unlocked + LOB upgrades
     guests: {},         // characters of friends who joined this facility (multiplayer), by character id
   };
 }
@@ -29,7 +32,18 @@ function migrate(g) {
   if (!g.staff) g.staff = [];
   if (!g.nextStaffId) g.nextStaffId = 1;
   if (!g.guests) g.guests = {};
-  if (!g.units) g.units = ["one_sin", null, null, null, null];
+  if (!g.units) g.units = ["one_sin"];
+  if (g.units.length !== FLOORS * UNITS_PER_FLOOR) {   // old single-room saves: re-seat abnormalities floor by floor (tools in tool units)
+    const ids = g.units.filter(Boolean), out = new Array(FLOORS * UNITS_PER_FLOOR).fill(null);
+    for (const id of ids) {
+      const tool = !!ABNOS[id]?.tool, i = out.findIndex((x, j) => x === null && (j % UNITS_PER_FLOOR === TOOL_SLOT) === tool);
+      if (i >= 0) out[i] = id;
+    }
+    g.units = out;
+  }
+  if (!g.floors) { g.floors = newFloors(); for (let i = 0; i < g.units.length; i++) if (g.units[i]) g.floors[Math.floor(i / UNITS_PER_FLOOR)].unlocked = true; }
+  for (const m of g.staff) if (typeof m.dept !== "number") m.dept = 0;
+  g.nextStaffId = Math.max(g.nextStaffId || 1, ...g.staff.map((m) => (+m.id || 0) + 1));   // ids must never repeat (textures are keyed by id)
   const fixGift = (m) => { if (!m) return; if (!m.gifts) m.gifts = m.gift ? { hat: m.gift } : {}; delete m.gift; };
   fixGift(g.employee); (g.staff || []).forEach(fixGift); Object.values(g.guests).forEach(fixGift);
   return g;

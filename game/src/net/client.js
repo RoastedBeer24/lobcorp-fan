@@ -72,15 +72,16 @@ export const clientMethods = {
 
   applyState(d, now) {
     const first = !this.G;
-    const prevSig = this.G ? sigOf(this.G.employee) : "", prevUnits = this.G ? JSON.stringify(this.G.units) : "";
+    const prevSig = this.G ? sigOf(this.G.employee) : "", prevUnits = this.G ? JSON.stringify(this.G.units) : "", prevFloors = this.G ? JSON.stringify(this.G.floors) : "";
     this.G = d.G;
     this.dayEnergy = d.energy;
     this.meltdown = d.meltdown;
     this.deployDone = d.deployDone; this.regen = d.regen; this.hostName = d.hostName; this.playerCount = d.players;
     if (first || JSON.stringify(this.G.units) !== prevUnits || !this.units.length) this.buildUnits();
+    if (first || JSON.stringify(this.G.floors) !== prevFloors) this.refreshFloors();
     d.units.forEach((x, i) => {
       const u = this.units[i]; if (!u) return;
-      u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty;
+      u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty; u.takeable = x.takeable;
       u.workInfo = x.work; if (x.work) u.workEnd = now + x.work.left;
       while ((u.cocoonsDrawn || 0) < x.cocoons) { this.addCocoon(u); u.cocoonsDrawn = (u.cocoonsDrawn || 0) + 1; }
       if (u.data) u.v.sprite.setVisible(!x.breach && !(u.data.tool && d.heart));
@@ -181,7 +182,7 @@ export const clientMethods = {
       this._posT = time;
       this.net?.send("host", { t: "pos", x: Math.round(this.player.x * 10) / 10, y: Math.round(this.player.y * 10) / 10, f: this.facing, mv: !!moving });
     }
-    this.regen = (this.regen || 0) + delta;
+    this.regen = (Array.isArray(this.regen) ? this.regen : [0, 0, 0, 0]).map((v) => v + delta);
     this.updateWorld(time, delta, px, py);
   },
 
