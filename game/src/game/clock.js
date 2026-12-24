@@ -8,13 +8,15 @@ let speed = 1, vt = null, last = null, skipNext = false, keep = false, timer = 0
 export function getSpeed() { return speed; }
 export function setSpeed(s) { speed = Math.max(1, Math.min(2, +s || 1)); }
 
+const SUB = 50, CATCH_UP = 120000;   // background: 50 ms sub-steps, at most 2 min of catch-up per wake
 function tick(game, t, d, headless) {
   if (last === null) { last = t; vt = t; }
   let dt = t - last; last = t;
   if (dt < 0 || skipNext) { dt = 0; skipNext = false; }
-  vt += dt * speed;
-  const sd = Math.min(250, (d || dt) * speed);
-  if (headless) game.headlessStep(vt, sd); else game.step(vt, sd);
+  if (!headless) { vt += dt * speed; game.step(vt, Math.min(250, (d || dt) * speed)); return; }
+  // hidden: the browser may wake us only every second (or minute) — replay the whole gap in small steps
+  let rem = Math.min(dt * speed, CATCH_UP);
+  while (rem > 0) { const s = Math.min(SUB, rem); vt += s; rem -= s; game.headlessStep(vt, s); }
 }
 
 export function installClock(game) {
@@ -27,6 +29,7 @@ export function installClock(game) {
   if (!wrap()) { const tryWrap = () => { if (wrap()) game.events.off("poststep", tryWrap); }; game.events.on("poststep", tryWrap); }
   // note: the first frame after attaching starts from the raw time, so game time never jumps backwards
   game.events.on("pause", () => { if (keep) startBackground(game); });
+  game.__bgTick = (t) => tick(game, t, 0, true);   // tests: one late background wake (as a throttled browser would)
   game.events.on("resume", () => { stopBackground(); last = performance.now(); if (!keep) skipNext = true; });
 }
 
@@ -34,13 +37,26 @@ export function installClock(game) {
 export function setBackgroundKeep(on) { keep = !!on; if (!keep) stopBackground(); }
 export function backgroundKeep() { return keep; }
 
+// the ticker runs in a Worker: a hidden page's own timers are throttled hard (1/s, then 1/min), a worker's are not
+let worker = null;
+function ticker(game) {
+  if (worker === null) {
+    try {
+      const src = "let id=0;onmessage=(e)=>{clearInterval(id);if(e.data>0)id=setInterval(()=>postMessage(0),e.data);};";
+      worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      worker.onmessage = () => tick(game, performance.now(), 0, true);
+    } catch { worker = false; }
+  }
+  return worker;
+}
 function startBackground(game) {
   if (timer) return;
   last = performance.now();
-  timer = setInterval(() => tick(game, performance.now(), 0, true), 50);
+  const w = ticker(game);
+  if (w) { w.postMessage(SUB); timer = -1; } else timer = setInterval(() => tick(game, performance.now(), 0, true), SUB);
   playKeepAlive();
 }
-function stopBackground() { if (timer) { clearInterval(timer); timer = 0; } audio?.pause(); }
+function stopBackground() { if (timer === -1) worker?.postMessage(0); else if (timer) clearInterval(timer); timer = 0; audio?.pause(); }
 
 // a looping, practically inaudible sound (−60 dB noise): browsers treat a page playing sound as in use
 function keepAliveAudio() {
@@ -56,6 +72,11 @@ function keepAliveAudio() {
   return audio;
 }
 // call from a tap (user gesture) once so the browser allows playing it later while hidden
+let primed = false;
+export function primeOnGesture(isOn) {   // every session: the first tap/key with the setting on unlocks the sound
+  const h = () => { if (primed || !isOn()) return; primed = true; primeKeepAlive(); };
+  window.addEventListener("pointerdown", h, true); window.addEventListener("keydown", h, true);
+}
 export function primeKeepAlive() { const a = keepAliveAudio(); a.play().then(() => { if (!document.hidden) a.pause(); }).catch(() => {}); }
 function playKeepAlive() {
   const a = keepAliveAudio();

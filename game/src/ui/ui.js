@@ -8,7 +8,7 @@ import {
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
 import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, upTable } from "../scenes/layout.js";
-import { getSpeed, primeKeepAlive } from "../game/clock.js";
+import { getSpeed, primeKeepAlive, primeOnGesture } from "../game/clock.js";
 import { screenInfo } from "./touch.js";
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +29,7 @@ export default class UI {
     this.s = scene;
     this.modalOpen = false;
     this.capturing = null;
+    primeOnGesture(() => !!scene.settings?.bgKeep);   // background keep-alive needs one tap per session to allow its sound
     $("pauseBtn").onclick = () => { scene.sfx("ui_click", "ui"); this.openPause(); };
     $("qEmp").onclick = () => { if (scene.G) { scene.sfx("ui_click", "ui"); this.openEmployee(); } };
     $("qEquip").onclick = () => { if (scene.G) { scene.sfx("ui_click", "ui"); this.openEquip(); } };

@@ -12,7 +12,10 @@ export default async function ({ browser, url }) {
   const c1 = await g.ev(`${S}.cooldownLeft(${S}.units[0])`);
   await g.ev(`(() => { const g=window.__game; g.loop.sleep(); g.onHidden(); })()`); await g.page.waitForTimeout(3000);
   const c2 = await g.ev(`${S}.cooldownLeft(${S}.units[0])`);
+  // a throttled browser wakes us late: one wake replays the whole gap (here 4 s)
+  const c3 = await g.ev(`(() => { const g=window.__game; g.__bgTick(performance.now() + 4000); return ${S}.cooldownLeft(${S}.units[0]); })()`);
   await g.ev(`(() => { const g=window.__game; g.onVisible(); g.loop.wake(); })()`); await g.page.waitForTimeout(300);
   expect(c1 - c2 > 2000, `solo keep-alive: the facility ran while hidden (${c1} → ${c2})`);
+  expect(c2 - c3 > 3500, `a late wake catches up the whole gap (${c2} → ${c3})`);
   await g.ctx.close(); return g.errors;
 }
