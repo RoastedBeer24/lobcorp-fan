@@ -18,6 +18,7 @@ export function newGame(name, look, stats) {
     lob: 0,
     staff: [],          // hired NPC employees (department: 컨트롤 팀)
     nextStaffId: 1,
+    guests: {},         // characters of friends who joined this facility (multiplayer), by character id
   };
 }
 
@@ -26,6 +27,7 @@ function migrate(g) {
   if (g.lob == null) g.lob = 0;
   if (!g.staff) g.staff = [];
   if (!g.nextStaffId) g.nextStaffId = 1;
+  if (!g.guests) g.guests = {};
   return g;
 }
 
@@ -56,3 +58,11 @@ export function loadSettings() {
   } catch { return { ...DEFAULT_SETTINGS, keys: { ...DEFAULT_KEYS } }; }
 }
 export function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* ignore */ } }
+
+// the character this browser brings when joining someone else's facility
+const GKEY = "lcfan.guestchar.v1";
+export function loadGuestChar() { try { return JSON.parse(localStorage.getItem(GKEY) || "null"); } catch { return null; } }
+export function saveGuestChar(c) { try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch { /* ignore */ } }
+export function newGuestChar(name, look, stats) {
+  return { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), name, look, stats, weapon: "baton", suit: "standard", gift: null };
+}

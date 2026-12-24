@@ -147,7 +147,7 @@ body:not(.ingame) .side { visibility: hidden; }
 .wire.cut { background: repeating-linear-gradient(90deg, #555 0 40%, transparent 40% 60%, #555 60%); box-shadow: none; }
 
 /* modal */
-.modal { position: fixed; inset: 0; background: rgba(5,5,8,.6); display: grid; place-items: center; padding: 12px; z-index: 5; }
+.modal { position: fixed; inset: 0; background: rgba(5,5,8,.6); display: grid; place-items: center; padding: 12px; z-index: 7; }
 .box { width: min(560px, 100%); max-height: calc(100vh - 24px); overflow: auto; }
 .box.wide { width: min(820px, 100%); }
 .box h2 { margin: 0 0 6px; font-size: 16px; font-weight: normal; color: var(--amber); }

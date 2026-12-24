@@ -53,23 +53,25 @@ export class Agent {
     this.s = scene; this.m = m; this.id = m.id; this.home = spot;
     if (!m.weapon) m.weapon = "baton";   // NPCs carry the default 제압봉 / 정장
     if (!m.suit) m.suit = "standard";
+    this.bobPhase = [...String(m.id)].reduce((h, c) => h + c.charCodeAt(0), 0) % 7;
     this.x = spot.x; this.y = spot.y; this.facing = Math.random() < 0.5 ? 1 : -1;
     this.hp = maxHp(m); this.sp = maxSp(m);
     this.state = "idle";        // idle | move | work | panic | dead
     this.path = []; this.onArrive = null;
     this.panic = null; this.lastSwing = 0; this.nextThink = 0; this.lastWork = 0;
-    this.key = `npc_${m.id}`;
+    this.key = this.texKey();
     for (const st of ["normal", "panic", "dead"]) {
       const k = `${this.key}_${st}`;
       if (scene.textures.exists(k)) scene.textures.remove(k); // ids can repeat after a day retry
-      scene.textures.addCanvas(k, drawEmployee(m.look, "standard", null, st));
+      scene.textures.addCanvas(k, drawEmployee(m.look, m.suit || "standard", m.gift || null, st));
     }
     this.img = scene.add.image(this.x, this.y, `${this.key}_normal`).setOrigin(0.5, 1);
-    this.wpn = scene.add.image(this.x, this.y, WEAPONS.baton.sprite).setOrigin(0.5, 0.85);
+    this.wpn = scene.add.image(this.x, this.y, WEAPONS[m.weapon].sprite).setOrigin(0.5, m.weapon === "penitence" ? 0.9 : 0.85);
     this.mark = scene.add.text(0, 0, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#e8574a", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5, 1).setDepth(10002);
     this.bars = scene.add.graphics().setDepth(10002);
     this.swingT = -1;
   }
+  texKey() { return `npc_${this.m.id}`; }
   destroy() { this.work?.ev?.remove(); this.work = null; this.state = "gone"; this.img.destroy(); this.wpn.destroy(); this.mark.destroy(); this.bars.destroy(); }
   get name() { return this.m.name; }
   get alive() { return this.state !== "dead"; }
@@ -137,7 +139,7 @@ export class Agent {
   // ---------- attacks ----------
   canSwing(time) { return time - this.lastSwing > attackCd(this.m); }
   swing(time, targetX) {
-    this.lastSwing = time; this.swingT = time;
+    this.lastSwing = time; this.swingT = time; this.swingN = (this.swingN || 0) + 1;
     if (targetX !== undefined) this.facing = targetX >= this.x ? 1 : -1;
   }
 
@@ -222,7 +224,7 @@ export class Agent {
       const th = Phaser.Math.DegToRad(-110 + 170 * Phaser.Math.Easing.Cubic.Out(sp)), dx = this.facing * Math.cos(th), dy = Math.sin(th);
       this.wpn.setPosition(px + dx * 7, py - 8 + dy * 7).setRotation(Math.atan2(dx, -dy)).setDepth(this.y + (dy < -0.3 ? 1 : 3));
     } else {
-      this.wpn.setPosition(px + this.facing * 9, Math.round(py - 9 + Math.sin(time / 380 + this.id) * 1.2)).setRotation(0).setDepth(this.y + 3);
+      this.wpn.setPosition(px + this.facing * 9, Math.round(py - 9 + Math.sin(time / 380 + this.bobPhase) * 1.2)).setRotation(0).setDepth(this.y + 3);
     }
     this.mark.setPosition(px, py - 16).setText(this.panic ? "!" : "");
     // tiny HP/SP bars when hurt
@@ -233,5 +235,40 @@ export class Agent {
       g.fillStyle(0xd8443c).fillRect(x0, y0, Math.round(12 * this.hp / hpM), 1);
       g.fillStyle(this.panic ? 0x7a52b8 : 0xe8e6e0).fillRect(x0, y0 + 2, Math.round(12 * this.sp / spM), 1);
     }
+  }
+}
+
+// A remote player on the host. Moves where its client says, except while the host drives it
+// (walking into the unit, panicking, dead). Never takes work on its own.
+export class GuestAgent extends Agent {
+  constructor(scene, m, peer, spot) {
+    super(scene, m, spot);
+    this.peer = peer; this.isGuest = true; this.netPos = { x: spot.x, y: spot.y, f: 1, mv: false };
+    this.mark.setColor("#4fc8d0");
+  }
+  texKey() { return `guest_${this.m.id}`; }
+  get name() { return this.m.name; }
+  hostDriven() { return !!this.panic || this.state === "dead" || this.entering; }
+  think() { /* players decide for themselves */ }
+  goHome() { this.state = "idle"; this.path = []; }
+  relook() {
+    if (this.state === "gone") return;
+    for (const st of ["normal", "panic", "dead"]) {
+      const k = `${this.key}_${st}`;
+      if (this.s.textures.exists(k)) this.s.textures.remove(k);
+      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit, this.m.gift, st));
+    }
+    this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
+    this.wpn.setTexture(WEAPONS[this.m.weapon].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
+  }
+  update(time, dt) {
+    if (this.state === "gone") return;
+    if (!this.hostDriven() && this.state !== "dead") {
+      const n = this.netPos;
+      this.x += (n.x - this.x) * 0.5; this.y += (n.y - this.y) * 0.5; this.facing = n.f;
+      this.draw(time, n.mv);
+      return;
+    }
+    super.update(time, dt);
   }
 }

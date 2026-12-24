@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "galmuri": "^2.40.3",
+    "peerjs": "^1.5.5",
     "phaser": "^3.90.0"
   },
   "devDependencies": {

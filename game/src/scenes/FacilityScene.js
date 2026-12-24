@@ -5,6 +5,8 @@ import { Minigame, pickPhrase, START_PHRASE } from "../ui/minigame.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../game/save.js";
 import { drawEmployee, previewURL, randomLook } from "../game/sprites.js";
 import { Agent, IDLE_SPOTS, AREAS, areaOf } from "./staff.js";
+import { hostMethods } from "../net/host.js";
+import { clientMethods } from "../net/client.js";
 import {
   WORKS, WEAPONS, SUITS, GIFTS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq, employeeLevel,
@@ -45,6 +47,8 @@ const AUTO_DELAY = 7000;                  // NPCs wait this long after the unit 
 const SFX = ["ui_click", "work_start", "pe_success", "pe_fail", "result_good", "result_normal", "result_bad", "swing", "panic", "day_start", "extract"];
 const inRect = (p, r) => p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2;
 
+export const REGEN_PERIOD = 15000;
+export const LAYOUT = { SPAWN: null, WORK_SPOT: null, DOOR: null, CONSOLE: null, ROOM: null, MAIN: null };
 export default class FacilityScene extends Phaser.Scene {
   constructor() { super("facility"); }
 
@@ -81,7 +85,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.ui.showTitle(!!loadGame(), () => this.startSession(loadGame()), () => {
       this.ui.hideTitle();
       this.ui.openCreate((name, look, stats) => { clearGame(); const g = newGame(name, look, stats); saveGame(g); this.startSession(g); });
-    });
+    }, () => this.ui.openJoin());
   }
 
   startSession(g) { this.G = g; this.abno = g.abno.one_sin; this.ui.hideTitle(); this.beginDay(); }
@@ -106,6 +110,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.player.body.reset(SPAWN.x, SPAWN.y);
     this.refreshLook();
     this.refreshStaff();
+    this.resetGuestsForDay?.();
     this.started = true;
     this.sfx("day_start");
     this.ui.log(`<b class="amber">${this.G.day}일차</b> 업무 시작. 목표 에너지 ${this.quota()}.`);
@@ -116,9 +121,9 @@ export default class FacilityScene extends Phaser.Scene {
 
   quota() { return quotaFor(this.G.day); }
   save() { saveGame(this.G); }
-  toTitle() { this.save(); this.showTitle(); }
+  toTitle() { if (this.isClient) return this.leaveRoom(); this.closeRoom?.(); this.save(); this.showTitle(); }
 
-  retryDay() { this.G = JSON.parse(this.daySnapshot); this.abno = this.G.abno.one_sin; this.beginDay(); }
+  retryDay() { if (this.isClient) return; this.G = JSON.parse(this.daySnapshot); this.abno = this.G.abno.one_sin; this.beginDay(); }
 
   endDay() {
     this.started = false;
@@ -139,7 +144,8 @@ export default class FacilityScene extends Phaser.Scene {
       m.pending = {};
     }
     // LOB points (original): base by day × grade from the share of living employees, minus breach penalties
-    const total = 1 + this.G.staff.length, alive = 1 + this.G.staff.filter((m) => !m.dead).length;
+    const guests = this.guestMap ? [...this.guestMap.values()] : [];
+    const total = 1 + this.G.staff.length + guests.length, alive = (this.state.dead ? 0 : 1) + this.G.staff.filter((m) => !m.dead).length + guests.filter((g) => g.alive).length;
     const { grade, mult } = dayGrade(alive / total);
     const base = lobBase(this.G.day), penalty = 0; // no breaching abnormality exists yet
     const lob = Math.max(0, base * mult - penalty);
@@ -148,11 +154,13 @@ export default class FacilityScene extends Phaser.Scene {
     this.G.staff = this.G.staff.filter((m) => !m.dead);   // the dead don't come back (original)
     this.save();
     this.sfx("result_good");
+    const lobSum = { base, grade, mult, penalty, gained: lob, total: this.G.lob, alive, staff: total };
+    this.guestsDayEnd?.(lobSum, dead.map((m) => m.name));
     this.ui.openDayEnd({ day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...e.stats },
       lob: { base, grade, mult, penalty, gained: lob, total: this.G.lob, alive, staff: total }, dead: dead.map((m) => m.name) });
   }
 
-  nextDay() { this.G.day++; this.beginDay(); }
+  nextDay() { if (this.isClient) return; this.G.day++; this.beginDay(); }
 
   applySettings() {
     saveSettings(this.settings);
@@ -347,7 +355,7 @@ export default class FacilityScene extends Phaser.Scene {
   near(o) { return Phaser.Math.Distance.Between(this.player.x, this.player.y, o.x, o.y) < o.r; }
   nearest() { return this.interactables.find((o) => this.near(o)); }
   cooldownLeft() { return Math.max(0, this.abnoCooldownUntil - this.time.now); }
-  roomBusyBy() { return this.roomUser && this.roomUser !== "me" ? this.roomUser.name : null; }
+  roomBusyBy() { if (this.isClient) return this._busy; return this.roomUser && this.roomUser !== "me" ? this.roomUser.name : null; }
   inRoom() { return inRect(this.player, { ...ROOM, y2: 9 * T }); } // the door tile counts as inside, so it never closes on someone standing in it
   // closed for anyone outside unless a work is starting; closed behind the worker while the work runs
   doorClosed() { return this.state.working ? true : !this.inRoom(); }
@@ -363,6 +371,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   // ================= work =================
   startWork(workId) {
+    if (this.isClient) return this.cmd("work", { workId });
     if (this.state.working || this.cooldownLeft() > 0 || this.roomUser) return;
     this.state.working = "entering";
     this.roomUser = "me"; this.deployDone = true;
@@ -392,8 +401,12 @@ export default class FacilityScene extends Phaser.Scene {
 
   // each PE-box: the minigame must be cleared AND the success roll must pass (clearing adds SKILL_BONUS).
   // A failed minigame is always an NE-box. 절제 gives more time and shortens the gap between rounds.
-  async runWork(workId) {
-    const e = this.G.employee, a = this.abno, max = ONE_SIN.pe_box_max;
+  // who: "me" (local minigame) or a GuestAgent (the minigame runs on that player's browser)
+  async runWork(workId, who = "me") {
+    const me = who === "me", e = me ? this.G.employee : who.m, a = this.abno, max = ONE_SIN.pe_box_max;
+    const job = {}; if (!me) who.gjob = job;
+    const live = () => me ? (this.state.working === true && !this.state.panic && !this.state.dead)
+      : (who.gjob === job && who.state === "work" && !who.panic && who.alive && this.guestMap?.has(who.peer));
     const melt = !!this.meltdown.active;
     const { rate: baseRate, pref } = successRate(e, a, ONE_SIN, workId);
     const rate = Math.max(0, baseRate - (melt ? MELTDOWN_RATE : 0) - this.dayPenalty.rate);
@@ -403,41 +416,58 @@ export default class FacilityScene extends Phaser.Scene {
     const cells = new Array(max).fill(0);
     const perRound = 2600 * diff.time + gap;
     let pe = 0, interrupted = false;
-    this.workInfo = { name: w.ko, pe: 0, ne: 0, max, rate, left: perRound * max, flavor: "", melt };
+    this.workInfo = { who: me ? null : who.name, name: w.ko, pe: 0, ne: 0, max, rate, left: perRound * max, flavor: "", melt, cells };
     this.workEnd = this.time.now + perRound * max;
     this.drawGauge(cells);
-    this.ui.log(`${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}%, 미니게임 성공 시 +${SKILL_BONUS * 100}%p)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
+    this.ui.log(`${me ? "" : `${who.name}: `}${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}%, 미니게임 성공 시 +${SKILL_BONUS * 100}%p)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
     this.flavor(0);
     this.workInfo.phrase = START_PHRASE;
-    await this.mini.intro(1200);
+    if (me) await this.mini.intro(1200);
+    else { this.net.send(who.peer, { t: "intro" }); await new Promise((r) => this.time.delayedCall(1200, r)); }
     let lastPhrase = "";
     for (let i = 0; i < max; i++) {
-      if (this.state.working !== true || this.state.panic || this.state.dead) { interrupted = true; break; }
+      if (!live()) { interrupted = true; break; }
       let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;
       this.workInfo.phrase = phrase;
-      const cleared = await this.mini.play(workId, diff, `PE-박스 ${i + 1}/${max}`, phrase, melt);
-      if (this.state.working !== true || this.state.dead) { interrupted = true; break; }
+      const label = `PE-박스 ${i + 1}/${max}`;
+      const { cleared, acc: acc0 } = me
+        ? { cleared: await this.mini.play(workId, diff, label, phrase, melt), acc: this.mini.lastAcc }
+        : await this.guestRound(who, { workId, diff, label, phrase, melt });
+      if (!live()) { interrupted = true; break; }
       const ok = cleared && Math.random() < Math.min(0.95, rate + SKILL_BONUS);
       // cleared the minigame but lost the roll: damage shrinks with how well it was played (up to −50%)
-      const acc = cleared ? (this.mini.lastAcc ?? 0.7) : 0, cut = cleared && !ok ? 0.5 * acc : 0;
-      if (cleared && !ok) this.mini.verdict(`성공률 판정 실패 — NE-박스 (정확도 ${Math.round(acc * 100)}% · 피해 −${Math.round(cut * 100)}%)`, false);
+      const acc = cleared ? (acc0 ?? 0.7) : 0, cut = cleared && !ok ? 0.5 * acc : 0;
+      if (cleared && !ok) {
+        const text = `성공률 판정 실패 — NE-박스 (정확도 ${Math.round(acc * 100)}% · 피해 −${Math.round(cut * 100)}%)`;
+        if (me) this.mini.verdict(text, false); else this.net.send(who.peer, { t: "verdict", text });
+      }
       if (ok) { pe++; cells[i] = 1; this.spawnPeBox(); this.sfx("pe_success", "sfx", 0.5); }
       else {
         cells[i] = -1;
         const { type, min, max: dmax } = ONE_SIN.work_damage;
         const raw = Phaser.Math.Between(min, dmax) * (melt ? MELTDOWN_DMG : 1) * (1 - cut);
-        this.hurt("sp", damageTaken(e, type, raw, ONE_SIN.risk), type);
+        if (me) this.hurt("sp", damageTaken(e, type, raw, ONE_SIN.risk), type);
+        else who.takeDamage("sp", raw, type, ONE_SIN.risk);
       }
       this.drawGauge(cells);
       this.workInfo.pe = pe; this.workInfo.ne = i + 1 - pe;
       this.workEnd = this.time.now + perRound * (max - i - 1);
       if ([2, 4, 6, 8].includes(i + 1)) this.flavor(i + 1);
-      if (this.state.panic || this.state.dead) { interrupted = true; break; }
+      if (!live()) { interrupted = true; break; }
       if (i < max - 1) await new Promise((r) => this.time.delayedCall(gap, r));
     }
-    this.mini.hide();
-    if (this.state.working === true) this.finishWork(workId, pe, interrupted, melt, "me");
-    else if (this.roomUser === "me") this.roomUser = null;
+    if (me) {
+      this.mini.hide();
+      if (this.state.working === true) this.finishWork(workId, pe, interrupted, melt, "me");
+      else if (this.roomUser === "me") this.roomUser = null;
+      return;
+    }
+    if (who.gjob !== job) return;
+    who.gjob = null;
+    this.net?.send(who.peer, { t: "miniHide" });
+    this.finishWork(workId, pe, interrupted, melt, who);
+    if (who.state === "work") who.state = "idle";
+    this.net?.send(who.peer, { t: "workEnd" });
   }
 
   flavor(step) {
@@ -480,9 +510,9 @@ export default class FacilityScene extends Phaser.Scene {
       this.agents.forEach((ag) => ag.heal(0, v));
       lines.push(`부서 전 직원의 정신력이 ${v} 회복되었다.`);
     }
-    if (me && !interrupted && obsLevel(a, ONE_SIN) >= 1 && Math.random() < ONE_SIN.ego.gift.chance) {
+    if ((me || who.isGuest) && !interrupted && obsLevel(a, ONE_SIN) >= 1 && Math.random() < ONE_SIN.ego.gift.chance) {
       const had = e.gift; e.gift = "penitence";
-      if (!had) { lines.push(`<span class="amber">E.G.O GIFT '${GIFTS.penitence.name}' 획득!</span>`); this.sfx("extract"); this.refreshLook(); }
+      if (!had) { lines.push(`<span class="amber">E.G.O GIFT '${GIFTS.penitence.name}' 획득!</span>`); this.sfx("extract"); if (me) this.refreshLook(); else who.relook(); }
     }
     if (melt && this.meltdown.active) {
       if (!interrupted) {
@@ -493,6 +523,7 @@ export default class FacilityScene extends Phaser.Scene {
     }
     this.sfx(`result_${result}`, "sfx", me ? 1 : 0.6);
     if (me || this.inRoomOrNear()) this.ui.result(lines.join("<br>"), me ? 3600 : 2400);
+    if (who.isGuest) this.net?.send(who.peer, { t: "result", html: lines.join("<br>") });
     this.ui.log(`${nm}${w.ko} 작업 ${RESULT_KO[result]} · PE ${pe} · ${STATS.find((x) => x.id === w.stat).ko} 성장 +${gain} (퇴근 시 적용)`, result);
     if (this.dayEnergy >= this.quota() && before < this.quota()) this.ui.log("에너지 목표 달성! 관제실 단말기에서 업무를 종료할 수 있습니다.", "good");
     this.drawGauge(null);
@@ -626,6 +657,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   die(reason) {
+    if (this.guestMap?.size) return this.dieInRoom(reason);
     this.state.dead = true; this.started = false;
     this.mini.abort(); this.mini.hide();
     this.player.body.setVelocity(0, 0);
@@ -666,8 +698,9 @@ export default class FacilityScene extends Phaser.Scene {
   beginSwing(targetX) {
     if (targetX !== undefined) this.facing = targetX >= this.player.x ? 1 : -1;
     this.swing = { start: this.time.now, dur: 240, dir: this.facing };
+    this.swingN = (this.swingN || 0) + 1;
     this.sfx("swing", "sfx", 0.7);
-    this.time.delayedCall(90, () => this.playerHits());
+    this.time.delayedCall(90, () => (this.isClient ? this.net?.send("host", { t: "swing", x: targetX ?? this.player.x + this.facing * 10 }) : this.playerHits()));
   }
 
   updateWeapon(time) {
@@ -693,6 +726,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   // ================= abnormality info / E.G.O =================
   unlockInfo(kind, key) {
+    if (this.isClient) return this.cmd("unlock", { kind, key });
     const a = this.abno, c = ONE_SIN.info_cost, u = a.info;
     const cost = { basic: c.basic, pref: c.pref_each, tips: c.tips_each, escape: c.escape }[kind];
     if (a.uniquePE < cost) return;
@@ -709,6 +743,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   extract(kind) {
+    if (this.isClient) return this.cmd("extract", { kind });
     const a = this.abno, cfg = ONE_SIN.ego[kind], st = this.G.stock[kind === "weapon" ? "weapons" : "suits"];
     if (a.uniquePE < cfg.cost || st.penitence >= cfg.stock) return;
     a.uniquePE -= cfg.cost; st.penitence++;
@@ -717,29 +752,43 @@ export default class FacilityScene extends Phaser.Scene {
     this.save(); this.ui.renderHud();
   }
 
-  equip(slot, id) {
-    const e = this.G.employee, it = slot === "weapon" ? WEAPONS[id] : SUITS[id];
-    if (!it || !meetsReq(e, it.req)) return;
+  // extracted E.G.O is a limited stock shared by the facility: one piece per wearer
+  inUse(slot, id) { return [this.G.employee, ...Object.values(this.G.guests || {})].filter((x) => x[slot] === id).length; }
+  equip(slot, id, who = "me") {
+    if (this.isClient) return this.cmd("equip", { slot, id });
+    const e = who === "me" ? this.G.employee : this.memberOf(who), it = slot === "weapon" ? WEAPONS[id] : SUITS[id];
+    if (!e || !it || !meetsReq(e, it.req) || e[slot] === id) return;
+    const base = slot === "weapon" ? "baton" : "standard";
+    if (id !== base && this.inUse(slot, id) >= (this.G.stock[slot === "weapon" ? "weapons" : "suits"][id] || 0)) {
+      if (who === "me") this.ui.log("남은 재고가 없습니다 — 다른 직원이 장착 중입니다.", "bad"); return;
+    }
     e[slot] = id;
-    this.refreshLook(); this.save(); this.ui.renderHud();
+    if (who === "me") this.refreshLook(); else this.guestByChar(e.id)?.relook();
+    this.save(); this.ui.renderHud();
   }
 
   // ================= staff: LOB hiring / stat levels (original numbers) =================
   // Hiring and stat changes are allowed only in the deployment phase: before the first work of the day.
   isDeployment() { return this.started && !this.deployDone && !this.state.working; }
-  endDeployment() { if (!this.deployDone) { this.deployDone = true; this.ui.log("배치 단계 종료 — 업무 개시. 자동 작업 직원들이 움직이기 시작합니다.", "amber"); this.ui.renderHud(); } }
+  endDeployment() { if (this.isClient) return this.hostOnly(); if (!this.deployDone) { this.deployDone = true; this.ui.log("배치 단계 종료 — 업무 개시. 자동 작업 직원들이 움직이기 시작합니다.", "amber"); this.ui.renderHud(); } }
   tryEndDay() {
+    if (this.isClient) { this.cmd("tryEnd", {}); return true; }
     if (this.dayEnergy >= this.quota()) { this.endDay(); return true; }
     this.ui.log(`에너지 목표 미달 (${this.dayEnergy}/${this.quota()}). 업무를 종료할 수 없습니다.`, "bad");
     return false;
   }
-  memberOf(id) { return id === "me" ? this.G.employee : this.G.staff.find((m) => m.id === +id); }
+  memberOf(id) {
+    if (id === "me") return this.G.employee;
+    if (String(id).startsWith("g:")) return this.G.guests?.[String(id).slice(2)];
+    return this.G.staff.find((m) => m.id === +id);
+  }
   hireCost(levels, custom) {
     let c = HIRE_COST + (custom ? CUSTOM_COST : 0);
     for (const st of STATS) for (let r = 0; r < (levels[st.id] || 0); r++) c += levelUpCost(st.id, r);
     return c;
   }
   hire({ name, look, levels = {}, custom = false }) {
+    if (this.isClient) return this.hostOnly();
     const G = this.G, cost = this.hireCost(levels, custom);
     if (!this.isDeployment() || G.staff.length + 1 >= DEPT_MAX || G.lob < cost) return false;
     const stats = {};
@@ -752,6 +801,7 @@ export default class FacilityScene extends Phaser.Scene {
     return true;
   }
   upgradeStat(who, statId) {
+    if (this.isClient) { if (who === "me") this.cmd("upg", { statId }); else this.hostOnly(); return false; }
     const m = this.memberOf(who); if (!m || !this.isDeployment()) return false;
     const idx = rankIndex(m.stats[statId]), cost = levelUpCost(statId, idx);
     if (cost == null || this.G.lob < cost) return false;
@@ -764,6 +814,7 @@ export default class FacilityScene extends Phaser.Scene {
     return true;
   }
   fire(id) {
+    if (this.isClient) return this.hostOnly();
     if (!this.isDeployment()) return;
     const m = this.memberOf(id); if (!m || id === "me") return;
     this.G.staff = this.G.staff.filter((x) => x !== m);
@@ -773,10 +824,12 @@ export default class FacilityScene extends Phaser.Scene {
   staffURL(m, scale = 4) { return previewURL(m.look, "standard", null, scale); }
   // ================= NPC agents =================
   refreshStaff() {
-    (this.agents || []).forEach((a) => a.destroy());
-    this.agents = this.G.staff.filter((m) => !m.dead).map((m, i) => new Agent(this, m, IDLE_SPOTS[i % IDLE_SPOTS.length]));
+    (this.npcs || []).forEach((a) => a.destroy());
+    this.npcs = this.G.staff.filter((m) => !m.dead).map((m, i) => new Agent(this, m, IDLE_SPOTS[i % IDLE_SPOTS.length]));
   }
-  agentOf(id) { return this.agents.find((a) => a.id === +id); }
+  // everyone simulated besides the local player: NPCs and (on a host) remote players
+  get agents() { return this.guestMap ? [...(this.npcs || []), ...this.guestMap.values()] : (this.npcs || []); }
+  agentOf(id) { return (this.npcs || []).find((a) => String(a.id) === String(id)); }
   get workSpot() { return WORK_SPOT; }
   get consolePos() { return CONSOLE; }
   playerTarget() {
@@ -841,11 +894,13 @@ export default class FacilityScene extends Phaser.Scene {
   onNpcPanic(ag) {
     this.sfx("panic", "sfx", 0.7);
     this.ui.log(`${ag.name} 직원 패닉 — ${PANIC[ag.panic.type].ko}. 무기로 때려 제압하면 정신력이 회복됩니다.`, "bad");
+    this.guestEvent?.(ag, "panic");
   }
   onNpcRecover(ag, bySuppress) { this.ui.log(`${ag.name} 직원이 ${bySuppress ? "제압되어 " : ""}정신을 차렸다.`, "good"); }
   onNpcDeath(ag) {
     this.sfx("result_bad", "sfx", 0.7);
     this.ui.log(`<b>${ag.name} 직원 사망.</b>`, "bad");
+    this.guestEvent?.(ag, "dead");
     if (this.settings.shake) this.cameras.main.shake(200, 0.003);
     this.ui.renderHud();
   }
@@ -855,8 +910,9 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   // ---- NPC work ----
-  canOrder(ag) { return ag && ag.alive && !ag.panic && ag.state !== "work" && !this.roomUser && this.cooldownLeft() <= 0 && this.started; }
+  canOrder(ag) { return ag && !ag.isGuest && ag.alive && !ag.panic && ag.state !== "work" && !this.roomUser && this.cooldownLeft() <= 0 && this.started; }
   orderNpc(id, workId) {
+    if (this.isClient) { this.cmd("order", { id, workId }); return true; }
     const ag = this.agentOf(id);
     if (!this.canOrder(ag)) return false;
     this.deployDone = true;
@@ -909,7 +965,7 @@ export default class FacilityScene extends Phaser.Scene {
     if (!this.roomFreeSince) { this.roomFreeSince = time; return; }
     if (time - this.roomFreeSince < (this.meltdown.active ? 2500 : AUTO_DELAY)) return;
     if (Phaser.Math.Distance.Between(this.player.x, this.player.y, CONSOLE.x, CONSOLE.y) < 30 && !this.meltdown.active) return; // the player is about to use it
-    const pool = this.agents.filter((ag) => ag.alive && ag.state === "idle" && !ag.task && !ag.panic && ag.m.auto !== false && ag.sp >= maxSp(ag.m) * 0.5);
+    const pool = (this.npcs || []).filter((ag) => ag.alive && ag.state === "idle" && !ag.task && !ag.panic && ag.m.auto !== false && ag.sp >= maxSp(ag.m) * 0.5);
     if (!pool.length) return;
     pool.sort((p, q) => p.lastWork - q.lastWork);
     const ag = pool[0];
@@ -917,26 +973,48 @@ export default class FacilityScene extends Phaser.Scene {
     for (const w of WORKS) { const r = successRate(ag.m, this.abno, ONE_SIN, w.id).rate + Math.random() * 0.02; if (r > br) { br = r; best = w.id; } }
     this.orderNpc(ag.id, best);
   }
-  // player's weapon hits: suppress panicking colleagues; a murderous player hurts them
+  // weapon hits from the local player or a remote player: suppress panicking colleagues; a murderous attacker hurts them
   playerHits() {
-    const e = this.G.employee, wp = WEAPONS[e.weapon];
-    for (const ag of this.agents) {
-      if (!ag.alive) continue;
-      const dx = ag.x - this.player.x, dy = ag.y - this.player.y;
-      if (Math.abs(dy) > 10 || Math.abs(dx) > 16 || (Math.abs(dx) > 3 && Math.sign(dx) !== this.facing)) continue;
-      const amt = Phaser.Math.Between(...wp.dmg);
-      if (ag.panic) { ag.suppressHit(amt); if (!ag.panic) this.ui.log(`${ag.name} 직원을 제압했다.`, "good"); }
-      else if (this.state.panic?.type === "fortitude") ag.takeDamage(wp.type === "WHITE" ? "sp" : "hp", amt, wp.type);
+    const e = this.G.employee;
+    this.hitsFrom({ x: this.player.x, y: this.player.y, facing: this.facing, wp: WEAPONS[e.weapon], murder: this.state.panic?.type === "fortitude", self: this.playerTarget(), name: e.name });
+  }
+  hitsFrom(src) {
+    for (const o of this.everyone()) {
+      if (o === src.self || !o.alive) continue;
+      const dx = o.x - src.x, dy = o.y - src.y;
+      if (Math.abs(dy) > 10 || Math.abs(dx) > 16 || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)) continue;
+      const amt = Phaser.Math.Between(...src.wp.dmg);
+      if (o.isPlayer) {
+        const e = this.G.employee;
+        if (this.state.panic) {
+          e.sp = Math.min(maxSp(e), e.sp + amt);
+          if (this.settings.damageNumbers) this.floatText(`+${amt}`, "#a0d8ff");
+          if (e.sp >= maxSp(e)) { this.ui.log(`${src.name} 직원이 당신을 제압했다.`, "good"); this.endPanic(); }
+          this.ui.renderHud();
+        } else if (src.murder) this.hurt("hp", damageTaken(e, src.wp.type, amt), src.wp.type);
+        continue;
+      }
+      if (o.panic) { o.suppressHit(amt); if (!o.panic) this.ui.log(`${src.name}: ${o.name} 직원을 제압했다.`, "good"); }
+      else if (src.murder) o.takeDamage(src.wp.type === "WHITE" ? "sp" : "hp", amt, src.wp.type);
     }
   }
 
   // ================= loop =================
   update(time, delta) {
+    if (this.isClient) { this.clientUpdate(time, delta); return; }
     if (!this.G) return;
+    const { px, py } = this.movePlayer(time);
+    this.hostTick?.(time);
+    this.updateWorld(time, delta, px, py);
+  }
+
+  // local movement + sprite; on a guest, a host-driven state (entering, panic, dead) snaps to the host's position
+  movePlayer(time, remote = null) {
     const k = this.keyObjs, body = this.player.body, e = this.G.employee;
     let vx = 0, vy = 0, mul = 1;
     const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "");
-    if (this.state.panic && !this.state.dead && this.state.working !== "entering") ({ vx, vy, mul } = this.updatePanic(time));
+    if (remote) { body.setVelocity(0, 0); if (remote.mv !== undefined) { vx = remote.mv ? 0.01 : 0; } }
+    else if (this.state.panic && !this.state.dead && this.state.working !== "entering") ({ vx, vy, mul } = this.updatePanic(time));
     else if (this.canAct() && this.state.working !== "entering" && !typing) {
       const ar = this.settings.arrows;
       vx = (k.right.isDown || (ar && k.arrowRIGHT.isDown) ? 1 : 0) - (k.left.isDown || (ar && k.arrowLEFT.isDown) ? 1 : 0);
@@ -959,26 +1037,30 @@ export default class FacilityScene extends Phaser.Scene {
     this.camTarget.setPosition(px, Math.round(this.player.y));
     this.emp.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.player.y + 2).setAngle(this.state.dead ? 90 : 0);
     this.updateWeapon(time);
+    this.overhead.setPosition(px, py - 16).setText(this.state.panic ? "!" : "");
+    return { px, py, moving };
+  }
 
-    if (this.started) { const dt = Math.min(0.05, delta / 1000); this.agents.forEach((ag) => ag.update(time, dt)); this.updateAutoWork(time); }
+  updateWorld(time, delta, px, py) {
+    const sim = this.started && !this.isClient;   // guests only draw what the host simulates
+    if (sim) { const dt = Math.min(0.05, delta / 1000); this.agents.forEach((ag) => ag.update(time, dt)); this.updateAutoWork(time); }
     this.halo.y = ABNO_POS.y - 2 + this.abnoBob.y;
     this.abnoSprite.y = ABNO_POS.y + Math.round(this.abnoBob.y);
-    this.overhead.setPosition(px, py - 16).setText(this.state.panic ? "!" : "");
     const npcAtDoor = this.agents.some((ag) => ag.alive && Math.abs(ag.x - DOOR.x) < 9 && Math.abs(ag.y - DOOR.y) < 14);
     if (this.state.working !== "entering") this.doorImg.setTexture(this.doorClosed() && !npcAtDoor ? "door_closed" : "door_open");
 
     // department main room regenerator (재생로): gauge fills over time, heals everyone inside, resets
-    if (this.started) {
+    if (sim) {
       this.regen += delta;
       if (this.regen >= REGEN_MS) {
         this.regen = 0;
         if (inRect(this.player, MAIN) && !this.state.dead) { this.heal(REGEN_AMOUNT, REGEN_AMOUNT); this.ui.log(`재생로 작동 — HP·SP ${REGEN_AMOUNT} 회복`, "good"); }
         this.agents.forEach((ag) => { if (inRect(ag, MAIN)) ag.heal(REGEN_AMOUNT, REGEN_AMOUNT); });
       }
-      const g = this.regenGauge, x0 = 28 * T - 3, y0 = 1 * T + 21, w = 14;
-      g.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * (this.regen / REGEN_MS)), 2);
       this.updateMeltdown(time, delta);
-    }
+    } else if (this.isClient) this.clientVisuals(time);
+    const g = this.regenGauge, x0 = 28 * T - 3, y0 = 1 * T + 21, w = 14;
+    g.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * Math.min(1, (this.regen || 0) / REGEN_MS)), 2);
 
     if (this.workInfo) this.workInfo.left = this.workEnd - time;
     this.updateDoorSign(time);
@@ -996,3 +1078,6 @@ export default class FacilityScene extends Phaser.Scene {
     } else this.ui.prompt(null);
   }
 }
+
+Object.assign(LAYOUT, { SPAWN, WORK_SPOT, DOOR, CONSOLE, ROOM, MAIN, T });
+Object.assign(FacilityScene.prototype, hostMethods, clientMethods);

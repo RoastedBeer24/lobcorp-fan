@@ -6,12 +6,19 @@ import {
   rankIndex, levelUpCost, DEPT_MAX, HIRE_COST, CUSTOM_COST, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, lobBase,
 } from "../game/rules.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
-import { KEY_LABELS, DEFAULT_KEYS } from "../game/save.js";
+import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
 const WORK_ICON = { instinct: "w_instinct", insight: "w_insight", attachment: "w_attachment", repression: "w_repression" };
+const netError = (e) => {
+  const t = e?.type || "", m = e?.message || "";
+  if (t === "peer-unavailable") return "그 코드의 방을 찾을 수 없습니다. 코드를 확인하세요.";
+  if (t === "network" || t === "server-error" || t === "socket-error" || t === "socket-closed") return "연결 중개 서버에 닿지 못했습니다. 인터넷 연결을 확인하세요.";
+  if (t === "browser-incompatible") return "이 브라우저(또는 이 페이지 환경)에서는 WebRTC를 쓸 수 없습니다.";
+  return m === "timeout" ? "연결 시간이 초과되었습니다." : m || "연결하지 못했습니다.";
+};
 const keyName = (k) => ({ ESC: "Esc", SPACE: "Space", SHIFT: "Shift", CTRL: "Ctrl", TAB: "Tab", ENTER: "Enter" }[k] || k);
 
 export default class UI {
@@ -59,7 +66,8 @@ export default class UI {
       const st = !ag.alive ? '<span class="bad">사망</span>' : ag.panic ? `<span class="bad">패닉·${PANIC[ag.panic.type].ko}</span>` : ag.state === "work" ? '<span class="good">작업 중</span>'
         : ag.task?.kind === "work" ? "작업하러 이동" : ag.task?.kind === "suppress" ? '<span class="amber">제압 중</span>' : ag.state === "move" ? "이동" : "대기";
       const hpM = maxHp(ag.m), spM = maxSp(ag.m);
-      return `<div class="tm"><div class="row"><span>${esc(ag.name)}</span><span class="sp"></span><span class="small9">${st}</span></div>
+      const pl = ag.isGuest || ag.isHost || ag.isRemote ? ' <span class="small9" style="color:#4fc8d0">플레이어</span>' : "";
+      return `<div class="tm"><div class="row"><span>${esc(ag.name)}${pl}</span><span class="sp"></span><span class="small9">${st}</span></div>
         <div class="tmBars"><i class="hp" style="width:${ag.alive ? (ag.hp / hpM) * 100 : 0}%"></i></div><div class="tmBars"><i class="spb ${ag.panic ? "pn" : ""}" style="width:${ag.alive ? (ag.sp / spM) * 100 : 0}%"></i></div></div>`;
     }).join("");
   }
@@ -125,7 +133,7 @@ export default class UI {
         this.forceClose(); return s.startWork(d.id);
       }
       case "who": this.workWho = d.who; return this.openWork();
-      case "autoT": { const m = s.memberOf(d.who); if (m) { m.auto = m.auto === false; s.save(); } return this.openStaff(); }
+      case "autoT": if (s.isClient) return s.hostOnly(); { const m = s.memberOf(d.who); if (m) { m.auto = m.auto === false; s.save(); } return this.openStaff(); }
       case "deploy": s.endDeployment(); return this.openControl();
       case "info": return this.openInfo();
       case "unlock": s.unlockInfo(d.kind, d.key); return this.openInfo();
@@ -149,6 +157,13 @@ export default class UI {
       case "fire": s.fire(+d.who); return this.openStaff();
       case "hire": this._hire = null; return this.openHire();
       case "hireDo": { const h = this._hire; if (s.hire(h)) { this._hire = null; return this.openStaff(); } return this.openHire(); }
+      case "multi": return this.openMulti();
+      case "roomOpen":
+        this.open(`<h2>멀티플레이</h2><div class="dim">방을 여는 중…</div>`);
+        s.openRoom().then(() => this.openMulti(), (e) => this.openMulti(netError(e)));
+        return;
+      case "roomClose": s.closeRoom(); return this.openMulti();
+      case "copyCode": try { navigator.clipboard.writeText(s.net?.code || ""); d.done = 1; } catch { /* refused */ } return;
       case "resetKeys": s.settings.keys = { ...DEFAULT_KEYS }; s.applySettings(); return this.openSettings("keys");
     }
   }
@@ -176,7 +191,7 @@ export default class UI {
 
   openWork() {
     const s = this.s, a = s.abno;
-    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
+    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isGuest && !ag.isHost && !ag.isRemote).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
     if (!cands.find((c) => c.id === this.workWho && c.ok)) this.workWho = "me";
     const cur = cands.find((c) => c.id === this.workWho);
     const e = cur.m, t = tickMs(e, a, ONE_SIN);
@@ -283,6 +298,15 @@ export default class UI {
   // ---------- control room terminal: personnel + day end ----------
   openControl() {
     const s = this.s, G = s.G, dep = s.isDeployment(), en = s.dayEnergy, q = s.quota();
+    if (s.isClient) {
+      return this.open(`<h2>관제실 단말기</h2>
+        <div class="small9 dim">${esc(s.hostName || "호스트")}의 시설 · 보유 <b class="lobTag">${G.lob} LOB</b> · 관리 업무는 호스트가 맡습니다. 내 능력치 조정은 배치 단계에 가능합니다.</div>
+        <div class="col" style="margin-top:8px">
+          <button class="btn wide" data-act="staff">인사 관리 (보기)</button>
+          <button class="btn wide" data-act="upg" data-who="me" ${dep ? "" : "disabled"}>내 능력치 조정 (LOB)</button>
+          <button class="btn wide" data-act="tryEnd" ${en >= q ? "" : "disabled"}>업무 종료 ${en >= q ? "" : `(${en}/${q})`}</button>
+          <button class="btn wide" data-act="close">닫기</button></div>`);
+    }
     this.open(`<h2>관제실 단말기</h2>
       <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 컨트롤 팀 ${1 + G.staff.length}/${DEPT_MAX}명 · 내일 기본 지급 ${lobBase(G.day + 1)} LOB (생존 등급 배율 적용)</div>
       <div class="small9 ${dep ? "amber" : "dim"}" style="margin:4px 0 8px">${dep ? "배치 단계 — 업무 개시(첫 작업 또는 아래 버튼) 전까지 고용·능력치 조정·해고를 할 수 있습니다. 자동 작업 직원은 업무 개시 후 움직입니다." : "업무가 시작되어 인사 변경은 다음 날 배치 단계에서만 가능합니다."}</div>
@@ -376,7 +400,8 @@ export default class UI {
       <button class="btn wide" data-act="emp">직원 정보</button>
       <button class="btn wide" data-act="equipOpen">장비</button>
       <button class="btn wide" data-act="settings">설정</button>
-      <button class="btn wide" data-act="title">타이틀로 (진행은 자동 저장)</button></div>`);
+      ${this.s.isClient ? "" : `<button class="btn wide" data-act="multi">멀티플레이${this.s.net ? ` (방 ${this.s.net.code} · ${this.s.players()}명)` : ""}</button>`}
+      <button class="btn wide" data-act="title">${this.s.isClient ? "방 나가기" : this.s.net ? "타이틀로 (방이 닫힙니다)" : "타이틀로 (진행은 자동 저장)"}</button></div>`);
   }
 
   openSettings(tab) {
@@ -423,7 +448,7 @@ export default class UI {
   }
 
   // ---------- day end / death ----------
-  openDayEnd(sum) {
+  openDayEnd(sum, opts = {}) {
     const gains = STATS.map((s) => sum.gains[s.id] ? `<tr><td>${s.ko}</td><td>${Math.floor(sum.before[s.id])} → ${Math.floor(sum.after[s.id])}</td><td>${rankOf(sum.before[s.id])} → ${rankOf(sum.after[s.id])}</td></tr>` : "").join("");
     this.open(`<h2>${sum.day}일차 업무 종료</h2>
       <table class="t"><tr><th>모은 에너지</th><td>${sum.energy} / ${sum.quota}</td></tr><tr><th>작업 횟수</th><td>${sum.works}</td></tr>
@@ -436,7 +461,7 @@ export default class UI {
       <div class="small9 dim">다음 날 업무 시작 전(배치 단계)에 관제실 단말기에서 직원 고용·능력치 조정에 쓸 수 있습니다.</div>
       <h3>스탯 성장 (오늘 작업분 적용)</h3>${gains ? `<table class="t"><tr><th>덕목</th><th>수치</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
       <h3>환상체 추출 투표</h3><div class="small9 dim">다음 환상체 후보는 아직 준비 중입니다. 후보가 추가되면 참가자 전원이 투표해 다음 날 들어올 환상체를 정합니다.</div>
-      <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="nextDay">${sum.day + 1}일차 출근</button></div>`, { dismissable: false });
+      <div class="row" style="margin-top:10px"><span class="sp"></span>${opts.wait ? `<span class="small9 dim">호스트가 ${sum.day + 1}일차를 시작하면 이어집니다…</span>` : `<button class="btn" data-act="nextDay">${sum.day + 1}일차 출근</button>`}</div>`, { dismissable: false });
   }
 
   openDeath(reason) {
@@ -446,16 +471,60 @@ export default class UI {
   }
 
   // ---------- title / creation ----------
-  showTitle(hasSave, onContinue, onNew) {
+  showTitle(hasSave, onContinue, onNew, onJoin) {
     $("title").classList.remove("hidden"); document.body.classList.remove("ingame");
     const b = $("titleBtns");
-    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button>`;
+    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button><button class="btn wide" id="tJoin">친구 시설에 참가</button>`;
     if (hasSave) $("tCont").onclick = () => { this.click(); onContinue(); };
     $("tNew").onclick = () => { this.click(); onNew(); };
+    $("tJoin").onclick = () => { this.click(); onJoin?.(); };
   }
+
+  // ---------- multiplayer ----------
+  openJoin(msg) {
+    const ch = loadGuestChar();
+    this.open(`<h2>친구 시설에 참가</h2>
+      <div class="small9 dim">친구가 연 방의 참가 코드(5자리)를 입력하세요. 내 시설과는 별개로, 참가용 캐릭터로 친구 시설에 출근합니다. 성장·장비는 그 시설에 기록되고 이 브라우저에도 저장됩니다.</div>
+      ${ch ? `<div class="abnoHead" style="margin:8px 0"><img src="${previewURL(ch.look, ch.suit || "standard", ch.gift, 4)}" alt=""><div><div>${esc(ch.name)}</div><div class="ranks">${this.ranksHtml(ch.stats)}</div></div></div>`
+        : '<div class="small9 amber" style="margin:8px 0">참가용 캐릭터가 없습니다. 먼저 만들어 주세요.</div>'}
+      <label>참가 코드 <input id="jCode" type="text" maxlength="5" autocomplete="off" style="text-transform:uppercase;width:90px"></label>
+      <div id="jMsg" class="small9 ${msg ? "bad" : "dim"}" style="margin-top:4px">${msg ? esc(msg) : ""}</div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="jGo" ${ch ? "" : "disabled"}>참가</button><button class="btn small" id="jMake">${ch ? "캐릭터 다시 만들기" : "캐릭터 만들기"}</button><span class="sp"></span><button class="btn small" id="jBack">뒤로</button></div>`, { dismissable: false });
+    $("jMake").onclick = () => { this.click(); this.openCreate((n, l, st) => { saveGuestChar(newGuestChar(n, l, st)); this.openJoin(); }, "참가용 캐릭터 만들기"); };
+    $("jBack").onclick = () => { this.click(); this.forceClose(); };
+    const go = () => {
+      const code = ($("jCode").value || "").trim().toUpperCase();
+      if (code.length !== 5) { $("jMsg").textContent = "코드 5자리를 입력하세요."; return; }
+      $("jGo").disabled = true; $("jMsg").className = "small9 dim"; $("jMsg").textContent = "연결 중…";
+      this.s.joinRoom(code, ch).catch((e) => this.openJoin(netError(e)));
+    };
+    $("jGo").onclick = () => { this.click(); go(); };
+    $("jCode").onkeydown = (e) => { if (e.key === "Enter") go(); };
+    $("jCode").focus();
+  }
+
+  openMulti(err) {
+    const s = this.s, net = s.net;
+    const list = net ? [`${esc(s.G.employee.name)} <span class="small9 amber">호스트</span>`, ...[...s.guestMap.values()].map((g) => esc(g.name))] : [];
+    this.open(`<h2>멀티플레이</h2>
+      ${net ? `<div class="small9 dim">친구에게 이 코드를 알려 주세요. 친구는 타이틀의 '친구 시설에 참가'에서 입력합니다.</div>
+        <div class="row" style="margin:10px 0"><span style="font-size:28px;letter-spacing:6px" class="amber">${net.code}</span><span class="sp"></span><button class="btn small" data-act="copyCode">복사</button></div>
+        <h3>참가자 ${list.length}/8</h3><div class="col small9">${list.map((x) => `<div>${x}</div>`).join("")}</div>
+        <div class="small9 dim" style="margin-top:6px">빈 자리는 NPC 직원이 채웁니다. 관리 업무(고용·배치·다음 날 시작)는 호스트가 맡고, 퇴근은 누구나 할 수 있습니다.</div>`
+      : `<div class="small9 dim">이 브라우저가 호스트가 되어 게임을 돌리고, 친구들(최대 7명)은 코드로 접속합니다. 서버 비용은 없고 브라우저끼리 직접 연결합니다(WebRTC). 호스트가 창을 닫으면 방도 닫힙니다.</div>
+        ${err ? `<div class="small9 bad" style="margin-top:6px">${esc(err)}</div>` : ""}`}
+      <div class="row" style="margin-top:10px">${net ? '<button class="btn small" data-act="roomClose">방 닫기</button>' : '<button class="btn" data-act="roomOpen">방 열기</button>'}<span class="sp"></span><button class="btn small" data-act="pause">뒤로</button></div>`);
+  }
+
+  openDeathMP() {
+    this.open(`<h2 class="bad">사망</h2><div>${esc(this.s.G?.employee.name || "")} 직원이 사망했습니다.</div>
+      <div class="small9 dim" style="margin-top:6px">날이 끝날 때까지 관전합니다. 다음 날 다시 출근합니다. 모두 사망하면 하루를 다시 시작합니다.</div>
+      <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="close">확인</button></div>`);
+  }
+  notice(msg) { this.open(`<h2>알림</h2><div>${esc(msg)}</div><div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="close">확인</button></div>`); }
   hideTitle() { $("title").classList.add("hidden"); document.body.classList.add("ingame"); }
 
-  openCreate(onDone) {
+  openCreate(onDone, title = "신입 직원 등록") {
     const look = defaultLook();
     const POOL = 80, MIN = 15, MAX = 45;
     let mode = "alloc", rolls = 0;
@@ -473,7 +542,7 @@ export default class UI {
         <b>${stats[s.id]}</b><span class="rk">${rankOf(stats[s.id])}</span>
         ${mode === "alloc" ? `<button class="btn small" data-st="${s.id}" data-d="1">+</button><button class="btn small" data-st="${s.id}" data-d="5">+5</button>` : ""}
         <span class="small9 dim">${s.sub}</span></div>`).join("");
-      this.open(`<h2>신입 직원 등록</h2>
+      this.open(`<h2>${title}</h2>
         <div class="create">
           <div class="col">
             <div class="row"><img class="bigPrev" src="${previewURL(look, "standard", null, 8)}" alt="미리보기"><div class="col sp">
