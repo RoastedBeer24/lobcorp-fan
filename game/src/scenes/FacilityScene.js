@@ -6,7 +6,7 @@ import { drawEmployee, previewURL, randomLook } from "../game/sprites.js";
 import { Agent } from "./staff.js";
 import { Breacher } from "./breach.js";
 import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
-  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase } from "./layout.js";
+  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase, canSee } from "./layout.js";
 import { setSpeed, getSpeed, setBackgroundKeep } from "../game/clock.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../data/abnos.js";
 import { hostMethods } from "../net/host.js";
@@ -95,7 +95,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.meltdown = { gauge: 0, max: meltdownMax(this.G.day), level: 1, pending: 0 };
     document.getElementById("stage").classList.remove("alarm");
     this.state = { working: false, panic: null, dead: false, unit: null };
-    this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.feared = new Set(); this.votes = {}; this.voteCands = null; this.heartHeld = null;
+    this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.feared = new Set(); (this.corpses || []).forEach((c) => c.mark?.destroy()); this.corpses = []; this.carrying = null; this.votes = {}; this.voteCands = null; this.heartHeld = null;
     this.breachers.forEach((b) => b.destroy()); this.breachers = [];
     this.buildUnits();
     this.refreshFloors();
@@ -435,7 +435,12 @@ export default class FacilityScene extends Phaser.Scene {
   // ================= interaction =================
   canAct() { return this.started && !this.ui.modalOpen && !this.state.panic && !this.state.dead; }
   near(o) { return Phaser.Math.Distance.Between(this.player.x, this.player.y, o.x, o.y) < o.r; }
-  nearest() { return this.interactables.find((o) => this.near(o)); }
+  nearest() {
+    const cs = (this.isClient ? this.netCorpses || [] : (this.corpses || []).filter((c) => this.canCarry(c))).filter((c) => !c.carrier && !c.carried)
+      .map((c) => ({ id: "corpse", c, x: c.x, y: c.y, r: 14, label: `${c.name}의 시체 — 들기 (엘리베이터로 옮겨 처리)` }));
+    return cs.find((o) => this.near(o)) || this.interactables.find((o) => this.near(o));
+  }
+  isCarrying() { return this.isClient ? !!this.netCarry : !!this.corpses?.some((c) => c.carrier === "me"); }
   cooldownLeft(u) { return u ? Math.max(0, Math.max(u.cd, u.lock) - this.time.now) : 0; }
   roomBusyBy(u) {
     if (!u) return null;
@@ -450,9 +455,16 @@ export default class FacilityScene extends Phaser.Scene {
 
   interact(target) {
     if (!this.canAct() || this.state.working) return;
+    if (this.isCarrying()) {   // carrying a body: dispose of it at an elevator, or put it down
+      this.sfx("ui_click", "ui");
+      const atLift = ELEVATORS.some((el) => Math.hypot(el.x - this.player.x, el.y - this.player.y) < 22);
+      if (atLift) this.disposeCorpse("me"); else this.dropCorpse("me");
+      return;
+    }
     const o = target || this.nearest();
     if (!o) return;
     this.sfx("ui_click", "ui");
+    if (o.id === "corpse") { this.pickCorpse(o.c, "me"); return; }
     if (o.id === "console") { if (o.unit.data) this.ui.openConsole(o.unit); else this.ui.log("비어 있는 격리실입니다. 퇴근할 때 다음 환상체를 추출합니다.", "dim"); }
     if (o.id === "endday") this.ui.openControl();
     if (o.id === "elevator") this.ui.openElevator(o.el);
@@ -606,7 +618,7 @@ export default class FacilityScene extends Phaser.Scene {
   // called when a worker reaches the unit; returns true if the worker died on entry (the work still counts)
   onEnterUnit(u, who, workId) {
     const e = who === "me" ? this.G.employee : who.m, name = who === "me" ? "" : `${who.name} `;
-    this.applyFear(who, u.data, `u${u.i}`);
+    this.applyFear(who, u.data, `u${u.i}:${Math.round(this.time.now)}`);   // every time one walks in and faces it (original)
     const killed = (why, reason) => {
       u.cd = this.time.now + (u.data.work_cooldown_ms || 10000);
       this.dayStats.works++;
@@ -697,6 +709,68 @@ export default class FacilityScene extends Phaser.Scene {
       for (const a of this.agents) if (a.alive && this.sameArea(a, b) && Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y) < 120) this.applyFear(a, b.data, b.fearTag);
     }
   }
+  // ---- witnessing (original): a colleague's death or panic in sight costs SP by
+  //      (their level + 1) − own level → 10/30/60/100%; same department ×1.5 (fan rule). A corpse keeps causing it
+  //      to anyone who sees it until it is carried to an elevator and disposed of. Suicide also deals WHITE 20×level.
+  personKey(o) { return o.isPlayer ? (this.isClient ? this.selfKey() : "me") : o.isGuest ? `g:${o.m.id}` : String(o.id); }
+  personM(o) { return o.isPlayer ? this.G.employee : o.m; }
+  personFear(obs, vLv, vDept, kind, name) {
+    const m = this.personM(obs), diff = vLv + 1 - lvOf(m); if (diff < 1) return;
+    const same = vDept != null && m.dept === vDept;
+    let pct = [0, 0.1, 0.3, 0.6, 1][Math.min(4, diff)]; if (same) pct = Math.min(1, pct * 1.5);
+    const word = ["", "긴장", "공포", "절망", "압도"][Math.min(4, diff)], dmg = maxSp(m) * pct;
+    if (obs.isPlayer) { if (this.state.panic || this.state.dead) return; m.sp = Math.max(0, m.sp - dmg); if (m.sp <= 0) this.startPanic(); this.ui.renderHud(); }
+    else { if (!obs.alive || obs.panic) return; obs.sp = Math.max(0, obs.sp - dmg); if (obs.sp <= 0) obs.startPanic(); }
+    this.floatTextAt(obs.x, obs.y - 22, word, diff >= 3 ? "#e8574a" : diff === 2 ? "#fcc93a" : "#ffffa1");
+    this.ui.log(`${obs.isPlayer ? "" : `${obs.name} `}— ${name}의 ${kind === "death" ? "죽음" : "광기"}을 목격: ${word} (정신력 −${Math.round(pct * 100)}%${same ? ", 같은 부서" : ""})`, diff >= 3 ? "bad" : "dim");
+  }
+  onSuicide(v) {
+    const m = this.personM(v), lv = lvOf(m), risk = ["ZAYIN", "TETH", "HE", "WAW", "ALEPH"][lv - 1];
+    for (const o of this.everyone()) {
+      if (o === v || !o.alive || !canSee(o, v)) continue;
+      this.hitEmployee(o, "WHITE", 20 * lv * (this.personM(o).dept === m.dept ? 1.5 : 1), risk, false);
+    }
+  }
+  addCorpse(v) {
+    if (this.isClient || this.corpses?.some((c) => c.who === v)) return;
+    const m = this.personM(v);
+    this.corpses.push({ id: (this._corpseSeq = (this._corpseSeq || 0) + 1), who: v, name: m.name, lv: lvOf(m), dept: m.dept ?? null, seen: new Set([this.personKey(v)]), carrier: null,
+      get x() { return v.x; }, get y() { return v.y; } });
+  }
+  carrierOf(ag) { return this.corpses?.find((c) => c.carrier === ag); }
+  canCarry(c) { return c && !c.carrier && !c.who.isPlayer; }   // the host's own body stays where it fell
+  pickCorpse(c, by) {
+    if (this.isClient) return this.cmd("carry", { id: c.id });
+    if (!this.canCarry(c) || this.corpses.some((x) => x.carrier === by)) return false;
+    c.carrier = by; this.ui.log(`${by === "me" ? "" : `${by.name} `}— ${c.name}의 시체를 들었다. 엘리베이터로 옮겨 처리하세요.`, "dim");
+    return true;
+  }
+  dropCorpse(by) { if (this.isClient) return this.cmd("drop", {}); const c = this.corpses?.find((x) => x.carrier === by); if (c) c.carrier = null; }
+  disposeCorpse(by) {
+    if (this.isClient) return this.cmd("dispose", {});
+    const c = this.corpses.find((x) => x.carrier === by); if (!c) return false;
+    const p = by === "me" ? this.player : by;
+    if (!ELEVATORS.some((el) => Math.hypot(el.x - p.x, el.y - p.y) < 22)) return false;
+    c.who.disposed = true; this.corpses = this.corpses.filter((x) => x !== c);
+    this.sfx("work_start", "sfx", 0.4);
+    this.ui.log(`${c.name}의 시체를 엘리베이터로 내려보내 처리했다.`, "dim");
+    return true;
+  }
+  updateWitness(time) {
+    if (time < (this._witT || 0)) return; this._witT = time + 200;
+    const obs = this.everyone().filter((o) => o.alive && !(o.isPlayer ? this.state.panic : o.panic));
+    for (const c of this.corpses) for (const o of obs) {
+      const k = this.personKey(o); if (c.seen.has(k) || !canSee(o, c)) continue;
+      c.seen.add(k); this.personFear(o, c.lv, c.dept, "death", c.name);
+    }
+    const panicked = [this.state.panic && !this.state.dead ? this.playerTarget() : null, ...this.agents.filter((a) => a.alive && a.panic)].filter(Boolean);
+    for (const v of panicked) {
+      const seen = v.isPlayer ? (this.state.panic.seen ||= new Set()) : (v.panicSeen ||= new Set()), vm = this.personM(v);
+      for (const o of obs) { const k = this.personKey(o); if (o === v || seen.has(k) || !canSee(o, v)) continue; seen.add(k); this.personFear(o, lvOf(vm), vm.dept ?? null, "panic", vm.name); }
+    }
+    // carried corpses follow their carrier
+    for (const c of this.corpses) if (c.carrier) { const p = c.carrier === "me" ? this.player : c.carrier, f = c.carrier === "me" ? this.facing : c.carrier.facing || 1; c.who.x = p.x - f * 7; c.who.y = p.y + 1; }
+  }
   // G.O 시각화 (정보팀 research): rings around employees (outer red = HP, inner blue = SP) and breaching abnormalities (HP)
   drawVitals() {
     const g = (this.vitalsG ||= this.add.graphics().setDepth(9990)).clear();
@@ -741,8 +815,8 @@ export default class FacilityScene extends Phaser.Scene {
     for (const o of this.everyone()) {
       if (!o.alive || Math.abs(o.x - box.x) > box.w / 2 + 4 || Math.abs(o.y - box.y) > box.h / 2 + 6) continue;
       const amt = Phaser.Math.Between(a.min, a.max);
-      if (o.isPlayer) { if (this.state.working === "entering") continue; this.hurt("hp", damageTaken(this.G.employee, a.type, amt, br.data.risk), a.type); }
-      else o.takeDamage("hp", amt, a.type, br.data.risk);
+      if (o.isPlayer && this.state.working === "entering") continue;
+      this.hitEmployee(o, a.type, amt, br.data.risk, false);
     }
   }
   npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...w.dmg), w.type, ag); }
@@ -1080,12 +1154,13 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   // ================= damage / panic / death =================
-  hurt(kind, amount, type) {
+  hurt(kind, amount, type, label = "") {
     const e = this.G.employee;
+    if (this.state.panic?.type === "justice") amount *= 1 - 0.1 * this.state.panic.lv;   // 격리실 개방 panic: tougher (original)
     if (amount > 0) {
       e[kind] = Math.max(0, e[kind] - amount);
       this.emp.setTintFill(0xffffff); this.time.delayedCall(80, () => this.emp.clearTint());
-      if (this.settings.damageNumbers) this.floatText(`-${Math.round(amount * 10) / 10}`, type === "WHITE" ? "#f4f1e8" : "#e8574a");
+      if (this.settings.damageNumbers) this.floatText(`-${Math.round(amount * 10) / 10}${label ? ` ${label}` : ""}`, type === "WHITE" ? "#f4f1e8" : type === "PALE" ? "#4fc8d0" : "#e8574a");
       this.sfx("pe_fail", "sfx", 0.6);
     }
     if (kind === "sp" && e.sp <= 0 && !this.state.panic) this.startPanic();
@@ -1116,7 +1191,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.sfx("panic");
     if (this.settings.shake) this.cameras.main.shake(300, 0.004);
     this.ui.log(`정신력 붕괴 — ${this.ui.panicText(type)}`, "bad");
-    this.ui.result(`<div class="big bad">패닉: ${PANIC[type].ko}</div>${PANIC[type].desc}<br><span class="small9 dim">${this.settings.soloPanicRecover ? "혼자 할 때는 20초 뒤 정신을 차립니다." : "다른 직원이 공격으로 정신력을 채워줘야 합니다."}</span>`, 4500);
+    this.ui.result(`<div class="big bad">패닉: ${PANIC[type].ko}</div>${PANIC[type].desc}<br><span class="small9 dim">${this.settings.soloPanicRecover ? "혼자 할 때는 20초 뒤 정신을 차립니다." : "다른 직원이 WHITE·BLACK 공격으로 정신력을 채워줘야 합니다."}</span>`, 4500);
   }
 
   endPanic() {
@@ -1131,6 +1206,7 @@ export default class FacilityScene extends Phaser.Scene {
   die(reason) {
     if (this.state.dead) return;
     if (this.heartHeld?.who === "me") this.returnHeart("me", true);
+    this.addCorpse(this.playerTarget());
     if (this.guestMap?.size) return this.dieInRoom(reason);
     this.state.dead = true; this.started = false;
     this.mini.abort(); this.mini.hide();
@@ -1140,28 +1216,40 @@ export default class FacilityScene extends Phaser.Scene {
     this.time.delayedCall(700, () => this.ui.openDeath(reason));
   }
 
-  // nearest unit console for a "격리실 개방" panic
-  panicDoorTarget(p) {
+  // "격리실 개방" panic (original): the nearest unit on this floor whose abnormality has a Qliphoth counter left
+  panicDoorTarget(p, visited = new Set()) {
     let best = null, bd = Infinity;
-    for (const u of this.units) if (u.data && !u.data.tool && u.slot.floor === floorOf(p)) { const d = Math.hypot(u.slot.console.x - p.x, u.slot.console.y - p.y); if (d < bd) { bd = d; best = u.slot; } }
+    for (const u of this.units) if (u.data && !u.data.tool && u.qli > 0 && !u.breach && !visited.has(u.i) && u.slot.floor === floorOf(p)) { const d = Math.hypot(u.slot.door.x - p.x, u.slot.door.y - p.y); if (d < bd) { bd = d; best = u; } }
     return best;
   }
+  unitSlotOf(area) { return unitOfArea(area); }
   exitOf(area) { const u = unitOfArea(area); return u ? u.out : SPAWN; }
 
   updatePanic(time) {
     const p = this.state.panic;
     if (time > p.recoverAt) { this.endPanic(); return { vx: 0, vy: 0, mul: 1 }; }
     if (p.type === "prudence") {
-      if (time > p.suicideAt) { this.G.employee.hp = 0; this.die("자살 패닉으로"); }
+      if (time > p.suicideAt) { this.onSuicide(this.playerTarget()); this.G.employee.hp = 0; this.die("자살 패닉으로"); }
       this.emp.x += Math.sin(time / 30) > 0 ? 0.5 : -0.5; // shivering
       return { vx: 0, vy: 0, mul: 1 };
     }
     if (p.type === "justice") {
-      const sl = (p.slot ||= this.panicDoorTarget(this.player)); if (!sl) return { vx: 0, vy: 0, mul: 1 };
-      const v = new Phaser.Math.Vector2(sl.console.x - this.player.x, sl.console.y - 8 - this.player.y);
-      if (v.length() < 8) { this.autoSwing(time, sl.console.x); return { vx: 0, vy: 0, mul: 1 }; }
-      v.normalize(); return { vx: v.x, vy: v.y, mul: 1 + p.lv * 0.1 };
+      p.visited ||= new Set();
+      if (!p.unit) { p.unit = this.panicDoorTarget(this.player, p.visited); p.hits = 0; }
+      const u = p.unit;
+      if (u) {
+        const door = { x: u.slot.door.x, y: u.slot.door.y + (u.slot.top ? 12 : -12) }, v = new Phaser.Math.Vector2(door.x - this.player.x, door.y - this.player.y);
+        if (v.length() < 8) {
+          if (time - this.lastSwing > attackCd(this.G.employee)) {
+            this.lastSwing = time; this.beginSwing(u.slot.door.x, true); p.hits++; this.onDoorBreak(this.playerTarget(), u);
+            if (p.hits >= 5 || !(u.qli > 0) || u.breach) { p.visited.add(u.i); p.unit = null; }
+          }
+          return { vx: 0, vy: 0, mul: 1 };
+        }
+        v.normalize(); return { vx: v.x, vy: v.y, mul: 1 + p.lv * 0.1 };
+      }
     }
+    if (p.type === "temperance" && time > (p.nextAura || 0)) { p.nextAura = time + 1000; this.wandererAura(this.playerTarget(), p.lv); }
     if (time > p.next) { p.next = time + 900; p.dir.setToPolar(Math.random() * Math.PI * 2, 1); }
     if (p.type === "fortitude") this.autoSwing(time, this.player.x + p.dir.x * 10, 1 + p.lv * 0.1);
     return { vx: p.dir.x, vy: p.dir.y, mul: p.type === "temperance" ? 1 + p.lv * 0.1 : 1 };
@@ -1178,11 +1266,12 @@ export default class FacilityScene extends Phaser.Scene {
     this.lastSwing = this.time.now;
     this.beginSwing(targetX);
   }
-  beginSwing(targetX) {
+  beginSwing(targetX, doorOnly = false) {
     if (targetX !== undefined) this.facing = targetX >= this.player.x ? 1 : -1;
     this.swing = { start: this.time.now, dur: 240, dir: this.facing };
     this.swingN = (this.swingN || 0) + 1;
     this.sfx("swing", "sfx", 0.7);
+    if (doorOnly) return;   // a 격리실 개방 panicker bashing a door hits nobody
     this.time.delayedCall(90, () => (this.isClient ? this.net?.send("host", { t: "swing", x: targetX ?? this.player.x + this.facing * 10 }) : this.playerHits()));
   }
 
@@ -1382,40 +1471,62 @@ export default class FacilityScene extends Phaser.Scene {
   randomPointIn(area) { return randomPointIn(area); }
   randomSpotAnywhere(p) { return randomSpotOnFloor(floorOf(p || this.player)); }
 
-  // suppression hit (baton/WHITE): refills a panicking colleague's SP
+  // ---- damage to employees (original rules) ----
+  // resistance word shown with damage numbers (정보팀 피해 정규화): 면역/내성/견딤/보통/약점/취약
+  resistWord(m, type) {
+    const r = (SUITS[m?.suit || "standard"] || SUITS.standard).resist[type] ?? 1;
+    return r <= 0 ? "면역" : r < 0.6 ? "내성" : r < 1 ? "견딤" : r === 1 ? "보통" : r < 2 ? "약점" : "취약";
+  }
+  healsSp(m) { const t = WEAPONS[m?.weapon || "baton"].type; return t === "WHITE" || t === "BLACK"; }
+  hostilePanic(t) { const p = t.isPlayer ? this.state.panic : t.panic; return !!p && p.type !== "prudence"; }
+  // one hit on an employee. A sane attacker hitting a panicking employee: WHITE restores SP, BLACK restores SP and hurts HP,
+  // RED/PALE just hurt HP. Otherwise RED→HP, WHITE→SP, BLACK→both, PALE→% of max HP.
+  hitEmployee(o, type, amt, risk = "ZAYIN", suppress = false, byName = "") {
+    const me = !!o.isPlayer, m = me ? this.G.employee : o.m;
+    if (me ? this.state.dead : !o.alive) return;
+    let d = damageTaken(m, type, amt, risk);
+    if (type === "PALE") d = Math.round(maxHp(m) * d) / 100;
+    const label = this.resistWord(m, type), panicking = me ? !!this.state.panic : !!o.panic;
+    if (suppress && panicking && (type === "WHITE" || type === "BLACK")) {
+      this.playFx("calm", o.x, o.y);
+      if (me) {
+        const e = this.G.employee; e.sp = Math.min(maxSp(e), e.sp + d);
+        if (this.settings.damageNumbers) this.floatText(`+${d}`, "#a0d8ff");
+        if (e.sp >= maxSp(e)) { this.ui.log(`${byName ? `${byName} 직원이 ` : ""}당신을 제압해 정신을 차리게 했다.`, "good"); this.endPanic(); }
+        this.ui.renderHud();
+      } else { const was = !!o.panic; o.suppressHit(d); if (was && !o.panic && byName) this.ui.log(`${byName}: ${o.name} 직원을 제압했다.`, "good"); }
+      if (type === "BLACK") { if (me) this.hurt("hp", d, type, label); else o.applyRaw("hp", d, type, label); }
+      return;
+    }
+    const kinds = suppress && panicking ? ["hp"] : type === "WHITE" ? ["sp"] : type === "BLACK" ? ["hp", "sp"] : ["hp"];
+    this.playFx("hit", o.x, o.y - 8, { v: type, flip: false });
+    for (const k of kinds) { if (me) this.hurt(k, d, type, label); else o.applyRaw(k, d, type, label); }
+  }
   npcSuppress(ag, tg) {
-    const amt = Phaser.Math.Between(...WEAPONS.baton.dmg);
-    this.sfx("swing", "sfx", 0.35);
-    this.playFx("calm", tg.x, tg.y);
-    if (tg.isPlayer) {
-      const e = this.G.employee; e.sp = Math.min(maxSp(e), e.sp + amt);
-      if (this.settings.damageNumbers) this.floatText(`+${amt}`, "#a0d8ff");
-      if (e.sp >= maxSp(e)) { this.ui.log(`${ag.name} 직원이 당신을 제압해 정신을 차리게 했다.`, "good"); this.endPanic(); }
-      this.ui.renderHud();
-    } else tg.suppressHit(amt);
+    const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...w.dmg);
+    this.sfx("swing", "sfx", 0.35); this.markAttack(ag);
+    this.hitEmployee(tg, w.type, amt, w.risk, true, ag.name);
   }
   npcMurderHit(ag, tg) {
-    const amt = Phaser.Math.Between(...WEAPONS.baton.dmg);
-    this.sfx("swing", "sfx", 0.5);
-    this.markAttack(ag);
-    this.playFx("hit", tg.x, tg.y - 8, { v: "RED", flip: tg.x < ag.x });
-    if (tg.isPlayer) this.hurt("hp", damageTaken(this.G.employee, "RED", amt), "RED");
-    else tg.takeDamage("hp", amt, "RED");
+    const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...w.dmg);
+    this.sfx("swing", "sfx", 0.5); this.markAttack(ag);
+    this.hitEmployee(tg, w.type, amt, w.risk, false);
   }
-  wandererAura(ag) {
-    for (const o of this.everyone()) {
-      if (o === ag || !o.alive || !this.sameArea(ag, o)) continue;
-      if (o.isPlayer) this.hurt("sp", damageTaken(this.G.employee, "WHITE", 2), "WHITE"); else o.takeDamage("sp", 2, "WHITE");
-    }
+  // 배회 panic (original): constant WHITE damage = level (risk = level) to everyone in the same room
+  wandererAura(ag, lv = 1) {
+    const risk = ["ZAYIN", "TETH", "HE", "WAW", "ALEPH"][Math.min(5, Math.max(1, lv)) - 1];
+    for (const o of this.everyone()) if (o !== ag && o.alive && this.sameArea(ag, o)) this.hitEmployee(o, "WHITE", lv, risk, false);
   }
   onNpcPanic(ag) {
     this.sfx("panic", "sfx", 0.7);
-    this.ui.log(`${ag.name} 직원 패닉 — ${PANIC[ag.panic.type].ko}. 무기로 때려 제압하면 정신력이 회복됩니다.`, "bad");
+    this.ui.log(`${ag.name} 직원 패닉 — ${PANIC[ag.panic.type].ko}. WHITE·BLACK 무기로 공격해 정신력을 채우면 돌아옵니다 (RED·PALE은 체력만 깎음).`, "bad");
     this.guestEvent?.(ag, "panic");
   }
   onNpcRecover(ag, bySuppress) { this.ui.log(`${ag.name} 직원이 ${bySuppress ? "제압되어 " : ""}정신을 차렸다.`, "good"); }
   onNpcDeath(ag) {
     if (this.heartHeld?.who === ag) this.returnHeart(ag, true);
+    this.addCorpse(ag);
+    if (this.carrierOf(ag)) this.dropCorpse(ag);
     for (const u of this.units) if (u.user === ag) { u.user = null; u.workInfo = null; this.drawGauge(u, null); }
     this.sfx("result_bad", "sfx", 0.7);
     this.ui.log(`<b>${ag.name} 직원 사망.</b>`, "bad");
@@ -1423,11 +1534,11 @@ export default class FacilityScene extends Phaser.Scene {
     if (this.settings.shake) this.cameras.main.shake(200, 0.003);
     this.ui.renderHud();
   }
-  onDoorBreak(ag, slot) {
-    const u = this.units.find((x) => x.slot === slot); if (!u?.data) return;
-    this.ui.log(`${ag.name} 직원이 ${u.data.name_ko} 격리실 문을 부수려 한다 — 격리 장치가 불안정해졌다!`, "bad");
-    if (u.qli != null) this.lowerQliphoth(u, 1, "격리실 개방 패닉");
-    else if (!u.melt && !u.breach) this.triggerMeltdown(u);
+  // one bash on a unit door by a 격리실 개방 panicker: 15% × level (max 75%) to lower the counter (original)
+  onDoorBreak(ag, u) {
+    if (!u?.data || !(u.qli > 0)) return;
+    const lv = ag.isPlayer ? lvOf(this.G.employee) : lvOf(ag.m);
+    if (Math.random() < Math.min(0.75, 0.15 * lv)) { this.ui.log(`${ag.name} 직원이 ${u.data.name_ko} 격리실 문을 내리쳤다!`, "bad"); this.lowerQliphoth(u, 1, "격리실 개방 패닉"); }
   }
 
   // ---- NPC work ----
@@ -1535,21 +1646,13 @@ export default class FacilityScene extends Phaser.Scene {
     const reach = src.wp.reach || 16;
     const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
     for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...src.wp.dmg), src.wp.type, src.self); this.markAttack(src.who || src.self); }
+    // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;
-      const amt = Phaser.Math.Between(...src.wp.dmg);
-      if (o.isPlayer) {
-        const e = this.G.employee;
-        if (this.state.panic) {
-          e.sp = Math.min(maxSp(e), e.sp + amt); this.playFx("calm", o.x, o.y);
-          if (this.settings.damageNumbers) this.floatText(`+${amt}`, "#a0d8ff");
-          if (e.sp >= maxSp(e)) { this.ui.log(`${src.name} 직원이 당신을 제압했다.`, "good"); this.endPanic(); }
-          this.ui.renderHud();
-        } else if (src.murder) { this.playFx("hit", o.x, o.y - 8, { v: src.wp.type, flip: src.facing < 0 }); this.hurt("hp", damageTaken(e, src.wp.type, amt), src.wp.type); this.markAttack(src.who || src.self); }
-        continue;
-      }
-      if (o.panic) { this.playFx("calm", o.x, o.y); o.suppressHit(amt); this.markAttack(src.who || src.self); if (!o.panic) this.ui.log(`${src.name}: ${o.name} 직원을 제압했다.`, "good"); }
-      else if (src.murder) { this.playFx("hit", o.x, o.y - 8, { v: src.wp.type, flip: src.facing < 0 }); o.takeDamage(src.wp.type === "WHITE" ? "sp" : "hp", amt, src.wp.type); this.markAttack(src.who || src.self); }
+      const panicking = o.isPlayer ? !!this.state.panic : !!o.panic;
+      if (!panicking && !src.murder) continue;
+      this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...src.wp.dmg), src.wp.risk, !src.murder, src.name);
+      this.markAttack(src.who || src.self);
     }
   }
 
@@ -1584,6 +1687,7 @@ export default class FacilityScene extends Phaser.Scene {
     }
     const running = !this.state.panic && (k.run?.isDown || this.touch?.run) && !typing && (vx || vy);
     if (running) mul *= 1.6;
+    if (this.isCarrying()) mul *= 0.6;   // dragging a body
     this._running = !!running && !remote && body.enable;
     if (this._running) this.runDust(this, this.player.x, this.player.y, this.facing);
     if (body.enable) {
@@ -1632,6 +1736,7 @@ export default class FacilityScene extends Phaser.Scene {
       }
       this.updateMeltdown(time, delta);
       this.updateFear();
+      this.updateWitness(time);
     } else if (this.isClient) this.clientVisuals(time);
     const g = this.regenGauge.clear(), w = 14;
     for (let f = 0; f < FLOORS; f++) {
@@ -1656,6 +1761,9 @@ export default class FacilityScene extends Phaser.Scene {
       if (o.id === "elevator") extra = ` <span class="dim">(지금 ${this.myFloor() + 1}층)</span>`;
       if (o.id === "endday") extra = this.dayEnergy >= this.quota() ? ' <span class="good">퇴근 가능</span>' : this.isDeployment() ? ' <span class="amber">배치 단계</span>' : ` <span class="dim">(${this.dayEnergy}/${this.quota()})</span>`;
       this.ui.prompt(`<b>[${this.isMobile ? "상호작용" : this.settings.keys.interact}]</b> ${o.label}${extra}`, () => this.interact(o));
+    } else if (this.isCarrying() && this.canAct()) {
+      const atLift = ELEVATORS.some((el) => Math.hypot(el.x - this.player.x, el.y - this.player.y) < 22);
+      this.ui.prompt(`<b>[${this.isMobile ? "상호작용" : this.settings.keys.interact}]</b> ${atLift ? '<span class="amber">시체 처리 (엘리베이터)</span>' : "시체 내려놓기 <span class=\"dim\">· 엘리베이터에서 처리</span>"}`, () => this.interact());
     } else if (this.state.working === true) {
       this.ui.prompt(`<span class="amber">작업 중</span> — 끝날 때까지 격리실 안에서 자유롭게 움직일 수 있습니다`);
     } else this.ui.prompt(null);

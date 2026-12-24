@@ -409,7 +409,7 @@ export default class UI {
     this.open(`<h2>인사 관리</h2>
       <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · ${dep ? '<span class="amber">배치 단계</span>' : "업무 중 (고용·해고·능력치는 다음 배치 단계)"} · 부서 이동은 호스트가 언제든 · 부서마다 최대 5명 · 소속 버프는 부서 관리에서</div>
       ${depts}
-      <div class="small9 dim" style="margin-top:6px">자동 작업을 켠 직원은 격리실이 비면(당신에게 먼저 7초 양보) 가장 성공률 높은 작업을 하러 갑니다. 격리실 단말기에서 직접 지시할 수도 있습니다. 패닉에 빠진 동료는 무기로 때려 정신력을 채우면 돌아옵니다.</div>
+      <div class="small9 dim" style="margin-top:6px">자동 작업을 켠 직원은 격리실이 비면(당신에게 먼저 7초 양보) 가장 성공률 높은 작업을 하러 갑니다. 격리실 단말기에서 직접 지시할 수도 있습니다. 패닉에 빠진 동료는 WHITE·BLACK 무기(예: 참회)로 공격해 정신력을 채우면 돌아옵니다. RED·PALE 무기는 체력만 깎으니 주의하세요.</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="control">뒤로</button></div>`, { wide: true });
     $("modalBox").querySelectorAll("[data-dsel]").forEach((sel) => sel.onchange = () => { this.click(); s.setDept(sel.dataset.dsel, +sel.value); this.openStaff(); });
   }

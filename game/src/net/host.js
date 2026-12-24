@@ -115,6 +115,9 @@ export const hostMethods = {
       case "equip": return this.equip(a.slot, a.id, key);
       case "order": return u && this.orderNpc(u, a.id, a.workId);
       case "takeover": return u?.data && this.takeOver(u, ga);
+      case "carry": { const c = this.corpses.find((x) => x.id === +a.id); return c && Math.hypot(c.x - ga.x, c.y - ga.y) < 20 && this.pickCorpse(c, ga); }
+      case "drop": return this.dropCorpse(ga);
+      case "dispose": return this.disposeCorpse(ga);
       case "tool": return a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
       case "vote": return this.castVote(key, a.id);
       case "upg": return this.upgradeStat(key, a.statId);
@@ -176,7 +179,7 @@ export const hostMethods = {
     for (const ga of this.guestMap?.values() || []) {
       const m = this.G.guests[ga.m.id] || (this.G.guests[ga.m.id] = ga.m);
       ga.m = m; m.dead = false;
-      ga.panic = null; ga.state = "idle"; ga.entering = false; ga.task = null; ga.gjob = null; ga.path = []; ga.onArrive = null;
+      ga.panic = null; ga.state = "idle"; ga.disposed = false; ga.entering = false; ga.task = null; ga.gjob = null; ga.path = []; ga.onArrive = null;
       ga.hp = maxHp(m); ga.sp = maxSp(m);
       ga.relook(); ga.img.setAngle(0); ga.wpn.setVisible(true);
       const x = LAYOUT.SPAWN.x + Math.round(Math.random() * 20 - 10), y = LAYOUT.SPAWN.y + Math.round(Math.random() * 8);
@@ -209,7 +212,7 @@ export const hostMethods = {
     }
     return { i: o.isGuest ? `g${o.m.id}` : `n${o.id}`, x: r1(o.x), y: r1(o.y), f: o.facing, st: o.state === "dead" ? "dead" : o.panic ? "panic" : "normal",
       mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null,
-      wk: o.state === "work", tk: o.task?.kind || null, rn: !!(o.isGuest && !o.hostDriven() && o.netPos.rn) };
+      wk: o.state === "work", tk: o.task?.kind || null, dp: !!o.disposed, rn: !!(o.isGuest && !o.hostDriven() && o.netPos.rn) };
   },
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
@@ -223,7 +226,7 @@ export const hostMethods = {
       const ents = snaps.filter(([o]) => o !== ga).map(([, s]) => s);
       this.net.send(peer, { t: "snap", ents, brs, you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
         st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp),
-        working: ga.entering ? "entering" : ga.state === "work", unit: this.units.findIndex((u) => u.user === ga) } });
+        working: ga.entering ? "entering" : ga.state === "work", unit: this.units.findIndex((u) => u.user === ga), carry: !!this.carrierOf(ga) } });
     }
   },
   rosterList() {
@@ -247,7 +250,8 @@ export const hostMethods = {
         employee: { ...ga.m, hp: ga.hp, sp: ga.sp }, pendingGains: ga.m.pending || {}, guests: {} },
       energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level },
       units, heart: h ? { name: h.who === "me" ? G.employee.name : h.who.name, mine: h.who === ga, since: now - h.since, attacked: h.attacked } : null,
-      deployDone: this.deployDone, regen: this.regen, speed: getSpeed(), started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
+      deployDone: this.deployDone, regen: this.regen, speed: getSpeed(),
+      corpses: (this.corpses || []).filter((c) => this.canCarry(c)).map((c) => ({ id: c.id, x: Math.round(c.x), y: Math.round(c.y), name: c.name, carried: !!c.carrier })), started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
     });
   },
 };

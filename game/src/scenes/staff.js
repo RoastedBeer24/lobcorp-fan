@@ -69,15 +69,23 @@ export class Agent {
   // ---------- damage / panic ----------
   takeDamage(kind, amount, type, attackerRisk = "ZAYIN") {
     if (!this.alive) return;
-    const dmg = damageTaken(this.m, type, amount, attackerRisk);
+    let dmg = damageTaken(this.m, type, amount, attackerRisk);
+    if (type === "PALE") dmg = Math.round(maxHp(this.m) * dmg) / 100;   // original: PALE takes 1% of max HP per point from employees
+    this.applyRaw(kind, dmg, type, this.s.resistWord?.(this.m, type));
+  }
+  // damage after resistances (격리실 개방 panic: takes ×(1 − 0.1×level), original)
+  applyRaw(kind, dmg, type, label = "") {
+    if (!this.alive) return;
+    if (this.panic?.type === "justice") dmg *= 1 - 0.1 * this.panic.lv;
+    dmg = Math.round(dmg * 10) / 10;
     if (kind === "hp") this.hp = Math.max(0, this.hp - dmg);
     else this.sp = Math.max(0, this.sp - dmg);
     this.img.setTintFill(0xffffff); this.s.time.delayedCall(80, () => this.img.clearTint());
-    if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 20, `-${dmg}`, type === "WHITE" ? "#f4f1e8" : "#e8574a");
+    if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 20, `-${dmg}${label ? ` ${label}` : ""}`, type === "WHITE" ? "#f4f1e8" : type === "PALE" ? "#4fc8d0" : "#e8574a");
     if (this.hp <= 0) return this.die();
     if (kind === "sp" && this.sp <= 0 && !this.panic) this.startPanic();
   }
-  // suppression: hits from colleagues refill a panicking employee's SP (fan rule for 제압봉; WHITE weapons as in the original)
+  // suppression (original): WHITE/BLACK hits from sane colleagues refill a panicking employee's SP
   suppressHit(amount) {
     if (!this.panic) return;
     this.sp = Math.min(maxSp(this.m), this.sp + amount);
@@ -97,8 +105,10 @@ export class Agent {
     this.state = "panic"; this.path = []; this.onArrive = null;
     this.img.setTexture(`${this.key}_panic`);
     this.s.onNpcPanic(this);
-    // leave the containment unit first
-    const ar = this.area(); if (ar[0] === "u") this.path = pathTo(this, this.s.exitOf(ar));
+    // leave the containment unit first; a suicidal one stops at the unit's door (original)
+    const ar = this.area();
+    if (ar[0] === "u") { const sl = this.s.unitSlotOf?.(ar); this.path = type === "prudence" && sl ? [{ x: sl.door.x, y: sl.door.y + (sl.top ? -12 : 12) }] : pathTo(this, this.s.exitOf(ar)); }
+    this.panicSeen = new Set();   // who has witnessed this panic (fear once per panic)
   }
   endPanic(bySuppress) {
     this.panic = null; this.sp = maxSp(this.m);
@@ -150,8 +160,9 @@ export class Agent {
     if (this.task?.kind === "fight") return this.doFight(time);
     if (time < this.nextThink || time < (this.s.recallUntil || 0)) return;   // 소집 호출: heading home, no new tasks
     this.nextThink = time + 400;
+    // original: agents go after hostile panickers with whatever they hold; others only if their weapon restores SP (WHITE/BLACK)
     const target = this.s.panickedNear(this);
-    if (target) this.task = { kind: "suppress", target };
+    if (target && (this.s.healsSp(this.m) || this.s.hostilePanic(target))) this.task = { kind: "suppress", target };
     else if (this.m.auto !== false && this.hp > maxHp(this.m) * 0.4) { const br = this.s.breacherFor?.(this); if (br) this.task = { kind: "fight", target: br, repath: 0 }; }
     if (this.task?.kind === "suppress") this.doSuppress(time);
   }
@@ -181,14 +192,21 @@ export class Agent {
     const p = this.panic, s = this.s;
     if (this.path.length && this.area()[0] === "u") return; // still walking out of the unit
     if (p.type === "prudence") { if (time > p.suicideAt) { s.ui.log(`${this.name} 직원이 스스로 목숨을 끊었다.`, "bad"); this.hp = 0; this.die(); } return; }
+    // 격리실 개방 (original): bash the door of a unit with a Qliphoth counter; each hit has 15%×level to lower it;
+    // after 5 hits or when the counter is 0, move on to the next such unit
     if (p.type === "justice") {
-      const tgtU = (p.unit ||= s.panicDoorTarget(this)); if (!tgtU) return;
-      const door = { x: tgtU.console.x, y: tgtU.console.y - 4 };
-      if (Math.hypot(door.x - this.x, door.y - this.y) > 6) { if (!this.path.length) this.go(door); return; }
-      if (!p.atDoorSince) p.atDoorSince = time;
-      if (this.canSwing(time)) { this.swing(time, tgtU.console.x + 4); s.sfx("swing", "sfx", 0.4); }
-      if (!p.opened && time - p.atDoorSince > 10000) { p.opened = true; s.onDoorBreak(this, tgtU); }
-      return;
+      p.visited ||= new Set();
+      if (!p.unit) { p.unit = s.panicDoorTarget(this, p.visited); p.hits = 0; if (!p.unit) { p.type2 = "roam"; } }
+      if (p.unit) {
+        const u = p.unit, door = { x: u.slot.door.x, y: u.slot.door.y + (u.slot.top ? 12 : -12) };
+        if (Math.hypot(door.x - this.x, door.y - this.y) > 6) { if (!this.path.length) this.go(door); return; }
+        if (this.canSwing(time)) {
+          this.swing(time, u.slot.door.x); s.sfx("swing", "sfx", 0.4);
+          p.hits++; s.onDoorBreak(this, u);
+          if (p.hits >= 5 || !(u.qli > 0) || u.breach) { p.visited.add(u.i); p.unit = null; }
+        }
+        return;
+      }
     }
     if (p.type === "fortitude") {
       const tg = s.victimNear(this, 48);
@@ -199,7 +217,7 @@ export class Agent {
         return;
       }
     }
-    if (p.type === "temperance" && time > p.nextAura) { p.nextAura = time + 3000; s.wandererAura(this); }
+    if (p.type === "temperance" && time > p.nextAura) { p.nextAura = time + 1000; s.wandererAura(this, p.lv); }   // original: constant WHITE = level
     // wander inside the current area (wanderers also roam between areas)
     if (!this.path.length && time > p.next) {
       p.next = time + rnd(600, 1600);
@@ -212,6 +230,7 @@ export class Agent {
   isPanicking() { return !!this.panic; }
 
   draw(time, moving, shake = 0) {
+    if (this.disposed) { this.img.setVisible(false); this.wpn.setVisible(false); this.mark.setText(""); this.bars.clear(); this.aura?.setVisible(false); return; }
     const bob = moving ? (Math.floor(time / 170) % 2 ? -1 : 0) : 0;
     const px = Math.round(this.x + shake), py = Math.round(this.y + 3 + bob);
     this.img.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.y + 2);

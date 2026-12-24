@@ -77,7 +77,7 @@ export const clientMethods = {
     this.G = d.G;
     this.dayEnergy = d.energy;
     this.meltdown = d.meltdown;
-    this.deployDone = d.deployDone; this.regen = d.regen;
+    this.deployDone = d.deployDone; this.regen = d.regen; this.netCorpses = d.corpses || [];
     if (this.netSpeed !== d.speed) { this.netSpeed = d.speed || 1; this.applySpeed(); } this.hostName = d.hostName; this.playerCount = d.players;
     if (first || JSON.stringify(this.G.units) !== prevUnits || !this.units.length) this.buildUnits();
     if (first || JSON.stringify(this.G.floors) !== prevFloors) this.refreshFloors();
@@ -129,7 +129,7 @@ export const clientMethods = {
   applySnap(d, now) {
     for (const s of d.ents) {
       const p = this.puppets.get(s.i); if (!p) continue;
-      p.tx = s.x; p.ty = s.y; p.facing = s.f; p.mv = s.mv; p.rn = s.rn; p.hp = s.hp; p.sp = s.sp; p.task = s.tk ? { kind: s.tk } : null;
+      p.tx = s.x; p.ty = s.y; p.facing = s.f; p.mv = s.mv; p.rn = s.rn; p.disposed = !!s.dp; p.hp = s.hp; p.sp = s.sp; p.task = s.tk ? { kind: s.tk } : null;
       if (p._st !== s.st) {
         p._st = s.st;
         p.img.setTexture(`${p.key}_${s.st}`).setAngle(s.st === "dead" ? 90 : 0);
@@ -161,6 +161,7 @@ export const clientMethods = {
     this.state.dead = st === "dead";
     this.state.working = y.working === "entering" ? "entering" : !!y.working;
     this.state.unit = y.unit >= 0 ? this.units[y.unit] : null;
+    this.netCarry = !!y.carry;
     this.remoteCtl = y.ctl === "host" ? { x: y.x, y: y.y, mv: y.mv } : null;
   },
 

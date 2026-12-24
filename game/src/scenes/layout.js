@@ -169,3 +169,15 @@ export const upTable = (f) => ({ buff: DEPT_BUFF[f].up, ...DEPT_UPS[f] });
 export const deptCapBase = 5;   // every department holds at most 5 people (players included)
 export const newUps = (f) => Object.fromEntries(Object.keys(upTable(f)).map((k) => [k, 0]));
 export const newFloors = () => DEPTS.map((d, f) => ({ unlocked: f === 0, up: newUps(f), leader: f === 0 ? "me" : null }));   // the host starts as 지휘팀 팀장
+
+// ---- sight (fan rule after the user): a circle around each person, blocked by walls; unit interiors are seen
+// through the window in their door (door tiles are see-through, walls and elevators are not) ----
+export const SIGHT = 7 * T;
+const opaque = (x, y) => { const r = MAP[Math.floor(y / T)]; const c = r ? r[Math.floor(x / T)] : "#"; return c === "#" || c === "E" || c === undefined; };
+export function canSee(a, b, range = SIGHT) {
+  const ax = a.x, ay = a.y - 6, bx = b.x, by = b.y - 6, d = Math.hypot(bx - ax, by - ay);
+  if (d > range) return false;
+  const n = Math.ceil(d / 4);
+  for (let i = 1; i < n; i++) { const t = i / n; if (opaque(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
+  return true;
+}

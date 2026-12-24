@@ -150,8 +150,10 @@ export const PANIC = {
   temperance: { ko: "배회", desc: "빨라진 걸음으로 시설을 떠돌며 같은 방 직원의 정신을 갉아먹는다." },
   justice:    { ko: "격리실 개방", desc: "격리실로 달려가 문을 부수려 한다." },
 };
+// original: the highest stat value (with bonuses) decides the panic; ties are broken at random
 export function panicType(emp) {
-  const e = eff(emp); return STATS.map((s) => s.id).reduce((a, b) => (rankNum(e[b]) > rankNum(e[a]) ? b : a), "fortitude");
+  const e = eff(emp), ids = STATS.map((s) => s.id), top = Math.max(...ids.map((k) => e[k]));
+  const best = ids.filter((k) => e[k] === top); return best[Math.floor(Math.random() * best.length)];
 }
 
 export function quotaFor(day) { return 20 + (day - 1) * 10; }
