@@ -25,9 +25,9 @@ export const ABNOS = {
       { obs: 2, text: "새끼 하나를 밟은 순간, 천장에서 어미가 내려왔다. 고치는 새끼들의 먹이가 된다." },
       { obs: 3, text: "고치가 된 동료를 회수하겠다고 나선 직원은 아무도 없었다." }],
     ego: {
-      weapon: { id: "redeyes", name: "붉은 눈", risk: "TETH", type: "RED", damage: [7, 9], speed: "보통", range: "보통", kind: "둔기", cost: 20, stock: 3, req: {}, special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
-      suit: { id: "redeyes", name: "붉은 눈", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, cost: 30, stock: 1, req: { fortitude: 2 }, special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
-      gift: { id: "redeyes", name: "붉은 눈", slot: "눈", chance: 0.05, bonus: { rate: 3, work: 3 } },
+      weapon: { id: "redeyes", name: "적안", risk: "TETH", type: "RED", damage: [7, 9], speed: "보통", range: "보통", kind: "둔기", cost: 20, stock: 3, req: {}, special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
+      suit: { id: "redeyes", name: "적안", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, cost: 30, stock: 1, req: { fortitude: 2 }, special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
+      gift: { id: "redeyes", name: "적안", slot: "눈", chance: 0.05, bonus: { rate: 3, work: 3 } },
     },
     flavor: { 0: ["천장 어딘가에서 무수한 붉은 눈이 깜빡인다."], 2: ["발밑에서 작은 것들이 사각거리며 흩어진다."], 4: ["고치 하나가 천천히 흔들린다."], 6: ["어미는 아직 내려오지 않았다."], 8: ["새끼들이 배고파한다."] },
   },
@@ -74,9 +74,9 @@ export const ABNOS = {
       { obs: 2, text: "겁먹은 자는 이 갑옷 앞에 설 자격이 없다." },
       { obs: 3, text: "용기는 넘칠수록 어리석음이 된다." }],
     ego: {
-      weapon: { id: "daredevil", name: "대담한 자의 삶", risk: "HE", type: "PALE", damage: [7, 9], speed: "빠름", range: "보통", kind: "검", cost: 35, stock: 1, req: { justice: 2 } },
-      suit: { id: "daredevil", name: "대담한 자의 삶", risk: "TETH", resist: { RED: 0.6, WHITE: 0.9, BLACK: 0.9, PALE: 2.0 }, cost: 30, stock: 1, req: { temperance: 2 } },
-      gift: { id: "armor", name: "고무된 용기 / 무모한 어리석음", slot: "모자", chance: 0, bonus: {}, note: "억압 작업마다 단계가 오른다" },
+      weapon: { id: "daredevil", name: "필사즉생", risk: "HE", type: "PALE", damage: [7, 9], speed: "빠름", range: "보통", kind: "검", cost: 35, stock: 1, req: { justice: 2 } },
+      suit: { id: "daredevil", name: "필사즉생", risk: "TETH", resist: { RED: 0.6, WHITE: 0.9, BLACK: 0.9, PALE: 2.0 }, cost: 30, stock: 1, req: { temperance: 2 } },
+      gift: { id: "armor", name: "북돋아진 용기 / 무모해진 용기", slot: "모자", chance: 0, bonus: {}, note: "억압 작업마다 단계가 오른다 (파란색 → 하늘색 → 주황색 → 빨간색 오라)" },
     },
     flavor: { 0: ["갑옷이 조용히 당신을 내려다본다."], 2: ["녹슨 이음매에서 쇳소리가 난다."], 4: ["투구 속 푸른 눈이 가늘어진다."], 6: ["\"두려워하는가?\""], 8: ["벚꽃 그림만은 바래지 않았다."] },
   },
@@ -98,14 +98,14 @@ export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "heart"];
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {
   penitence: { name: "참회", slot: "hat", abno: "one_sin", stats: { prudence: 2 }, sub: {}, abnoRate: 0.10 },
-  redeyes: { name: "붉은 눈", slot: "eye", abno: "spider_bud", stats: {}, sub: { rate: 3, work: 3 } },
+  redeyes: { name: "적안", slot: "eye", abno: "spider_bud", stats: {}, sub: { rate: 3, work: 3 } },
   regret: { name: "후회", slot: "mouth", abno: "murderer", stats: { fortitude: 2, prudence: 2 }, sub: {} },
   // Crumbling Armor: stage grows with each Repression work while worn (original values)
-  armor: { name: "부서져 가는 갑옷-01", slot: "hat", abno: "armor", stages: [
-    { name: "고무된 용기", stats: {}, sub: { atk: 10, move: 10 }, color: "#5aa6e8" },
-    { name: "무모한 어리석음 (푸른 불꽃)", stats: { fortitude: -5 }, sub: { atk: 10, move: 10 }, color: "#5aa6e8" },
-    { name: "무모한 어리석음 (주황 불꽃)", stats: { fortitude: -10 }, sub: { atk: 15, move: 15 }, color: "#f09a29" },
-    { name: "무모한 어리석음 (붉은 불꽃)", stats: { fortitude: -20 }, sub: { atk: 20, move: 20 }, color: "#e8574a" },
+  armor: { name: "북돋아진 용기", slot: "hat", abno: "armor", stages: [
+    { name: "북돋아진 용기 (파란색 오라)", stats: {}, sub: { atk: 10, move: 10 }, color: "#3a6ae8", aura: "blue" },
+    { name: "무모해진 용기 (하늘색 오라)", stats: { fortitude: -5 }, sub: { atk: 10, move: 10 }, color: "#7ac8f0", aura: "sky" },
+    { name: "무모해진 용기 (주황색 오라)", stats: { fortitude: -10 }, sub: { atk: 15, move: 15 }, color: "#f09a29", aura: "orange" },
+    { name: "무모해진 용기 (빨간색 오라)", stats: { fortitude: -20 }, sub: { atk: 20, move: 20 }, color: "#e8574a", aura: "red" },
   ] },
 };
 export const SLOT_KO = { hat: "모자", eye: "눈", mouth: "입" };

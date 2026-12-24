@@ -43,7 +43,7 @@ export class Agent {
     this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
     this.wpn.setTexture(WEAPONS[this.m.weapon || "baton"].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
   }
-  destroy() { this.work?.ev?.remove(); this.work = null; this.state = "gone"; this.img.destroy(); this.wpn.destroy(); this.mark.destroy(); this.bars.destroy(); }
+  destroy() { this.work?.ev?.remove(); this.work = null; this.state = "gone"; this.aura?.destroy(); this.aura = null; this.img.destroy(); this.wpn.destroy(); this.mark.destroy(); this.bars.destroy(); }
   get name() { return this.m.name; }
   get alive() { return this.state !== "dead"; }
   get busy() { return this.state === "work" || this.state === "panic" || this.state === "dead" || this.task; }
@@ -205,6 +205,7 @@ export class Agent {
     const bob = moving ? (Math.floor(time / 170) % 2 ? -1 : 0) : 0;
     const px = Math.round(this.x + shake), py = Math.round(this.y + 3 + bob);
     this.img.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.y + 2);
+    this.s.syncAura?.(this, this.m, px, py, this.y + 1, this.state !== "dead");
     if (this.state === "dead") return;
     // floating baton, quick arc when swinging
     const sp = this.swingT >= 0 ? (time - this.swingT) / 240 : 1;

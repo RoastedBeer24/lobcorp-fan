@@ -27,6 +27,7 @@ const ROMAN = ["", "I", "II", "III", "IV", "V"];
 // PixelFX sprite sheets (assets/fx/impacts/*.js rendered with vendor/pixelfx): frames, frame size, pivot
 const FXDEF = { telegraph: [19, 40, 24, 20, 12], slam: [16, 48, 32, 24, 18], calm: [16, 24, 28, 12, 20], suppress: [28, 44, 64, 22, 40], hit: [9, 24, 22, 11, 10] };
 const HIT_TYPES = ["RED", "WHITE", "BLACK", "PALE"];
+const AURAS = ["blue", "sky", "orange", "red"];   // Crumbling Armor piece: 북돋아진 용기 → 무모해진 용기 (PixelFX status/lc-aura)
 
 export const REGEN_PERIOD = REGEN_MS;
 export const LAYOUT = { SPAWN, T, UNIT_SLOTS };
@@ -42,6 +43,7 @@ export default class FacilityScene extends Phaser.Scene {
       if (n === "hit") for (const v of HIT_TYPES) this.load.spritesheet(`fx_hit_${v}`, `assets/fx/fx_hit_${v}.png`, { frameWidth: w, frameHeight: h });
       else this.load.spritesheet(`fx_${n}`, `assets/fx/fx_${n}.png`, { frameWidth: w, frameHeight: h });
     }
+    for (const a of AURAS) this.load.spritesheet(`fx_aura_${a}`, `assets/fx/fx_aura_${a}.png`, { frameWidth: 26, frameHeight: 34 });
     for (const k of SFX) this.load.audio(k, `assets/sfx/${k}.mp3`);
   }
 
@@ -254,6 +256,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.anims.create({ key: "halo", frames: this.anims.generateFrameNumbers("halo", { start: 0, end: 179 }), frameRate: 30, repeat: -1 });
     for (const [n, [frames]] of Object.entries(FXDEF)) for (const key of n === "hit" ? HIT_TYPES.map((v) => `fx_hit_${v}`) : [`fx_${n}`])
       this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }), frameRate: 30, repeat: 0 });
+    for (const a of AURAS) this.anims.create({ key: `fx_aura_${a}`, frames: this.anims.generateFrameNumbers(`fx_aura_${a}`, { start: 0, end: 17 }), frameRate: 15, repeat: -1 });
     this.abnoBob = { y: 0 };
     this.tweens.add({ targets: this.abnoBob, y: -2, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
   }
@@ -429,8 +432,8 @@ export default class FacilityScene extends Phaser.Scene {
     const me = who === "me", e = me ? this.G.employee : who.m;
     // Crumbling Armor: any Repression work by a holder intensifies its piece; Repression on the armor grants it
     if (workId === "repression") {
-      if (e.gifts?.hat === "armor") { const prev = e.armorStage || 0; e.armorStage = Math.min(3, prev + 1); if (e.armorStage !== prev) lines.push(`<span class="bad">갑옷 조각의 불꽃이 거세졌다 — ${giftDef(e, "armor").name}</span>`); this.giftChanged(who); }
-      else if (u.data.special === "armor") { e.gifts = { ...(e.gifts || {}), hat: "armor" }; e.armorStage = 0; lines.push('<span class="amber">E.G.O GIFT \'부서져 가는 갑옷-01 (고무된 용기)\' — 갑옷이 지켜 주는 느낌이 든다.</span>'); this.giftChanged(who); }
+      if (e.gifts?.hat === "armor") { const prev = e.armorStage || 0; e.armorStage = Math.min(3, prev + 1); if (e.armorStage !== prev) lines.push(`<span class="bad">오라가 거세졌다 — ${giftDef(e, "armor").name}</span>`); this.giftChanged(who); }
+      else if (u.data.special === "armor") { e.gifts = { ...(e.gifts || {}), hat: "armor" }; e.armorStage = 0; lines.push('<span class="amber">E.G.O GIFT \'북돋아진 용기\' — 파란 오라가 피어오른다. 갑옷이 지켜 주는 느낌이 든다.</span>'); this.giftChanged(who); }
     }
     // Spider Bud: Prudence I or Insight work → cocooned
     if (u.data.special === "spider") {
@@ -469,6 +472,15 @@ export default class FacilityScene extends Phaser.Scene {
     sp.play(key); sp.once("animationcomplete", () => sp.destroy());
     if (this.net?.role === "host" && !opts.local) this.net.broadcast({ t: "fx", n: name, x: Math.round(x), y: Math.round(y), v, f: !!opts.flip, d: opts.depth });
     return sp;
+  }
+
+  // looping aura behind an employee who wears the Crumbling Armor piece (colour by stage)
+  syncAura(holder, m, x, y, depth, alive) {
+    const st = m?.gifts?.hat === "armor" ? GIFT_DEFS.armor.stages[Math.min(3, m.armorStage || 0)] : null, key = alive && st ? `fx_aura_${st.aura}` : null;
+    if (!key) { holder.aura?.setVisible(false); return; }
+    if (!holder.aura) holder.aura = this.add.sprite(x, y, key).setOrigin(13 / 26, 30 / 34);
+    if (holder.aura.anims.currentAnim?.key !== key) holder.aura.play(key);
+    holder.aura.setVisible(true).setPosition(x, y).setDepth(depth);
   }
 
   // ================= breach / suppression =================
@@ -1295,6 +1307,7 @@ export default class FacilityScene extends Phaser.Scene {
     const px = Math.round(this.player.x), py = Math.round(this.player.y + 3 + bob);
     this.camTarget.setPosition(px, Math.round(this.player.y));
     this.emp.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.player.y + 2).setAngle(this.state.dead ? 90 : 0);
+    this.syncAura(this, e, px, py, this.player.y + 1, !this.state.dead);
     this.updateWeapon(time);
     this.overhead.setPosition(px, py - 16).setText(this.state.panic ? "!" : this.heartHeld?.who === "me" ? "♥" : "");
     return { px, py, moving };

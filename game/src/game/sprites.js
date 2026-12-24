@@ -65,7 +65,7 @@ const BODY = {
     pal: { J: "#5a2a30", j: "#7a3a40", W: "#c8c8d0", A: "#3a1a1e", B: "#e8b0c0", P: "#2a1a1e" },
   },
 };
-const FLAME = ["#5aa6e8", "#5aa6e8", "#f09a29", "#e8574a"];
+const FLAME = ["#3a6ae8", "#7ac8f0", "#f09a29", "#e8574a"];   // 북돋아진 용기 blue → 무모해진 용기 sky / orange / red
 const GIFT_CROWN = ["...t..t..t...", "..TtTtTtTtT.."];
 
 function shade(hex, f) {
