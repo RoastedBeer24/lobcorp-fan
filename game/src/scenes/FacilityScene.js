@@ -11,7 +11,7 @@ import {
   WORKS, WEAPONS, SUITS, GIFTS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq, employeeLevel,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS,
 } from "../game/rules.js";
 
 const T = 16;
@@ -37,7 +37,7 @@ const WORK_SPOT = { x: 15 * T + 8, y: 6 * T + 12 };
 const DOOR = { x: 15 * T + 8, y: 8 * T + 8 };
 const CONSOLE = { x: 15 * T + 8, y: 9 * T + 6 };
 const END_TERM = { x: 3 * T + 8, y: 1 * T + 14 };
-const SPAWN = { x: 24 * T + 8, y: 5 * T + 4 };
+const SPAWN = { x: 6 * T + 8, y: 4 * T + 8 };   // the shift starts in the control room
 const ROOM = { x1: 11 * T, x2: 20 * T, y1: 1 * T, y2: 8 * T };        // containment unit
 const MAIN = { x1: 21 * T, x2: 29 * T, y1: 1 * T, y2: 8 * T };        // department main room (break room)
 const REGEN_MS = 15000, REGEN_AMOUNT = 6;                              // original: heals 6 HP/SP when the gauge fills
@@ -111,6 +111,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.refreshLook();
     this.refreshStaff();
     this.resetGuestsForDay?.();
+    this.memoRanks();
     this.started = true;
     this.sfx("day_start");
     this.ui.log(`<b class="amber">${this.G.day}일차</b> 업무 시작. 목표 에너지 ${this.quota()}.`);
@@ -135,14 +136,11 @@ export default class FacilityScene extends Phaser.Scene {
     this.lamps.forEach((l) => l.setFillStyle(0x3a1a1a)); this.lampGlow.setFillStyle(0xd8282c, 0);
     this.agents.forEach((ag) => { if (ag.work) this.finishNpcWork(ag, true); if (ag.panic) ag.endPanic(false); });
     this.ui.hideResult();
-    const e = this.G.employee, before = { ...e.stats };
-    for (const [k, v] of Object.entries(this.G.pendingGains)) e.stats[k] = Math.min(100, e.stats[k] + v); // original: growth applies at day end
-    const gains = { ...this.G.pendingGains };
+    // growth is applied the moment a work ends (fan rule); the report shows today's change
+    const e = this.G.employee, gains = { ...this.G.pendingGains };
+    const before = Object.fromEntries(Object.entries(e.stats).map(([k, v]) => [k, v - (gains[k] || 0)]));
     this.G.pendingGains = {};
-    for (const m of this.G.staff) {
-      for (const [k, v] of Object.entries(m.pending || {})) m.stats[k] = Math.min(100, m.stats[k] + v);
-      m.pending = {};
-    }
+    for (const m of this.G.staff) m.pending = {};
     // LOB points (original): base by day × grade from the share of living employees, minus breach penalties
     const guests = this.guestMap ? [...this.guestMap.values()] : [];
     const total = 1 + this.G.staff.length + guests.length, alive = (this.state.dead ? 0 : 1) + this.G.staff.filter((m) => !m.dead).length + guests.filter((g) => g.alive).length;
@@ -411,7 +409,7 @@ export default class FacilityScene extends Phaser.Scene {
     const { rate: baseRate, pref } = successRate(e, a, ONE_SIN, workId);
     const rate = Math.max(0, baseRate - (melt ? MELTDOWN_RATE : 0) - this.dayPenalty.rate);
     const gap = Math.round(tickMs(e, a, ONE_SIN) * 0.35);
-    const diff = workDifficulty(pref, e.stats.temperance, melt, RISK_LV[ONE_SIN.risk], this.G.day);
+    const diff = workDifficulty(pref, eff(e).temperance, melt, RISK_LV[ONE_SIN.risk], this.G.day);
     const w = WORKS.find((x) => x.id === workId);
     const cells = new Array(max).fill(0);
     const perRound = 2600 * diff.time + gap;
@@ -497,7 +495,11 @@ export default class FacilityScene extends Phaser.Scene {
 
     const gain = statGain(pe, result, RISK_LV[ONE_SIN.risk]);
     const bag = me ? this.G.pendingGains : (e.pending = e.pending || {});
-    if (gain > 0) bag[w.stat] = +((bag[w.stat] || 0) + gain).toFixed(2);
+    if (gain > 0) {
+      bag[w.stat] = +((bag[w.stat] || 0) + gain).toFixed(2);   // today's growth (for the report)
+      e.stats[w.stat] = Math.min(100, +(e.stats[w.stat] + gain).toFixed(2));   // applied right away
+      this.statsChanged(who);
+    }
 
     const lines = [`<div class="big ${result}">${me ? "" : `${who.name} · `}작업 결과: ${RESULT_KO[result]}</div>`, `PE-박스 ${pe}/${ONE_SIN.pe_box_max} · 고유 PE-박스 +${pe}`];
     if (!interrupted && result === "good") {
@@ -512,7 +514,7 @@ export default class FacilityScene extends Phaser.Scene {
     }
     if ((me || who.isGuest) && !interrupted && obsLevel(a, ONE_SIN) >= 1 && Math.random() < ONE_SIN.ego.gift.chance) {
       const had = e.gift; e.gift = "penitence";
-      if (!had) { lines.push(`<span class="amber">E.G.O GIFT '${GIFTS.penitence.name}' 획득!</span>`); this.sfx("extract"); if (me) this.refreshLook(); else who.relook(); }
+      if (!had) { lines.push(`<span class="amber">E.G.O GIFT '${GIFTS.penitence.name}' 획득!</span>`); this.sfx("extract"); if (me) this.refreshLook(); else who.relook(); this.statsChanged(who); }
     }
     if (melt && this.meltdown.active) {
       if (!interrupted) {
@@ -524,7 +526,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.sfx(`result_${result}`, "sfx", me ? 1 : 0.6);
     if (me || this.inRoomOrNear()) this.ui.result(lines.join("<br>"), me ? 3600 : 2400);
     if (who.isGuest) this.net?.send(who.peer, { t: "result", html: lines.join("<br>") });
-    this.ui.log(`${nm}${w.ko} 작업 ${RESULT_KO[result]} · PE ${pe} · ${STATS.find((x) => x.id === w.stat).ko} 성장 +${gain} (퇴근 시 적용)`, result);
+    this.ui.log(`${nm}${w.ko} 작업 ${RESULT_KO[result]} · PE ${pe} · ${STATS.find((x) => x.id === w.stat).ko} +${gain}`, result);
     if (this.dayEnergy >= this.quota() && before < this.quota()) this.ui.log("에너지 목표 달성! 관제실 단말기에서 업무를 종료할 수 있습니다.", "good");
     this.drawGauge(null);
     this.workInfo = null;
@@ -636,7 +638,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   startPanic() {
-    const type = panicType(this.G.employee), lv = employeeLevel(this.G.employee.stats), now = this.time.now;
+    const type = panicType(this.G.employee), lv = lvOf(this.G.employee), now = this.time.now;
     this.state.panic = { type, lv, dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + Phaser.Math.Between(30000, 60000), recoverAt: this.settings.soloPanicRecover ? now + 20000 : Infinity };
     this.emp.setTexture("emp_panic");
@@ -808,6 +810,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.G.lob -= cost;
     m.stats[statId] = LEVEL_MIN[idx + 1];
     if (who === "me") { m.hp = maxHp(m); m.sp = maxSp(m); }
+    this.statsChanged(who === "me" ? "me" : (this.agentOf(who) || this.guestByChar?.(String(who).slice(2)) || null), m);
     this.sfx("pe_success", "ui");
     this.ui.log(`${m.name}: ${STATS.find((x) => x.id === statId).ko} ${rankOf(m.stats[statId])} 달성 (LOB −${cost})`, "amber");
     this.save(); this.ui.renderHud();
@@ -822,6 +825,39 @@ export default class FacilityScene extends Phaser.Scene {
     this.refreshStaff(); this.save(); this.ui.renderHud();
   }
   staffURL(m, scale = 4) { return previewURL(m.look, "standard", null, scale); }
+  // ================= stats / looks =================
+  // Called whenever base stats, a GIFT or an effect changes: re-rank, cap HP/SP, and announce rank/level changes.
+  statsChanged(who, mIn) {
+    const me = who === "me", m = mIn || (me ? this.G.employee : who?.m);
+    if (!m) return;
+    const ranks = ranksOf(m), lv = lvOf(m), prev = this._rankMemo?.get(m);
+    (this._rankMemo ||= new WeakMap()).set(m, { ranks, lv });
+    if (me) { m.hp = Math.min(m.hp, maxHp(m)); m.sp = Math.min(m.sp, maxSp(m)); }
+    else if (who) { who.hp = Math.min(who.hp, maxHp(m)); who.sp = Math.min(who.sp, maxSp(m)); }
+    if (prev) {
+      const nm = me ? "" : `${m.name}: `;
+      ranks.forEach((r, i) => { if (r !== prev.ranks[i]) this.ui.log(`${nm}${STATS[i].ko} ${RANKS[prev.ranks[i]]} → ${RANKS[r]} ${r > prev.ranks[i] ? "상승" : "하락"}`, r > prev.ranks[i] ? "amber" : "bad"); });
+      if (lv !== prev.lv) { this.ui.log(`${nm}직원 등급 ${RANKS[prev.lv - 1]} → ${RANKS[lv - 1]} ${lv > prev.lv ? "상승!" : "하락"}`, lv > prev.lv ? "amber" : "bad"); if (me && lv > prev.lv) this.sfx("extract", "sfx", 0.6); }
+    }
+    this.ui.renderHud();
+  }
+  memoRanks() { // baseline for change announcements
+    this._rankMemo = new WeakMap();
+    for (const m of [this.G.employee, ...this.G.staff, ...Object.values(this.G.guests || {})]) this._rankMemo.set(m, { ranks: ranksOf(m), lv: lvOf(m) });
+  }
+  // appearance and name are free to change at any time
+  setLook(who, look, name) {
+    if (this.isClient) return who === "me" ? this.cmd("look", { look, name }) : this.hostOnly();
+    const clean = (s) => String(s ?? "").replace(/[<>&"'`]/g, "").slice(0, 12);
+    const m = this.memberOf(who); if (!m) return;
+    m.look = { ...look }; if (clean(name)) m.name = clean(name);
+    if (who === "me") this.refreshLook();
+    else if (String(who).startsWith("g:")) this.guestByChar?.(String(who).slice(2))?.relook();
+    else this.agentOf(who)?.relook();
+    this._rosterSig = null;
+    this.save(); this.ui.renderHud();
+  }
+
   // ================= NPC agents =================
   refreshStaff() {
     (this.npcs || []).forEach((a) => a.destroy());

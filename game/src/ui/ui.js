@@ -3,7 +3,7 @@ import ONE_SIN from "../data/one_sin.json";
 import {
   STATS, WORKS, PREF_KO, RESULT_KO, WEAPONS, SUITS, GIFTS, RANKS, rankOf, rankNum, employeeLevel, maxHp, maxSp,
   successRate, tickMs, obsLevel, infoSections, PANIC, reqText, meetsReq, moveSpeed, attackCd,
-  rankIndex, levelUpCost, DEPT_MAX, HIRE_COST, CUSTOM_COST, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, lobBase,
+  rankIndex, levelUpCost, eff, lvOf, statMods, DEPT_MAX, HIRE_COST, CUSTOM_COST, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, lobBase,
 } from "../game/rules.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
@@ -38,10 +38,10 @@ export default class UI {
   // ---------- HUD ----------
   renderHud() {
     const G = this.s.G; if (!G) return;
-    const e = G.employee, lv = employeeLevel(e.stats), hpM = maxHp(e), spM = maxSp(e);
+    const e = G.employee, lv = lvOf(e), hpM = maxHp(e), spM = maxSp(e), ef = eff(e);
     $("card").innerHTML = `
       <div class="row"><span class="nm">${esc(e.name)}</span><span class="sp"></span><span class="lv">직원 등급 ${RANKS[lv - 1]}</span></div>
-      <div class="stats">${STATS.map((s) => `<div title="${s.sub}"><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(e.stats[s.id])}</b></div>`).join("")}</div>
+      <div class="stats">${STATS.map((s) => `<div title="${s.sub}"><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(ef[s.id])}</b></div>`).join("")}</div>
       <div class="barRow"><span class="dim">HP</span><div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div><span class="small9">${Math.ceil(e.hp)}/${hpM}</span></div>
       <div class="barRow"><span class="dim">SP</span><div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div><span class="small9">${Math.ceil(e.sp)}/${spM}</span></div>
       <div class="equip small9"><div><span class="dim">Weapon</span><b>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</b></div>
@@ -164,6 +164,7 @@ export default class UI {
         return;
       case "roomClose": s.closeRoom(); return this.openMulti();
       case "copyCode": try { navigator.clipboard.writeText(s.net?.code || ""); d.done = 1; } catch { /* refused */ } return;
+      case "look": return this.openLook(d.who);
       case "resetKeys": s.settings.keys = { ...DEFAULT_KEYS }; s.applySettings(); return this.openSettings("keys");
     }
   }
@@ -270,25 +271,26 @@ export default class UI {
     this.open(`<h2>장비</h2>
       <h3>E.G.O Weapon</h3><table class="t"><tr><th>이름</th><th>피해</th><th>조건</th><th></th></tr>${wList.map((id) => row("weapon", id, WEAPONS[id], `${dmg(WEAPONS[id].type)} ${WEAPONS[id].dmg.join("~")}`)).join("")}</table>
       <h3>E.G.O Suit</h3><table class="t"><tr><th>이름</th><th>R · W · B · P</th><th>조건</th><th></th></tr>${sList.map((id) => row("suit", id, SUITS[id], Object.values(SUITS[id].resist).join(" · "))).join("")}</table>
-      <h3>E.G.O GIFT</h3><div class="small9">${e.gift ? `${GIFTS[e.gift].name} (${GIFTS[e.gift].slot}) — 정신력 +${GIFTS[e.gift].sp}, 관련 환상체 작업 성공률 +${GIFTS[e.gift].abnoRate * 100}%` : '<span class="dim">없음 — 관찰 레벨 I 이상인 환상체 작업을 마칠 때 확률로 얻습니다.</span>'}</div>
+      <h3>E.G.O GIFT</h3><div class="small9">${e.gift ? `${GIFTS[e.gift].name} (${GIFTS[e.gift].slot}) — ${Object.entries(GIFTS[e.gift].stats || {}).map(([k, v]) => `${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}`).join(", ")}, 관련 환상체 작업 성공률 +${GIFTS[e.gift].abnoRate * 100}%` : '<span class="dim">없음 — 관찰 레벨 I 이상인 환상체 작업을 마칠 때 확률로 얻습니다.</span>'}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="close">닫기</button></div>`);
   }
 
   // ---------- employee info ----------
   openEmployee() {
-    const G = this.s.G, e = G.employee, lv = employeeLevel(e.stats);
+    const G = this.s.G, e = G.employee, lv = lvOf(e), ef = eff(e);
     const rows = STATS.map((s) => {
-      const pend = G.pendingGains[s.id] || 0;
-      return `<tr><th style="color:${s.color}">${s.ko}</th><td>${rankOf(e.stats[s.id])}</td><td>${Math.floor(e.stats[s.id])}</td><td class="small9 dim">${s.sub}</td><td class="good">${pend ? `+${pend.toFixed(1)}` : ""}</td></tr>`;
+      const pend = G.pendingGains[s.id] || 0, mod = statMods(e, s.id);
+      return `<tr><th style="color:${s.color}">${s.ko}</th><td>${rankOf(ef[s.id])}</td><td>${Math.floor(ef[s.id])}${mod ? ` <span class="small9 ${mod > 0 ? "good" : "bad"}">(${mod > 0 ? "+" : ""}${mod})</span>` : ""}</td><td class="small9 dim">${s.sub}</td><td class="good">${pend ? `+${pend.toFixed(1)}` : ""}</td></tr>`;
     }).join("");
     const suit = SUITS[e.suit];
     this.open(`<h2>직원 정보</h2>
       <div class="abnoHead"><img src="${this.s.lookURL()}" alt=""><div><div style="font-size:15px">${esc(e.name)}</div><div class="amber">직원 등급 ${RANKS[lv - 1]}</div></div></div>
-      <h3>덕목</h3><table class="t"><tr><th></th><th>등급</th><th>수치</th><th>영향</th><th>오늘 성장(퇴근 시 적용)</th></tr>${rows}</table>
+      <h3>덕목</h3><table class="t"><tr><th></th><th>등급</th><th>수치 (보정)</th><th>영향</th><th>오늘 성장</th></tr>${rows}</table>
+      <div class="small9 dim">작업으로 오른 능력치는 바로 반영됩니다. E.G.O GIFT나 효과의 보정이 붙으면 그만큼 등급이 오르거나 내려갑니다.</div>
       <h3>세부 능력치</h3><table class="t">
         <tr><th>최대 HP</th><td>${maxHp(e)}</td><th>최대 SP</th><td>${maxSp(e)}</td></tr>
-        <tr><th>작업 성공률</th><td>+${(e.stats.temperance * 0.2).toFixed(1)}%</td><th>작업 속도</th><td>+${Math.floor(e.stats.temperance)}%</td></tr>
-        <tr><th>공격 간격</th><td>${(attackCd(e) / 1000).toFixed(2)}초</td><th>이동 속도</th><td>${(40 + e.stats.justice * 0.4).toFixed(1)}</td></tr></table>
+        <tr><th>작업 성공률</th><td>+${(ef.temperance * 0.2).toFixed(1)}%</td><th>작업 속도</th><td>+${Math.floor(ef.temperance)}%</td></tr>
+        <tr><th>공격 간격</th><td>${(attackCd(e) / 1000).toFixed(2)}초</td><th>이동 속도</th><td>${(40 + ef.justice * 0.4).toFixed(1)}</td></tr></table>
       <h3>장비</h3><table class="t"><tr><th>Weapon</th><td>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</td></tr>
         <tr><th>Suit</th><td>${suit.name} · ${Object.entries(suit.resist).map(([k, v]) => `${k[0]} ${v}`).join(" · ")}</td></tr>
         <tr><th>GIFT</th><td>${e.gift ? GIFTS[e.gift].name : "없음"}</td></tr></table>
@@ -323,12 +325,12 @@ export default class UI {
 
   openStaff() {
     const s = this.s, G = s.G, e = G.employee, dep = s.isDeployment();
-    const me = `<div class="staffRow"><img src="${s.lookURL()}" alt=""><div><div>${esc(e.name)} <span class="small9 amber">나 · 직원 등급 ${RANKS[employeeLevel(e.stats) - 1]}</span></div>
-        <div class="ranks">${this.ranksHtml(e.stats)}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div></div>
-        <div class="col"><button class="btn small" data-act="upg" data-who="me">능력치 조정</button></div></div>`;
-    const rows = G.staff.map((m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)} <span class="small9 dim">직원 등급 ${RANKS[employeeLevel(m.stats) - 1]} · ${m.hiredDay}일차 입사</span></div>
-        <div class="ranks">${this.ranksHtml(m.stats)}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div></div>
-        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`).join("");
+    const me = `<div class="staffRow"><img src="${s.lookURL()}" alt=""><div><div>${esc(e.name)} <span class="small9 amber">나 · 직원 등급 ${RANKS[lvOf(e) - 1]}</span></div>
+        <div class="ranks">${this.ranksHtml(eff(e))}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div></div>
+        <div class="col"><button class="btn small" data-act="upg" data-who="me">능력치 조정</button><button class="btn small" data-act="look" data-who="me">외형</button></div></div>`;
+    const rows = G.staff.map((m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
+        <div class="ranks">${this.ranksHtml(eff(m))}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div></div>
+        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button><button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`).join("");
     const empty = Math.max(0, DEPT_MAX - 1 - G.staff.length);
     this.open(`<h2>인사 관리</h2>
       <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · ${dep ? '<span class="amber">배치 단계</span>' : "업무 중 (조정 불가)"}</div>
@@ -348,7 +350,7 @@ export default class UI {
         ${cost == null ? '<span class="small9 dim">최대</span>' : `<button class="btn small" data-act="upg" data-who="${who}" data-stat="${x.id}" ${dep && G.lob >= cost ? "" : "disabled"}>${RANKS[idx + 1]}로 올리기 (${cost} LOB)</button>`}`;
     }).join("");
     this.open(`<h2>능력치 조정 — ${esc(m.name)}</h2>
-      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 직원 등급 ${RANKS[employeeLevel(m.stats) - 1]} · 레벨을 올리면 수치가 그 등급의 최소값이 됩니다. 정의는 비용 3배.</div>
+      <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 직원 등급 ${RANKS[lvOf(m) - 1]} · 기본 능력치 레벨을 올리면 수치가 그 등급의 최소값이 됩니다. 정의는 비용 3배.</div>
       ${dep ? "" : '<div class="small9 bad">업무 중에는 조정할 수 없습니다 (다음 날 배치 단계).</div>'}
       <div class="lvGrid" style="margin-top:8px">${rows}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="staff">뒤로</button></div>`);
@@ -373,7 +375,7 @@ export default class UI {
         <div class="col">
           <div class="row"><img class="bigPrev" src="${previewURL(h.look, "standard", null, 8)}" alt=""><div class="col sp">
             <button class="btn small" id="hNew">다른 지원자</button>
-            <label class="check"><input id="hCustom" type="checkbox" ${h.custom ? "checked" : ""}><span>외형·이름 직접 정하기 (+${CUSTOM_COST} LOB)</span></label>
+            <label class="check"><input id="hCustom" type="checkbox" ${h.custom ? "checked" : ""}><span>외형·이름 직접 정하기 (무료)</span></label>
             ${h.custom ? `<label>이름<input id="hName" type="text" maxlength="12" value="${esc(h.name)}" placeholder="무작위"></label>` : '<span class="small9 dim">이름은 무작위로 정해집니다</span>'}</div></div>
           ${h.custom ? `<div>머리 모양</div>${choices("hair", HAIR_STYLES)}<div>머리 색</div>${swatches("hairColor", HAIR_COLORS)}<div>피부</div>${swatches("skin", SKIN_TONES)}<div>눈</div>${choices("eyes", EYE_TYPES)}${swatches("eyeColor", EYE_COLORS)}<div>입</div>${choices("mouth", MOUTHS)}` : ""}
         </div>
@@ -391,6 +393,33 @@ export default class UI {
     $("hNew").onclick = () => { this.click(); keepName(); h.look = randomLook(); this.openHire(); };
     $("hCustom").onchange = (ev) => { keepName(); h.custom = ev.target.checked; this.openHire(); };
     const hn = $("hName"); if (hn) hn.oninput = () => keepName();
+  }
+
+  // free appearance / name change for me or a colleague
+  openLook(who) {
+    const s = this.s, m = s.memberOf(who); if (!m) return this.openStaff();
+    const st = this._look && this._look.who === who ? this._look : (this._look = { who, look: { ...m.look }, name: m.name });
+    const choices = (key, list) => `<div class="choices">${list.map((o) => `<button class="btn small ${st.look[key] === o.id ? "on" : ""}" data-lk="${key}" data-v="${o.id}">${o.ko}</button>`).join("")}</div>`;
+    const swatches = (key, list) => `<div class="sw">${list.map((c) => `<button class="swatch ${st.look[key] === c ? "on" : ""}" data-lk="${key}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`;
+    this.open(`<h2>외형 변경 — ${esc(m.name)}</h2><div class="small9 dim">외형과 이름은 언제든 무료로 바꿀 수 있습니다.</div>
+      <div class="create" style="margin-top:8px"><div class="col">
+        <div class="row"><img class="bigPrev" src="${previewURL(st.look, m.suit || "standard", m.gift, 8)}" alt=""><div class="col sp">
+          <label>이름<input id="lName" type="text" maxlength="12" value="${esc(st.name)}"></label><button class="btn small" id="lRand">무작위</button></div></div>
+        <div>머리 모양</div>${choices("hair", HAIR_STYLES)}<div>머리 색</div>${swatches("hairColor", HAIR_COLORS)}</div>
+        <div class="col"><div>피부</div>${swatches("skin", SKIN_TONES)}<div>눈</div>${choices("eyes", EYE_TYPES)}${swatches("eyeColor", EYE_COLORS)}<div>입</div>${choices("mouth", MOUTHS)}
+        <label class="check"><input id="lBlush" type="checkbox" ${st.look.blush ? "checked" : ""}><span>볼터치</span></label>
+        <button class="btn wide" id="lSave">저장</button><button class="btn wide" id="lCancel">취소</button></div></div>`, { wide: true });
+    const box = $("modalBox"), keep = () => { st.name = $("lName").value; };
+    box.querySelectorAll("[data-lk]").forEach((b) => b.onclick = () => { this.click(); keep(); st.look[b.dataset.lk] = b.dataset.v; this.openLook(who); });
+    $("lRand").onclick = () => { this.click(); keep(); st.look = randomLook(); this.openLook(who); };
+    $("lBlush").onchange = (e) => { keep(); st.look.blush = e.target.checked; this.openLook(who); };
+    $("lCancel").onclick = () => { this.click(); this._look = null; this.openStaff(); };
+    $("lSave").onclick = () => {
+      this.click(); keep(); const name = st.name.trim();
+      s.setLook(who, st.look, name);
+      if (s.isClient && who === "me") { Object.assign(m, { look: { ...st.look }, name: name || m.name }); if (s.myChar) { s.myChar.look = { ...st.look }; if (name) s.myChar.name = name; saveGuestChar(s.myChar); } s.refreshLook(); }
+      this._look = null; this.openStaff();
+    };
   }
 
   // ---------- pause / settings ----------
@@ -459,7 +488,7 @@ export default class UI {
         <tr><th>획득</th><td class="lobTag">+${sum.lob.gained} LOB</td><th>보유</th><td class="lobTag">${sum.lob.total} LOB</td></tr></table>
       ${sum.dead?.length ? `<div class="small9 bad">사망: ${sum.dead.map(esc).join(", ")} — 다시 돌아오지 않습니다.</div>` : ""}
       <div class="small9 dim">다음 날 업무 시작 전(배치 단계)에 관제실 단말기에서 직원 고용·능력치 조정에 쓸 수 있습니다.</div>
-      <h3>스탯 성장 (오늘 작업분 적용)</h3>${gains ? `<table class="t"><tr><th>덕목</th><th>수치</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
+      <h3>오늘의 성장</h3>${gains ? `<table class="t"><tr><th>덕목</th><th>수치</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
       <h3>환상체 추출 투표</h3><div class="small9 dim">다음 환상체 후보는 아직 준비 중입니다. 후보가 추가되면 참가자 전원이 투표해 다음 날 들어올 환상체를 정합니다.</div>
       <div class="row" style="margin-top:10px"><span class="sp"></span>${opts.wait ? `<span class="small9 dim">호스트가 ${sum.day + 1}일차를 시작하면 이어집니다…</span>` : `<button class="btn" data-act="nextDay">${sum.day + 1}일차 출근</button>`}</div>`, { dismissable: false });
   }

@@ -2,7 +2,7 @@
 // The scene owns the shared work/meltdown logic; an Agent only moves, decides and holds its HP/SP.
 import Phaser from "phaser";
 import { drawEmployee } from "../game/sprites.js";
-import { maxHp, maxSp, moveSpeed, attackCd, panicType, employeeLevel, damageTaken, WEAPONS } from "../game/rules.js";
+import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS } from "../game/rules.js";
 
 export const T = 16;
 const P = (x, y) => ({ x: x * T, y: y * T });
@@ -72,12 +72,22 @@ export class Agent {
     this.swingT = -1;
   }
   texKey() { return `npc_${this.m.id}`; }
+  relook() {
+    if (this.state === "gone") return;
+    for (const st of ["normal", "panic", "dead"]) {
+      const k = `${this.key}_${st}`;
+      if (this.s.textures.exists(k)) this.s.textures.remove(k);
+      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit || "standard", this.m.gift || null, st));
+    }
+    this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
+    this.wpn.setTexture(WEAPONS[this.m.weapon || "baton"].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
+  }
   destroy() { this.work?.ev?.remove(); this.work = null; this.state = "gone"; this.img.destroy(); this.wpn.destroy(); this.mark.destroy(); this.bars.destroy(); }
   get name() { return this.m.name; }
   get alive() { return this.state !== "dead"; }
   get busy() { return this.state === "work" || this.state === "panic" || this.state === "dead" || this.task; }
   area() { return areaOf(this); }
-  speed() { return moveSpeed(this.m) * (this.panic?.type === "temperance" ? 1 + employeeLevel(this.m.stats) * 0.1 : 1); }
+  speed() { return moveSpeed(this.m) * (this.panic?.type === "temperance" ? 1 + lvOf(this.m) * 0.1 : 1); }
 
   go(target, onArrive, direct = false) {
     this.path = direct ? [target] : pathTo(this, target, this.s.workSpot);
@@ -108,7 +118,7 @@ export class Agent {
 
   startPanic() {
     const type = panicType(this.m), now = this.s.time.now;
-    this.panic = { type, lv: employeeLevel(this.m.stats), dir: new Phaser.Math.Vector2(), next: 0, start: now,
+    this.panic = { type, lv: lvOf(this.m), dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 3000 };
     this.task = null;
     if (this.state === "work") this.s.npcWorkInterrupted(this);

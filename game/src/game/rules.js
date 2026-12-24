@@ -27,7 +27,7 @@ export const SUITS = {
                special: "RED·BLACK 피해를 받을 때 5% 확률로 정신력 10 회복" },
 };
 export const GIFTS = {
-  penitence: { name: "참회", slot: "모자", sp: 2, abnoRate: 0.10, abno: "one_sin" },
+  penitence: { name: "참회", slot: "모자", stats: { prudence: 2 }, abnoRate: 0.10, abno: "one_sin" },
 };
 
 export function rankIndex(v) {
@@ -36,17 +36,31 @@ export function rankIndex(v) {
 export const rankOf = (v) => RANKS[rankIndex(v)];
 export const rankNum = (v) => Math.min(5, rankIndex(v) + 1); // EX counts as 5
 
+// Effective virtues = base (grown by work / LOB) + E.G.O GIFT bonuses + temporary effects (emp.effects: [{stat, v, src}]).
+// Ranks, agent level and every derived value use these, so a GIFT or an effect can raise or lower a level on the spot.
+export function eff(emp) {
+  const o = { ...emp.stats };
+  const g = emp.gift && GIFTS[emp.gift];
+  if (g?.stats) for (const [k, v] of Object.entries(g.stats)) o[k] += v;
+  for (const fx of emp.effects || []) o[fx.stat] = (o[fx.stat] || 0) + fx.v;
+  for (const k of Object.keys(o)) o[k] = Math.max(1, Math.min(130, o[k]));
+  return o;
+}
+export function statMods(emp, id) { return eff(emp)[id] - emp.stats[id]; }
+export const lvOf = (emp) => employeeLevel(eff(emp));
+export const ranksOf = (emp) => { const e = eff(emp); return STATS.map((s) => rankIndex(e[s.id])); };
+
 // Agent level from the sum of virtue levels: 4→I, 6→II, 9→III, 12→IV, 16→V
 export function employeeLevel(stats) {
   const sum = STATS.reduce((s, k) => s + rankNum(stats[k.id]), 0);
   return sum >= 16 ? 5 : sum >= 12 ? 4 : sum >= 9 ? 3 : sum >= 6 ? 2 : 1;
 }
 
-export function maxHp(emp) { return Math.floor(emp.stats.fortitude); }
-export function maxSp(emp) { return Math.floor(emp.stats.prudence) + (emp.gift ? GIFTS[emp.gift].sp : 0); }
+export function maxHp(emp) { return Math.floor(eff(emp).fortitude); }
+export function maxSp(emp) { return Math.floor(eff(emp).prudence); }
 
 export function meetsReq(emp, req = {}) {
-  return Object.entries(req).every(([stat, lv]) => rankNum(emp.stats[stat]) >= lv);
+  const e = eff(emp); return Object.entries(req).every(([stat, lv]) => rankNum(e[stat]) >= lv);
 }
 export function reqText(req = {}) {
   const e = Object.entries(req);
@@ -73,16 +87,16 @@ export function obsBonus(abno, data) {
 
 // success chance of one PE-box (preference % by agent level + 0.2% per Success Rate point + bonuses, cap 95%)
 export function successRate(emp, abno, data, workId) {
-  const lv = employeeLevel(emp.stats);
+  const ef = eff(emp), lv = employeeLevel(ef);
   const [pref, base] = data.work_preference[workId][lv - 1];
-  let r = base + emp.stats.temperance * 0.002 + obsBonus(abno, data).rate;
+  let r = base + ef.temperance * 0.002 + obsBonus(abno, data).rate;
   if (emp.gift && GIFTS[emp.gift].abno === data.id) r += GIFTS[emp.gift].abnoRate;
   return { rate: Math.max(0, Math.min(0.95, r)), pref, base };
 }
 
 // ms per box: base box speed × (1 + Work Speed% ) where Work Speed = temperance + observation bonus
 export function tickMs(emp, abno, data) {
-  const ws = emp.stats.temperance + obsBonus(abno, data).speed;
+  const ws = eff(emp).temperance + obsBonus(abno, data).speed;
   return Math.round(1000 / (data.box_speed * (1 + ws / 100)));
 }
 
@@ -106,9 +120,9 @@ export function damageTaken(emp, type, amount, attackerRisk = "ZAYIN") {
 }
 
 // movement: original base 40 + 0.4 per Movement Speed point (scaled to this map's pixels)
-export function moveSpeed(emp) { return (40 + emp.stats.justice * 0.4) * 1.25; }
+export function moveSpeed(emp) { return (40 + eff(emp).justice * 0.4) * 1.25; }
 // attack interval: weapon base / (1 + 0.87% per Attack Speed point)
-export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon].baseCd / (1 + emp.stats.justice * 0.0087)); }
+export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon || "baton"].baseCd / (1 + eff(emp).justice * 0.0087)); }
 
 export const PANIC = {
   fortitude:  { ko: "살인", desc: "공격 속도가 빨라지고 주변을 마구 공격한다." },
@@ -117,7 +131,7 @@ export const PANIC = {
   justice:    { ko: "격리실 개방", desc: "격리실로 달려가 문을 부수려 한다." },
 };
 export function panicType(emp) {
-  return STATS.map((s) => s.id).reduce((a, b) => (rankNum(emp.stats[b]) > rankNum(emp.stats[a]) ? b : a), "fortitude");
+  const e = eff(emp); return STATS.map((s) => s.id).reduce((a, b) => (rankNum(e[b]) > rankNum(e[a]) ? b : a), "fortitude");
 }
 
 export function quotaFor(day) { return 20 + (day - 1) * 10; }
@@ -139,7 +153,7 @@ export function dayGrade(alivePct) {
 export const BREACH_PENALTY = { ZAYIN: 0, TETH: 1, HE: 3, WAW: 5, ALEPH: Infinity };
 
 // ---------------- hiring / stat levels (original numbers, wiki "Hiring") ----------------
-export const HIRE_COST = 1, CUSTOM_COST = 1, DEPT_MAX = 5;
+export const HIRE_COST = 1, CUSTOM_COST = 0, DEPT_MAX = 5;   // customisation is free (fan rule; original +1)
 export const LEVEL_MIN = [0, 30, 45, 65, 85, 100];            // value at which each level (I..EX) starts
 const LEVEL_COST = [0, 1, 2, 3, 4, 6];                        // LOB to go up into level II..EX
 export function levelUpCost(statId, curRankIdx) {             // cost to raise from rank index curRankIdx to the next

@@ -110,6 +110,7 @@ export const hostMethods = {
       case "equip": return this.equip(a.slot, a.id, key);
       case "order": return this.orderNpc(a.id, a.workId);
       case "upg": return this.upgradeStat(key, a.statId);
+      case "look": if (a.look && typeof a.look === "object") this.setLook(key, a.look, a.name); return;
       case "tryEnd":
         if (this.dayEnergy >= this.quota() && this.started) { this.ui.forceClose(); this.ui.log(`${ga.name} 직원이 업무를 종료했다.`, "amber"); this.endDay(); }
         else this.net.send(ga.peer, { t: "log", m: `에너지 목표 미달 (${this.dayEnergy}/${this.quota()}).`, c: "bad" });
@@ -172,8 +173,8 @@ export const hostMethods = {
   },
   guestsDayEnd(lobSum, deadNames) {
     for (const ga of this.guestMap?.values() || []) {
-      const m = ga.m, before = { ...m.stats }, gains = { ...(m.pending || {}) };
-      for (const [k, v] of Object.entries(gains)) m.stats[k] = Math.min(100, m.stats[k] + v);
+      const m = ga.m, gains = { ...(m.pending || {}) };
+      const before = Object.fromEntries(Object.entries(m.stats).map(([k, v]) => [k, v - (gains[k] || 0)]));
       m.pending = {}; m.dead = false;
       this.net.send(ga.peer, { t: "dayEnd", sum: { day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...m.stats }, lob: lobSum, dead: deadNames }, me: { stats: m.stats, weapon: m.weapon, suit: m.suit, gift: m.gift } });
     }
