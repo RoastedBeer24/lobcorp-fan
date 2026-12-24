@@ -1,0 +1,19 @@
+// Shared scene constants
+export const REGEN_MS = 15000, REGEN_AMOUNT = 6;    // original: heals 6 HP/SP when the gauge fills
+export const MELTDOWN_MS = 60000;                   // original: 60 s before the meltdown resolves
+export const LOCKDOWN_MS = 30000;                   // fan rule: a failed meltdown locks a unit without a Qliphoth counter
+export const AUTO_DELAY = 7000;                     // NPCs wait this long after a unit frees up, so players get first pick
+export const HEART_MIN_MS = 30000;                  // original: returning The Heart of Aspiration before 30 s → murder panic
+export const SFX = ["ui_click", "work_start", "pe_success", "pe_fail", "result_good", "result_normal", "result_bad", "swing", "panic", "day_start", "extract"];
+export const inRect = (p, r) => p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2;
+export const ROMAN = ["", "I", "II", "III", "IV", "V"];
+// PixelFX sprite sheets (assets/fx/impacts/*.js rendered with vendor/pixelfx): frames, frame size, pivot
+export const FXDEF = { telegraph: [19, 40, 24, 20, 12], slam: [16, 48, 32, 24, 18], calm: [16, 24, 28, 12, 20], suppress: [28, 44, 64, 22, 40], hit: [9, 24, 22, 11, 10], run: [15, 22, 20, 14, 17], fear: [19, 18, 16, 9, 15], lift: [16, 22, 34, 11, 30] };
+// effects with several coloured variants: sheet key fx_<name>_<variant>
+export const FX_VARIANTS = { hit: ["RED", "WHITE", "BLACK", "PALE"], fear: ["1", "2", "3", "4"] };
+// looping panic aura per panic type (status/lc-panic): [frames, w, h, ox, oy]
+export const PANIC_FX = { frames: 18, w: 24, h: 18, ox: 12, oy: 16, types: ["fortitude", "prudence", "temperance", "justice"] };   // run: moves/lc-run-dust
+export const HIT_TYPES = ["RED", "WHITE", "BLACK", "PALE"];
+export const AURAS = ["blue", "sky", "orange", "red"];   // Crumbling Armor piece: 북돋아진 용기 → 무모해진 용기 (PixelFX status/lc-aura)
+
+export const fxKeys = (n) => FX_VARIANTS[n] ? FX_VARIANTS[n].map((v) => `fx_${n}_${v}`) : [`fx_${n}`];

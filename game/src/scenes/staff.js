@@ -1,7 +1,7 @@
 // NPC employees: walking, working on the abnormality, panicking, suppressing panicked colleagues.
 // The scene owns the shared work/meltdown logic; an Agent only moves, decides and holds its HP/SP.
 import Phaser from "phaser";
-import { drawEmployee } from "../game/sprites.js";
+import { buildEmpTextures, empFrame, drawEmployee } from "../game/sprites.js";
 import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS } from "../game/rules.js";
 
 import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS } from "./layout.js";
@@ -21,11 +21,7 @@ export class Agent {
     this.path = []; this.onArrive = null;
     this.panic = null; this.lastSwing = 0; this.nextThink = 0; this.lastWork = 0;
     this.key = this.texKey();
-    for (const st of ["normal", "panic", "dead"]) {
-      const k = `${this.key}_${st}`;
-      if (scene.textures.exists(k)) scene.textures.remove(k); // ids can repeat after a day retry
-      scene.textures.addCanvas(k, drawEmployee(m.look, m.suit || "standard", m.gifts || null, st, m.armorStage || 0));
-    }
+    buildEmpTextures(scene.textures, this.key, m);   // ids can repeat after a day retry: rebuilt each time
     this.img = scene.add.image(this.x, this.y, `${this.key}_normal`).setOrigin(0.5, 1);
     this.wpn = scene.add.image(this.x, this.y, WEAPONS[m.weapon].sprite).setOrigin(0.5, m.weapon === "penitence" ? 0.9 : 0.85);
     this.mark = scene.add.text(0, 0, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#e8574a", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5, 1).setDepth(10002);
@@ -35,11 +31,7 @@ export class Agent {
   texKey() { return `npc_${this.m.id}`; }
   relook() {
     if (this.state === "gone") return;
-    for (const st of ["normal", "panic", "dead"]) {
-      const k = `${this.key}_${st}`;
-      if (this.s.textures.exists(k)) this.s.textures.remove(k);
-      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit || "standard", this.m.gifts || null, st, this.m.armorStage || 0));
-    }
+    buildEmpTextures(this.s.textures, this.key, this.m);
     this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
     this.wpn.setTexture(WEAPONS[this.m.weapon || "baton"].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
   }
@@ -48,7 +40,7 @@ export class Agent {
   get alive() { return this.state !== "dead"; }
   get busy() { return this.state === "work" || this.state === "panic" || this.state === "dead" || this.task; }
   area() { return areaOf(this); }
-  speed() { return moveSpeed(this.m) * (this.panic?.type === "temperance" ? 1 + lvOf(this.m) * 0.1 : 1); }
+  speed() { return moveSpeed(this.m) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
 
   go(target, onArrive, direct = false) {
     // another floor (합동 지휘 work, or going home afterwards): walk to the nearer elevator, ride it, then go on
@@ -98,7 +90,8 @@ export class Agent {
   startPanic(forceType) {
     const type = forceType || panicType(this.m), now = this.s.time.now;
     this.panic = { type, lv: lvOf(this.m), dir: new Phaser.Math.Vector2(), next: 0, start: now,
-      suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 3000 };
+      suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 1000 };
+    if (this.task?.kind === "corpse") { this.task.c.claimed = null; if (this.s.carrierOf?.(this)) this.s.dropCorpse(this); }
     this.task = null;
     if (this.state === "work") this.s.npcWorkInterrupted(this);
     this.task = null;
@@ -164,6 +157,9 @@ export class Agent {
     const target = this.s.panickedNear(this);
     if (target && (this.s.healsSp(this.m) || this.s.hostilePanic(target))) this.task = { kind: "suppress", target };
     else if (this.m.auto !== false && this.hp > maxHp(this.m) * 0.4) { const br = this.s.breacherFor?.(this); if (br) this.task = { kind: "fight", target: br, repath: 0 }; }
+    if (!this.task && this.m.auto !== false) { const c = this.s.corpseFor?.(this); if (c) return this.takeCorpse(c); }
+    // worn out: back to the main room (regenerator) to recover
+    if (!this.task && (this.sp < maxSp(this.m) * 0.5 || this.hp < maxHp(this.m) * 0.5) && !this.area().startsWith("main") && !this.path.length) this.goHome();
     if (this.task?.kind === "suppress") this.doSuppress(time);
   }
   // suppress a breaching abnormality: close in and swing; back off to the main room when badly hurt
@@ -178,6 +174,16 @@ export class Agent {
       const spot = { x: br.x - Math.sign(br.x - this.x || 1) * 10, y: br.y };
       this.path = this.s.sameArea(this, br) ? [spot] : pathTo(this, spot);
     }
+  }
+  // carry a colleague's body to the nearest elevator and send it down (fan rule)
+  takeCorpse(c) {
+    const s = this.s; c.claimed = this; this.task = { kind: "corpse", c };
+    this.go({ x: c.x, y: c.y }, () => {
+      if (!this.alive || this.panic || c.carrier || !s.corpses.includes(c)) { c.claimed = null; this.task = null; return this.goHome(); }
+      s.pickCorpse(c, this);
+      const el = s.nearestElevator(this);
+      this.go({ x: el.x + (el.side ? -4 : 4), y: el.y }, () => { s.disposeCorpse(this); c.claimed = null; this.task = null; this.goHome(); });
+    });
   }
   doSuppress(time) {
     const tg = this.task.target;
@@ -230,11 +236,14 @@ export class Agent {
   isPanicking() { return !!this.panic; }
 
   draw(time, moving, shake = 0) {
-    if (this.disposed) { this.img.setVisible(false); this.wpn.setVisible(false); this.mark.setText(""); this.bars.clear(); this.aura?.setVisible(false); return; }
+    if (this.disposed) { this.img.setVisible(false); this.wpn.setVisible(false); this.mark.setText(""); this.bars.clear(); this.aura?.setVisible(false); this.panicFx?.setVisible(false); return; }
     const bob = moving ? (Math.floor(time / 170) % 2 ? -1 : 0) : 0;
     const px = Math.round(this.x + shake), py = Math.round(this.y + 3 + bob);
+    const tk = empFrame(this.key, { dead: this.state === "dead", panicType: this.panic?.type, moving, time });
+    if (this.img.texture.key !== tk && this.s.textures.exists(tk)) this.img.setTexture(tk);
     this.img.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.y + 2);
     this.s.syncAura?.(this, this.m, px, py, this.y + 1, this.state !== "dead");
+    this.s.syncPanicFx?.(this, this.state !== "dead" && this.alive !== false ? this.panic?.type : null, px, py, this.y + 3);
     if (this.state === "dead") return;
     // floating baton, quick arc when swinging
     const sp = this.swingT >= 0 ? (time - this.swingT) / 240 : 1;
@@ -264,11 +273,7 @@ export class GuestAgent extends Agent {
   goHome() { this.state = "idle"; this.path = []; }
   relook() {
     if (this.state === "gone") return;
-    for (const st of ["normal", "panic", "dead"]) {
-      const k = `${this.key}_${st}`;
-      if (this.s.textures.exists(k)) this.s.textures.remove(k);
-      this.s.textures.addCanvas(k, drawEmployee(this.m.look, this.m.suit, this.m.gifts, st, this.m.armorStage || 0));
-    }
+    buildEmpTextures(this.s.textures, this.key, this.m);
     this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
     this.wpn.setTexture(WEAPONS[this.m.weapon].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
   }

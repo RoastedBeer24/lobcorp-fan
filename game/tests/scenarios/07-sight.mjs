@@ -1,0 +1,22 @@
+// Per-entity sight, hidden UI outside the player's sight, breacher perception.
+import { S, expect, openGame, newGame, setUnits } from "../harness.mjs";
+export default async function ({ browser, url }) {
+  const g = await openGame(browser, { url }); await newGame(g);
+  await setUnits(g, ["spider_bud", "murderer", "armor"]);
+  await g.ev(`(() => { const s=${S}; s.G.lob=30; s.hire({dept:0}); s.npcs.forEach(a=>a.m.auto=false); })()`);
+  expect(await g.ev(`${S}.sightOf(${S}.playerTarget())`) === 128, "employee sight 8 tiles");
+  await g.ev(`${S}.G.employee.effects.push({sub:'sight', v:2, src:'t'}, {sightMul:0.5, src:'t'})`);
+  expect(await g.ev(`${S}.sightOf(${S}.playerTarget())`) === 80, "(8+2)×0.5 tiles");
+  await g.ev(`${S}.G.employee.effects = ${S}.G.employee.effects.filter(x=>x.src!=='t')`);
+  await g.ev(`(() => { const s=${S}; s.player.body.reset(5*16, 4*16); s.units[1].cd = s.time.now + 20000; s.npcs[0].x=14*16; s.npcs[0].y=4*16; })()`); await g.page.waitForTimeout(300);
+  expect(await g.ev(`${S}.units[1].v.sign.alpha`) === 0, "door sign hidden out of sight");
+  expect(await g.ev(`${S}.npcs[0].img.alpha`) === 0, "NPC in another room hidden");
+  await g.ev(`void ${S}.player.body.reset(${S}.units[1].slot.door.x, 10.4*16)`); await g.page.waitForTimeout(300);
+  expect(await g.ev(`${S}.units[1].v.sign.alpha`) === 1, "door sign visible in front of the door");
+  await g.ev(`(() => { const s=${S}; s.player.body.reset(5*16, 4*16); s.npcs[0].x=5*16; s.npcs[0].y=5*16; s.lowerQliphoth(s.units[1], 1, 't'); })()`); await g.page.waitForTimeout(1500);
+  expect(await g.ev(`${S}.sightOf(${S}.breachers[0])`) === 112, "Forsaken Murderer sight 7 tiles");
+  expect(await g.ev(`!${S}.breachers[0].target`), "nobody in its sight → no target");
+  await g.ev(`${S}.breachers[0].hit(1, 'RED', ${S}.npcs[0])`);
+  expect(await g.ev(`${S}.breachers[0].target === ${S}.npcs[0]`), "turns on whoever hits it");
+  await g.ctx.close(); return g.errors;
+}

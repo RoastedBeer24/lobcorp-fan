@@ -1,0 +1,199 @@
+// NPC agents: perception helpers, panic behaviours, NPC work, automatic work, weapon hits.
+// Mixed into FacilityScene (see scenes/mixin.js); `this` is the scene.
+import Phaser from "phaser";
+import { Minigame, pickPhrase, START_PHRASE } from "../../ui/minigame.js";
+import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../../game/save.js";
+import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
+import { Agent } from "../staff.js";
+import { Breacher } from "../breach.js";
+import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
+  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase, canSee, sightPolygon } from "../layout.js";
+import { setSpeed, getSpeed, setBackgroundKeep } from "../../game/clock.js";
+import { employeeSight, abnoSight } from "../../game/sight.js";
+import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../../data/abnos.js";
+import {
+  WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
+  damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
+  STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef,
+} from "../../game/rules.js";
+import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
+
+export class Npc {
+  // ================= NPC agents =================
+  refreshStaff() {
+    (this.npcs || []).forEach((a) => a.destroy());
+    const n = {};   // each NPC idles in its own department's main room
+    this.npcs = this.G.staff.filter((m) => !m.dead).map((m) => { const f = m.dept || 0, i = (n[f] = (n[f] ?? -1) + 1), sp = IDLE_F(f); return new Agent(this, m, sp[i % sp.length]); });
+  }
+  // everyone simulated besides the local player: NPCs and (on a host) remote players
+  agentOf(id) { return (this.npcs || []).find((a) => String(a.id) === String(id)); }
+  playerTarget() {
+    const sc = this;
+    return this._pt || (this._pt = { isPlayer: true, get name() { return sc.G?.employee.name; }, get x() { return sc.player.x; }, get y() { return sc.player.y; }, isPanicking: () => !!sc.state.panic, get alive() { return !sc.state.dead; } });
+  }
+  sameArea(a, b) { return areaOf(a) === areaOf(b); }
+  everyone() { return [this.playerTarget(), ...this.agents.filter((a) => a.alive)]; }
+  panickedNear(ag) {
+    let best = null, bd = 90;
+    for (const o of this.everyone()) {
+      if (o === ag || !o.alive || !o.isPanicking() || !this.sees(ag, o)) continue;
+      const d = Math.hypot(o.x - ag.x, o.y - ag.y); if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  // nearest living employee; a breacher (anyArea) looks across the whole facility but prefers its own area
+  victimNear(ag, r, anyArea = false) {
+    let best = null, bd = r;
+    for (const o of this.everyone()) {
+      if (o === ag || !o.alive) continue;
+      if (o.isPlayer && this.state.working === "entering") continue;
+      if (!this.sees(ag, o)) continue;   // only what it can see
+      const same = this.sameArea(ag, o); if (!same && (!anyArea || floorOf(o) !== floorOf(ag))) continue;
+      const d = Math.hypot(o.x - ag.x, o.y - ag.y) + (same ? 0 : 400); if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  randomPointIn(area) { return randomPointIn(area); }
+  randomSpotAnywhere(p) { return randomSpotOnFloor(floorOf(p || this.player)); }
+
+  // ---- NPC work ----
+  canOrder(ag, u) { return ag && !ag.isGuest && ag.alive && !ag.panic && ag.state !== "work" && ((ag.m.dept || 0) === u.slot.floor || this.cmdLevel("joint") > 0) && this.workable(u) && this.started; }
+  // an NPC still walking to the unit can be called off so someone else takes the work (fan rule)
+  canTakeOver(u) {
+    if (this.isClient) return !!u?.takeable;
+    const ag = u?.user; return !!ag && ag !== "me" && !ag.isGuest && ag.alive && !ag.panic && ag.task?.kind === "work" && ag.state !== "work";
+  }
+  takeOver(u, by = "me") {
+    if (this.isClient) { this.cmd("takeover", { unit: u.i }); return true; }
+    if (!this.canTakeOver(u)) return false;
+    const ag = u.user;
+    ag.task = null; ag.path = []; ag.onArrive = null; ag.state = "idle"; ag.lastWork = this.time.now; ag.goHome();
+    u.user = null; u.freeSince = this.time.now;
+    this.ui.log(`${by === "me" ? this.G.employee.name : by.name}: ${ag.name} 직원의 ${u.data.name_ko} 작업을 취소시키고 대신 맡았다.`, "dim");
+    this.ui.renderHud();
+    return true;
+  }
+  orderNpc(u, id, workId) {
+    if (this.isClient) { this.cmd("order", { unit: u.i, id, workId }); return true; }
+    const ag = this.agentOf(id);
+    if (!this.canOrder(ag, u)) return false;
+    this.deployDone = true;
+    u.user = ag; ag.task = { kind: "work" };
+    if (!u.melt) this.bumpMeltdown();
+    const w = WORKS.find((x) => x.id === workId);
+    this.ui.log(`${ag.name} 직원에게 ${u.data.name_ko} ${w.ko} 작업 지시.`);
+    ag.go(u.slot.workSpot, () => this.npcRunWork(u, ag, workId));
+    this.ui.renderHud();
+    return true;
+  }
+  npcRunWork(u, ag, workId) {
+    if (!ag.alive || ag.panic) { if (u.user === ag) u.user = null; return; }
+    if (this.onEnterUnit(u, ag, workId)) return;
+    ag.state = "work"; ag.task = null; ag.facing = 1;
+    const D = u.data, a = u.st, max = D.pe_box_max, melt = !!u.melt;
+    const { rate: r0 } = successRate(ag.m, a, D, workId);
+    const rate = Math.max(0, r0 - (melt ? MELTDOWN_RATE : 0) - u.penalty);
+    const tick = tickMs(ag.m, a, D);
+    const w = WORKS.find((x) => x.id === workId);
+    const job = ag.work = { u, workId, pe: 0, i: 0, melt, cells: new Array(max).fill(0) };
+    u.workInfo = { unit: u.i, abno: D.name_ko, who: ag.name, name: w.ko, pe: 0, ne: 0, max, rate, left: tick * max, melt, flavor: "", cells: job.cells };
+    u.workEnd = this.time.now + tick * max;
+    this.drawGauge(u, job.cells);
+    job.ev = this.time.addEvent({ delay: tick, repeat: max - 1, callback: () => {
+      if (ag.state !== "work") return;
+      const ok = Math.random() < rate;
+      if (ok) { job.pe++; job.cells[job.i] = 1; this.spawnPeBox(u); }
+      else {
+        job.cells[job.i] = -1;
+        const { type, min, max: dmax } = D.work_damage;
+        const raw = Phaser.Math.Between(min, dmax) * (melt ? MELTDOWN_DMG : 1);
+        for (const k of type === "WHITE" ? ["sp"] : type === "BLACK" ? ["hp", "sp"] : ["hp"]) ag.takeDamage(k, raw, type, D.risk);
+      }
+      job.i++;
+      if (u.workInfo) { u.workInfo.pe = job.pe; u.workInfo.ne = job.i - job.pe; }
+      this.drawGauge(u, job.cells);
+      if (ag.state === "work" && job.i >= max) this.finishNpcWork(ag, false);
+    } });
+  }
+  npcWorkInterrupted(ag) { if (ag.work) this.finishNpcWork(ag, true); }
+  finishNpcWork(ag, interrupted) {
+    const job = ag.work; if (!job) return;
+    ag.work = null; job.ev?.remove();
+    ag.lastWork = this.time.now;
+    const died = this.finishWork(job.u, job.workId, job.pe, interrupted, job.melt, ag);
+    if (!died && ag.state === "work") { ag.state = "idle"; ag.goHome(); }
+  }
+  // automatic work: an idle NPC with 자동 작업 on takes a free unit (melting units first)
+  // NPCs only work in their own department (floor), and not while an abnormality is loose on it
+  updateAutoWork(time) {
+    if (!this.deployDone || time < (this.recallUntil || 0)) return;
+    const free = this.units.filter((u) => this.workable(u) && !(this.state.unit === u));
+    for (const u of this.units) if (!free.includes(u)) u.freeSince = 0;
+    if (!free.length) return;
+    for (const u of free) if (!u.freeSince) u.freeSince = time;
+    free.sort((a, b) => (b.melt ? 1 : 0) - (a.melt ? 1 : 0));
+    for (const u of free) {
+      const f = u.slot.floor;
+      if (time - u.freeSince < (u.melt ? 2500 : AUTO_DELAY)) continue;
+      if (!u.melt && Phaser.Math.Distance.Between(this.player.x, this.player.y, u.slot.console.x, u.slot.console.y) < 30) continue;
+      if (this.breachers.some((b) => b.alive && floorOf(b) === f)) continue;
+      const pool = (this.npcs || []).filter((ag) => (ag.m.dept || 0) === f && ag.alive && ag.state === "idle" && !ag.task && !ag.panic && ag.m.auto !== false && ag.sp >= maxSp(ag.m) * 0.5 && ag.hp >= maxHp(ag.m) * 0.5);
+      if (!pool.length) continue;
+      pool.sort((p, q) => p.lastWork - q.lastWork);
+      // the first rested NPC for whom this unit is safe enough gets the best work it knows of
+      for (const ag of pool) { const plan = this.npcPlanWork(ag, u); if (plan) { this.orderNpc(u, ag.id, plan); return; } }
+    }
+  }
+  // ---- NPC decision rules (one place each, so new abnormalities/research can extend them) ----
+  // works an abnormality's rules make lethal for this employee (null = the whole unit is off-limits)
+  npcBannedWorks(e, u) {
+    const banned = new Set(), D = u.data;
+    if (D.special === "spider") { banned.add("insight"); if (rankIndex(eff(e).prudence) === 0) return null; }
+    if (D.special === "armor" && rankIndex(eff(e).fortitude) === 0) return null;
+    if (e.gifts?.hat === "armor") banned.add("attachment");
+    for (const w of D.npcAvoid || []) banned.add(w);   // data hook: abnormalities can list works NPCs should never pick
+    return banned;
+  }
+  // share of max SP the entry fear would cost (original table, 대응 매뉴얼 halves it)
+  expectedFear(e, D) {
+    const diff = (RISK_LV[D.risk] || 1) - lvOf(e); if (diff < 1) return 0;
+    return [0, 0.1, 0.3, 0.6, 1][Math.min(4, diff)] * (this.infoLevel("manual") ? 0.5 : 1);
+  }
+  // success estimate from what the facility knows: a known preference gives the real rate, unknown works look average
+  npcEstimate(e, u, workId) {
+    if (u.st.info.pref[workId]) return successRate(e, u.st, u.data, workId).rate;
+    const all = WORKS.map((w) => successRate(e, u.st, u.data, w.id).rate);
+    return all.reduce((a, b) => a + b, 0) / all.length;
+  }
+  npcPlanWork(ag, u) {
+    const e = ag.m, banned = this.npcBannedWorks(e, u); if (!banned) return null;
+    if (ag.sp - this.expectedFear(e, u.data) * maxSp(e) < maxSp(e) * 0.35 && !u.melt) return null;   // too frightening right now
+    let best = null, br = -1;
+    for (const w of WORKS) { if (banned.has(w.id)) continue; const r = this.npcEstimate(e, u, w.id) + Math.random() * 0.03; if (r > br) { br = r; best = w.id; } }
+    return best;
+  }
+  // a visible body on this NPC's floor nobody is carrying yet
+  corpseFor(ag) { return (this.corpses || []).find((c) => this.canCarry(c) && !c.carrier && !c.claimed && floorOf(c) === floorOf(ag) && this.sees(ag, c)) || null; }
+  nearestElevator(p) { return ELEVATORS.filter((e) => e.floor === floorOf(p)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; }
+  // weapon hits from the local player or a remote player: suppress panicking colleagues, hurt breachers;
+  // a murderous attacker hurts colleagues too
+  playerHits() {
+    const e = this.G.employee;
+    this.hitsFrom({ x: this.player.x, y: this.player.y, facing: this.facing, wp: WEAPONS[e.weapon], murder: this.state.panic?.type === "fortitude", self: this.playerTarget(), name: e.name, who: "me" });
+  }
+  hitsFrom(src) {
+    const reach = src.wp.reach || 16;
+    const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
+    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...src.wp.dmg), src.wp.type, src.self); this.markAttack(src.who || src.self); }
+    // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
+    for (const o of this.everyone()) {
+      if (o === src.self || !o.alive || !inReach(o)) continue;
+      const panicking = o.isPlayer ? !!this.state.panic : !!o.panic;
+      if (!panicking && !src.murder) continue;
+      this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...src.wp.dmg), src.wp.risk, !src.murder, src.name);
+      this.markAttack(src.who || src.self);
+    }
+  }
+
+}

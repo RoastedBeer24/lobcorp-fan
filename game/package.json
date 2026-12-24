@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node tests/run.mjs",
+    "test:mp": "node tests/run.mjs --mp"
   },
   "dependencies": {
     "galmuri": "^2.40.3",
@@ -14,6 +16,7 @@
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "peer": "^1.0.2",
     "vite": "^6.4.6"
   }
 }

@@ -239,6 +239,7 @@ export default class UI {
 
   openWork() {
     const s = this.s, u = this.u, D = u.data, a = u.st;
+    s.hint?.("console");
     const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isGuest && !ag.isHost && !ag.isRemote && ((ag.m.dept || 0) === u.slot.floor || s.cmdLevel?.("joint") > 0)).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
     if (!cands.find((c) => c.id === this.workWho && c.ok)) this.workWho = "me";
     const cur = cands.find((c) => c.id === this.workWho);
@@ -599,6 +600,7 @@ export default class UI {
         <tr><th>기본 공격</th><td colspan="2"><select id="sAtk"><option value="left" ${st.attackButton === "left" ? "selected" : ""}>마우스 왼쪽</option><option value="right" ${st.attackButton === "right" ? "selected" : ""}>마우스 오른쪽</option></select></td></tr></table>`
       + check("sArrows", "방향키로도 이동", st.arrows) + `<button class="btn small" data-act="resetKeys">기본값으로</button>`;
     if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.")
+      + check("sHints", "초반 도움말 표시", st.hints !== false, "처음 며칠 동안 상황에 맞는 도움말을 기록창에 한 번씩 띄웁니다.")
       + check("sBg", "백그라운드 유지 (멀티 호스트)", st.bgKeep, "방을 연 호스트가 앱을 내리거나 화면을 꺼도 시설이 계속 돌아갑니다. 그동안 폭주·탈출도 그대로 일어납니다. 안드로이드는 '시설 가동 중' 재생 알림이 뜨며, 배터리 설정에서 이 앱(크롬)의 백그라운드 사용을 '제한 없음'으로 두면 오래 유지됩니다. iPhone은 지원되지 않습니다. 혼자 할 때는 지금처럼 자동 일시정지입니다.");
     this.open(`<h2>설정</h2><div class="tabs">${tabs.map(([k, n]) => `<button class="btn small ${k === tab ? "on" : ""}" data-act="settings" data-tab="${k}">${n}</button>`).join("")}</div>
       <div class="col">${body}</div>
@@ -613,6 +615,7 @@ export default class UI {
     bind("sArrows", (el) => { st.arrows = el.checked; }, "change");
     bind("sAtk", (el) => { st.attackButton = el.value; }, "change");
     bind("sSolo", (el) => { st.soloPanicRecover = el.checked; }, "change");
+    bind("sHints", (el) => { st.hints = el.checked; }, "change");
     bind("sBg", (el) => { st.bgKeep = el.checked; if (el.checked) primeKeepAlive(); }, "change");
     const f = $("sFull"); if (f) f.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* refused */ } };
   }
@@ -641,12 +644,22 @@ export default class UI {
         <tr><th>기본 지급</th><td>${sum.lob.base}</td><th>탈출 감점</th><td>${sum.lob.penalty ? "−" + sum.lob.penalty : "없음"}</td></tr>
         <tr><th>획득</th><td class="lobTag">+${sum.lob.gained} LOB</td><th>보유</th><td class="lobTag">${sum.lob.total} LOB</td></tr></table>
       ${sum.dead?.length ? `<div class="small9 bad">사망: ${sum.dead.map(esc).join(", ")} — 다시 돌아오지 않습니다.</div>` : ""}
+      ${this.dayReportHtml(sum.report)}
       <div class="small9 dim">다음 날 업무 시작 전(배치 단계)에 관제실 단말기에서 직원 고용·능력치 조정에 쓸 수 있습니다.</div>
       <h3>오늘의 성장</h3>${gains ? `<table class="t"><tr><th>덕목</th><th>수치</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
       <h3>환상체 추출 투표</h3><div id="voteBox"></div>
       <div class="row" style="margin-top:10px"><span class="sp"></span>${opts.wait ? `<span class="small9 dim">호스트가 ${sum.day + 1}일차를 시작하면 이어집니다…</span>` : `<button class="btn" data-act="nextDay">${sum.day + 1}일차 출근</button>`}</div>`, { dismissable: false });
     this._cands = sum.cands || null; this._myVote = null; this._tally = null;
     this.renderVote();
+  }
+
+  // day report: today's losses and per-department headcount (sys/report.js)
+  dayReportHtml(r) {
+    if (!r) return "";
+    const rows = r.depts.map((d) => `<tr><td>${esc(d.name)}</td><td>${d.count}/${d.cap}</td><td>${d.leader ? esc(d.leader) : '<span class="dim">없음</span>'}</td><td class="${d.deaths ? "bad" : "dim"}">${d.deaths}</td><td class="${d.panics ? "amber" : "dim"}">${d.panics}</td></tr>`).join("");
+    return `<h3>인원 보고</h3><table class="t"><tr><th>사망</th><td class="${r.deaths.length ? "bad" : ""}">${r.deaths.length}명</td><th>패닉</th><td>${r.panics}회</td></tr>
+      <tr><th>공포·목격</th><td>${r.fear}회</td><th>환상체 탈출</th><td>${r.breaches}회</td></tr><tr><th>시체 처리</th><td>${r.disposed}구</td><th></th><td></td></tr></table>
+      <table class="t" style="margin-top:4px"><tr><th>부서</th><th>인원</th><th>팀장</th><th>사망</th><th>패닉</th></tr>${rows}</table>`;
   }
 
   // extraction vote: candidates nobody has extracted yet; the host's "next day" applies the majority
@@ -722,7 +735,7 @@ export default class UI {
 
   openDeathMP() {
     this.open(`<h2 class="bad">사망</h2><div>${esc(this.s.G?.employee.name || "")} 직원이 사망했습니다.</div>
-      <div class="small9 dim" style="margin-top:6px">날이 끝날 때까지 관전합니다. 다음 날 다시 출근합니다. 모두 사망하면 하루를 다시 시작합니다.</div>
+      <div class="small9 dim" style="margin-top:6px">날이 끝날 때까지 관전합니다(상호작용 키·버튼으로 관전 대상 전환). 다음 날 다시 출근합니다. 모두 사망하면 하루를 다시 시작합니다.</div>
       <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="close">확인</button></div>`);
   }
   notice(msg) { this.open(`<h2>알림</h2><div>${esc(msg)}</div><div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="close">확인</button></div>`); }

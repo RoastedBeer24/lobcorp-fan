@@ -13,7 +13,7 @@ export const clientMethods = {
     const net = new Net();
     await net.join(code);
     this.net = net; this.isClient = true; this.myChar = ch; this.G = null; this.puppets = new Map(); this.npcs = []; this.brPuppets = new Map(); this.breachers = [];
-    net.on("msg", (_, d) => this.onClientMsg(d)).on("leave", () => this.hostLost("호스트와 연결이 끊어졌습니다."));
+    net.on("msg", (_, d) => this.onClientMsg(d)).on("leave", () => this.hostLost("호스트와 연결이 끊어졌습니다.", true));
     net.send("host", { t: "hello", char: ch });
     return new Promise((res, rej) => {
       this._joinWait = { res, rej };
@@ -51,7 +51,7 @@ export const clientMethods = {
       case "dead": this.sfx("result_bad"); this.ui.openDeathMP(); return;
       case "retry": this.ui.forceClose(); return;
       case "tally": return this.ui.renderVote(d.tally);
-      case "fx": this.playFx(d.n, d.x, d.y, { v: d.v, flip: d.f, depth: d.d, local: true }); return;
+      case "fx": this.playFx(d.n, d.x, d.y, { v: d.v, flip: d.f, depth: d.d, sight: !!d.sg, local: true }); return;
       case "dayEnd": {
         Object.assign(this.G.employee, d.me);
         Object.assign(this.myChar, { stats: d.me.stats, weapon: d.me.weapon, suit: d.me.suit, gifts: d.me.gifts, armorStage: d.me.armorStage });
@@ -218,9 +218,20 @@ export const clientMethods = {
     document.getElementById("stage").classList.remove("alarm");
     if (!silent) { this.ui.forceClose(); this.showTitle(); }
   },
-  hostLost(msg) {
-    if (!this.isClient) return;
-    this.leaveRoom();
+  // an unexpected disconnect retries the same room a few times; the host restores where we were (host.addGuest)
+  hostLost(msg, retry = false) {
+    if (!this.isClient && !this._reconnecting) return;
+    const code = this.roomCode, ch = this.myChar, n = (this._retries || 0) + 1;
+    if (retry && code && ch && n <= 3) {
+      this._retries = n; this._reconnecting = true;
+      if (this.isClient) this.leaveRoom(true);
+      this.ui.result(`<div class="big amber">재접속 중… (${n}/3)</div><span class="small9 dim">${msg}</span>`, 2500);
+      setTimeout(() => this.joinRoom(code, ch).then(() => { this._retries = 0; this._reconnecting = false; this.ui.log("호스트에 다시 접속했습니다.", "good"); })
+        .catch(() => { this.hostLost(msg, true); }), 1200 * n);
+      return;
+    }
+    this._retries = 0; this._reconnecting = false;
+    this.leaveRoom(true); this.ui.forceClose(); this.showTitle();
     this.ui.notice(msg);
   },
 };

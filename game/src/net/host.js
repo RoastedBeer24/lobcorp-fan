@@ -70,16 +70,24 @@ export const hostMethods = {
     const stat = (v) => Math.max(15, Math.min(45, +v || 20)); // a new guest's stats follow the creation rules
     if (!m) m = this.G.guests[id] = { id, name: clean(ch.name), look: ch.look || {}, stats: { fortitude: stat(st.fortitude), prudence: stat(st.prudence), temperance: stat(st.temperance), justice: stat(st.justice) }, weapon: "baton", suit: "standard", gift: null, pending: {} };
     else { m.name = clean(ch.name); m.look = ch.look || m.look; }
-    m.dead = false;
-    const spot = { x: LAYOUT.SPAWN.x + Math.round(Math.random() * 20 - 10), y: LAYOUT.SPAWN.y + Math.round(Math.random() * 8) };
+    // reconnecting the same day: back where they were, with the HP/SP they had (and still dead if they were)
+    const away = this.awayGuests?.get(id); this.awayGuests?.delete(id);
+    const back = away && away.day === this.G.day && away.started === this.dayToken ? away : null;
+    m.dead = !!back?.dead;
+    const spot = back ? { x: Math.round(back.x), y: Math.round(back.y) } : { x: LAYOUT.SPAWN.x + Math.round(Math.random() * 20 - 10), y: LAYOUT.SPAWN.y + Math.round(Math.random() * 8) };
     this.seatPlayer?.(m);        // 지휘팀 first, else a department with room
     this.refreshDeptBuffs?.();   // department buff (and ×1.5 for a returning 팀장)
     const ga = new GuestAgent(this, m, peer, spot);
     this.guestMap.set(peer, ga);
+    if (back) {
+      ga.hp = Math.min(ga.hp, back.hp); ga.sp = Math.min(ga.sp, back.sp);
+      if (back.dead) { ga.state = "dead"; ga.hp = 0; ga.img.setAngle(90); ga.wpn.setVisible(false); }   // no second corpse/death count
+      else if (back.panic) ga.startPanic(back.panic);
+    }
     this.net.send(peer, { t: "welcome", key: `g${m.id}`, x: spot.x, y: spot.y, code: this.net.code });
     this._rosterSig = null;
     this.sendState(peer);
-    this.ui.log(`${m.name} 직원이 합류했다. (${this.players()}명)`, "good");
+    this.ui.log(back ? `${m.name} 직원이 다시 접속했다. (${this.players()}명)` : `${m.name} 직원이 합류했다. (${this.players()}명)`, "good");
     this.ui.renderHud();
     this.save();
   },
@@ -87,6 +95,8 @@ export const hostMethods = {
     const ga = this.guestMap?.get(peer); if (!ga) return;
     for (const [id, r] of this.pendingRounds) if (r.peer === peer) { this.pendingRounds.delete(id); r.resolve({ cleared: false, acc: 0 }); }
     this.guestMap.delete(peer);
+    // remember where they were for a reconnect later the same day
+    (this.awayGuests ||= new Map()).set(ga.m.id, { day: this.G.day, started: this.dayToken, x: ga.x, y: ga.y, hp: ga.hp, sp: ga.sp, dead: !ga.alive, panic: ga.panic?.type || null });
     for (const u of this.units) if (u.user === ga && !ga.gjob) { u.user = null; u.workInfo = null; this.drawGauge(u, null); }   // left while walking in
     if (this.heartHeld?.who === ga) this.returnHeart(ga, true);
     ga.destroy();
@@ -163,7 +173,7 @@ export const hostMethods = {
     this.player.body.setVelocity(0, 0);
     this.emp.setTexture("emp_dead");
     this.sfx("result_bad");
-    this.ui.log(`<b>${this.G.employee.name} 직원 사망</b>${reason ? ` (${reason})` : ""} — 날이 끝날 때까지 관전합니다.`, "bad");
+    this.ui.log(`<b>${this.G.employee.name} 직원 사망</b>${reason ? ` (${reason})` : ""} — 날이 끝날 때까지 관전합니다. 상호작용으로 관전 대상을 바꿀 수 있습니다.`, "bad");
     this.ui.result(`<div class="big bad">사망</div>다른 직원들이 업무를 이어갑니다.<br><span class="small9 dim">날이 끝나면 다시 출근합니다. 모두 사망하면 하루를 다시 시작합니다.</span>`, 5000);
     this.checkWipe();
   },
@@ -188,12 +198,12 @@ export const hostMethods = {
     }
     this._rosterSig = null;
   },
-  guestsDayEnd(lobSum, deadNames) {
+  guestsDayEnd(lobSum, deadNames, report) {
     for (const ga of this.guestMap?.values() || []) {
       const m = ga.m, gains = { ...(m.pending || {}) };
       const before = Object.fromEntries(Object.entries(m.stats).map(([k, v]) => [k, v - (gains[k] || 0)]));
       m.pending = {}; m.dead = false;
-      this.net.send(ga.peer, { t: "dayEnd", sum: { day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...m.stats }, lob: lobSum, dead: deadNames, cands: this.voteCands }, me: { stats: m.stats, weapon: m.weapon, suit: m.suit, gifts: m.gifts, armorStage: m.armorStage || 0 } });
+      this.net.send(ga.peer, { t: "dayEnd", sum: { day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...m.stats }, lob: lobSum, dead: deadNames, cands: this.voteCands, report }, me: { stats: m.stats, weapon: m.weapon, suit: m.suit, gifts: m.gifts, armorStage: m.armorStage || 0 } });
     }
   },
 

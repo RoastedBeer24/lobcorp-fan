@@ -74,8 +74,37 @@ function shade(hex, f) {
   return `rgb(${m(r)},${m(g)},${m(b)})`;
 }
 
-/** state: "normal" | "panic" | "dead" */
-export function drawEmployee(look, suit = "standard", gifts = null, state = "normal", armorStage = 0) {
+// per-panic-type faces (original: each panic has its own look): eye colour, eye shape, mouth
+const PANIC_FACE = {
+  fortitude: { eye: "#d8282c", eyes: "tall", mouth: "grit", brow: true },     // 살해: bloodshot, gritted teeth, knit brows
+  prudence: { eye: "#7a8aa8", eyes: "low", mouth: "frown", tear: true },      // 자살: hollow, downcast, tears
+  temperance: { eye: "#b070e8", eyes: "wide", mouth: "open" },                // 배회: blank, wide, slack mouth
+  justice: { eye: "#40d0d8", eyes: "tall", mouth: "grit", brow: true },       // 격리실 개방: glaring cyan
+};
+export const PANIC_LOOKS = Object.keys(PANIC_FACE);
+// texture set of one employee: stand + two walking frames for each look, one dead frame
+export const EMP_LOOKS = ["normal", "panic", ...PANIC_LOOKS.map((t) => `panic_${t}`), "dead"];
+export function buildEmpTextures(textures, prefix, m) {
+  for (const st of EMP_LOOKS) for (const step of st === "dead" ? [0] : [0, 1, 2]) {
+    const k = `${prefix}_${st}${step ? `_w${step}` : ""}`;
+    if (textures.exists(k)) textures.remove(k);
+    textures.addCanvas(k, drawEmployee(m.look, m.suit || "standard", m.gifts || null, st, m.armorStage || 0, step));
+  }
+}
+// texture key for this moment: look by panic type, walking frames stand → left step → stand → right step
+export function empFrame(prefix, { dead, panicType, moving, time, period = 170 }) {
+  if (dead) return `${prefix}_dead`;
+  const base = panicType ? (PANIC_FACE[panicType] ? `panic_${panicType}` : "panic") : "normal";
+  if (!moving) return `${prefix}_${base}`;
+  const f = Math.floor(time / period) % 4;
+  return `${prefix}_${base}${f === 0 ? "_w1" : f === 2 ? "_w2" : ""}`;
+}
+
+/** state: "normal" | "panic" | "panic_<type>" | "dead"; step: 0 stand, 1/2 walking frames */
+export function drawEmployee(look, suit = "standard", gifts = null, state = "normal", armorStage = 0, step = 0) {
+  const pType = state.startsWith("panic_") ? state.slice(6) : state === "panic" ? "fortitude" : null;
+  const face = pType ? PANIC_FACE[pType] : null;
+  if (face) state = "panic";
   const g = typeof gifts === "string" ? { hat: gifts } : gifts || {};
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d");
@@ -86,15 +115,22 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
     if (ch === "x") px(x, y, hair); else if (ch === "y") px(x, y, hairHi); else if (ch === "O") px(x, y, OUT);
   }));
   // face
-  const eyeCol = state === "panic" ? "#d8282c" : state === "dead" ? "#6a6a78" : look.eyeColor;
-  const eyes = state === "panic" ? "tall" : look.eyes;
+  const eyeCol = face ? face.eye : state === "dead" ? "#6a6a78" : look.eyeColor;
+  const eyes = face ? face.eyes : look.eyes;
   const E = (x, y) => px(x, y, eyeCol);
   if (state === "dead") { E(4, 6); E(8, 6); px(4, 5, skinSh); px(8, 5, skinSh); }
   else if (eyes === "tall") { E(4, 5); E(4, 6); E(8, 5); E(8, 6); }
+  else if (eyes === "low") { E(4, 7); E(8, 7); px(4, 6, skinSh); px(8, 6, skinSh); }
   else if (eyes === "wide") { E(4, 6); E(5, 6); E(7, 6); E(8, 6); }
   else { E(4, 6); E(8, 6); }
   if (look.blush && state === "normal") { px(3, 7, "#e07a7a"); px(9, 7, "#e07a7a"); }
-  if (state === "panic") { px(6, 7, OUT); px(6, 8, OUT); }
+  if (face) {
+    if (face.brow) { px(3, 4, OUT); px(5, 4, OUT); px(7, 4, OUT); px(9, 4, OUT); }
+    if (face.tear) { px(4, 8, "#9ad0f0"); px(8, 8, "#9ad0f0"); }
+    if (face.mouth === "grit") { px(5, 8, OUT); px(6, 8, "#e8e0d0"); px(7, 8, OUT); }
+    else if (face.mouth === "frown") { px(5, 8, OUT); px(6, 7, OUT); px(7, 8, OUT); }
+    else { px(6, 7, OUT); px(6, 8, OUT); }
+  }
   else if (look.mouth === "dot") px(6, 7, shade(skin, -0.45));
   else if (look.mouth === "open") { px(6, 7, "#6a2028"); }
   // body
@@ -103,6 +139,11 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
     const y = 9 + i;
     if (ch === "O") px(x, y, OUT); else if (ch === "S") px(x, y, skin); else if (b.pal[ch]) px(x, y, b.pal[ch]);
   }));
+  // walking: one foot forward (out by a pixel), the other lifted
+  if (step) {
+    const fy = 9 + b.rows.length - 1, [fwd, back] = step === 1 ? [[1, 2], [10, 11]] : [[11, 10], [2, 1]];
+    px(fwd[0], fy, OUT); px(back[0], fy, null); if (step === 1) px(9, fy, null); else px(3, fy, null);
+  }
   if (g.hat === "penitence") GIFT_CROWN.forEach((r, i) => [...r].forEach((ch, x) => { if (ch === "T") px(x, 1 + i, "#843024"); if (ch === "t") px(x, 1 + i, "#541c18"); }));
   if (g.hat === "armor") { const f = FLAME[Math.min(3, armorStage)]; px(6, 0, f); px(5, 1, f); px(6, 1, "#fff6c8"); px(7, 1, f); }
   if (g.eye === "redeyes" && state !== "dead") { px(4, 6, "#e8302a"); px(8, 6, "#e8302a"); }

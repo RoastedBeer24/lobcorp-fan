@@ -95,6 +95,8 @@ body:not(.ingame) .side { visibility: hidden; }
 .pulse.on { background: #c89af0; box-shadow: 0 0 0 4px var(--good); }
 .miniHead b { font-size: 12px; }
 .flavor { color: #c8c6d8; font-style: normal; }
+.hint { color: #9fd8e8; }
+.hint::before { content: "▸ "; }
 .miniArea.intro { height: 40px; overflow: hidden; } .scan { height: 100%; width: 30%; background: linear-gradient(90deg, transparent, #4fd17a55, transparent); animation: scan 1s linear infinite; }
 @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .ecg { position: relative; height: 70px; background: repeating-linear-gradient(90deg, #102018 0 11px, #183024 11px 12px); overflow: hidden; }
