@@ -38,7 +38,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   preload() {
     for (const w of ["baton", "penitence", "redeyes", "regret", "daredevil"]) this.load.image(`w_${w}`, `assets/${w === "baton" ? "baton" : w === "penitence" ? "penitence_weapon" : `w_${w}`}.png`);
-    for (const a of ["one_sin", "spider_bud", "murderer", "murderer_breach", "armor", "heart"]) this.load.image(a, `assets/${a}.png`);
+    for (const a of ["one_sin", "spider_bud", "murderer", "murderer_breach", "armor", "heart", "case"]) this.load.image(a, `assets/${a}.png`);
     this.load.spritesheet("halo", "assets/abno-halo.png", { frameWidth: 64, frameHeight: 64 });
     for (const [n, [, w, h]] of Object.entries(FXDEF)) {
       if (n === "hit") for (const v of HIT_TYPES) this.load.spritesheet(`fx_hit_${v}`, `assets/fx/fx_hit_${v}.png`, { frameWidth: w, frameHeight: h });
@@ -291,7 +291,7 @@ export default class FacilityScene extends Phaser.Scene {
       v.gauge = this.add.graphics().setDepth(10000);
       v.sprite = this.add.image(sl.abno.x, sl.abno.y, "px").setVisible(false).setDepth(sl.abno.y);
       v.halo = this.add.sprite(sl.abno.x, sl.abno.y, "halo").play("halo").setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setDepth(sl.abno.y - 1);
-      v.tank = this.add.image(sl.abno.x, sl.abno.y + 6, "tank").setVisible(false).setDepth(sl.abno.y - 2);
+      v.tank = this.add.image(sl.abno.x, sl.abno.y + 4, "case").setVisible(false).setDepth(sl.abno.y - 2);
       v.extras = [];
       return v;
     });
