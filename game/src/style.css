@@ -96,6 +96,12 @@ body:not(.ingame) .side { visibility: hidden; }
 .miniHead b { font-size: 12px; }
 .flavor { color: #c8c6d8; font-style: normal; }
 .hint { color: #9fd8e8; }
+.ico { height: 18px; width: auto; image-rendering: pixelated; vertical-align: middle; margin-right: 4px; }
+.whoTabs { flex-wrap: wrap; margin: 6px 0; }
+.eqLine { color: #a8a6b8; margin-top: 2px; }
+.eqLine .ico { height: 14px; }
+.extractBox { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); background: #0c0c12; color: #6a6a78; font-size: 20px; }
+.extractCard .flavor { font-style: italic; }
 .hint::before { content: "▸ "; }
 .miniArea.intro { height: 40px; overflow: hidden; } .scan { height: 100%; width: 30%; background: linear-gradient(90deg, transparent, #4fd17a55, transparent); animation: scan 1s linear infinite; }
 @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
@@ -313,3 +319,6 @@ body.mobile .mBtns { gap: 3px; }
 body.mobile .mBtns .btn { padding: 2px 6px; font-size: 9px; min-height: 22px; }
 body.mobile .side { top: calc(30px + env(safe-area-inset-top)); }
 .deptSel { font: 10px "Galmuri9", monospace; background: #14141b; color: var(--ink); border: 1px solid var(--line); padding: 2px; }
+.staffRow img.ico { width: auto; height: 14px; }
+.staffRow > .col { display: grid; grid-template-columns: repeat(2, auto); gap: 4px; align-content: center; }
+.staffRow > .col > select { grid-column: span 2; }

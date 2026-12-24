@@ -50,7 +50,8 @@ export class Personnel {
   }
 
   // extracted E.G.O is a limited stock shared by the facility: one piece per wearer
-  inUse(slot, id) { return [this.G.employee, ...Object.values(this.G.guests || {})].filter((x) => x[slot] === id).length; }
+  inUse(slot, id) { return [this.G.employee, ...Object.values(this.G.guests || {}), ...this.G.staff.filter((m) => !m.dead)].filter((x) => x[slot] === id).length; }
+  // who: "me", a guest key ("g:<id>", from host.guestCmd) or an NPC id (host only)
   equip(slot, id, who = "me") {
     if (this.isClient) return this.cmd("equip", { slot, id });
     const e = who === "me" ? this.G.employee : this.memberOf(who), it = slot === "weapon" ? WEAPONS[id] : SUITS[id];
@@ -60,7 +61,7 @@ export class Personnel {
       if (who === "me") this.ui.log("남은 재고가 없습니다 — 다른 직원이 장착 중입니다.", "bad"); return;
     }
     e[slot] = id;
-    if (who === "me") this.refreshLook(); else this.guestByChar(e.id)?.relook();
+    if (who === "me") this.refreshLook(); else if (String(who).startsWith("g:")) this.guestByChar(e.id)?.relook(); else this.agentOf(e.id)?.relook();
     this._rosterSig = null;
     this.save(); this.ui.renderHud();
   }

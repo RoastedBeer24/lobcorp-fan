@@ -129,7 +129,7 @@ export const hostMethods = {
       case "drop": return this.dropCorpse(ga);
       case "dispose": return this.disposeCorpse(ga);
       case "tool": return a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
-      case "vote": return this.castVote(key, a.id);
+      case "vote": return this.castVote(key, +a.r || 0, a.id);
       case "upg": return this.upgradeStat(key, a.statId);
       case "look": if (a.look && typeof a.look === "object") this.setLook(key, a.look, a.name); return;
       case "tryEnd":
@@ -203,7 +203,7 @@ export const hostMethods = {
       const m = ga.m, gains = { ...(m.pending || {}) };
       const before = Object.fromEntries(Object.entries(m.stats).map(([k, v]) => [k, v - (gains[k] || 0)]));
       m.pending = {}; m.dead = false;
-      this.net.send(ga.peer, { t: "dayEnd", sum: { day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...m.stats }, lob: lobSum, dead: deadNames, cands: this.voteCands, report }, me: { stats: m.stats, weapon: m.weapon, suit: m.suit, gifts: m.gifts, armorStage: m.armorStage || 0 } });
+      this.net.send(ga.peer, { t: "dayEnd", sum: { day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...m.stats }, lob: lobSum, dead: deadNames, sel: this.selectionView(), report }, me: { stats: m.stats, weapon: m.weapon, suit: m.suit, gifts: m.gifts, armorStage: m.armorStage || 0 } });
     }
   },
 

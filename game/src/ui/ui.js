@@ -13,6 +13,9 @@ import { screenInfo } from "./touch.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// sprites as icons: weapons (their own sprite), suits/gifts (the wearer drawn with it), employees (their look)
+export const weaponImg = (id) => `assets/${id === "baton" ? "baton" : id === "penitence" ? "penitence_weapon" : `w_${id}`}.png`;
+const wIcon = (id) => `<img class="ico" src="${weaponImg(id)}" alt="">`;
 const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
 const WORK_ICON = { instinct: "w_instinct", insight: "w_insight", attachment: "w_attachment", repression: "w_repression" };
 const netError = (e) => {
@@ -163,15 +166,15 @@ export default class UI {
       case "moveDept": s.moveStaff(+d.who, +d.f); return this.openStaff();
       case "heartUse": this.forceClose(); return s.useHeart("me");
       case "heartReturn": this.forceClose(); return s.returnHeart("me");
-      case "vote": s.isClient ? s.cmd("vote", { id: d.id }) : s.castVote("me", d.id); this._myVote = d.id; return this.renderVote();
+      case "vote": { const r = +d.r || 0; s.isClient ? s.cmd("vote", { r, id: d.id }) : s.castVote("me", r, d.id); (this._myVote ||= {})[r] = d.id; return this.renderVote(); }
       case "autoT": if (s.isClient) return s.hostOnly(); { const m = s.memberOf(d.who); if (m) { m.auto = m.auto === false; s.save(); } return this.openStaff(); }
       case "deploy": s.endDeployment(); return this.openControl();
       case "info": return this.openInfo();
       case "unlock": s.unlockInfo(this.u, d.kind, d.key); return this.openInfo();
       case "ego": return this.openEgo();
       case "extract": s.extract(this.u, d.kind); return this.openEgo();
-      case "equipOpen": return this.openEquip();
-      case "equip": s.equip(d.slot, d.id); return this.openEquip();
+      case "equipOpen": if (d.who !== undefined) this._eqWho = d.who; return this.openEquip();
+      case "equip": s.equip(d.slot, d.id, this._eqWho || "me"); return this.openEquip();
       case "console": return this.openConsole(this.u);
       case "settings": return this.openSettings(d.tab || "sound");
       case "pause": return this.openPause();
@@ -245,7 +248,7 @@ export default class UI {
     if (!cands.find((c) => c.id === this.workWho && c.ok)) this.workWho = "me";
     const cur = cands.find((c) => c.id === this.workWho);
     const e = cur.m, t = tickMs(e, a, D);
-    const whoRow = cands.length > 1 ? `<div class="tabs" style="margin-top:8px">${cands.map((c) => `<button class="btn small ${c.id === this.workWho ? "on" : ""}" data-act="who" data-who="${c.id}" ${c.ok ? "" : "disabled"}>${esc(c.name)}${c.note ? ` (${c.note})` : ""}</button>`).join("")}</div>
+    const whoRow = cands.length > 1 ? `<div class="tabs" style="margin-top:8px">${cands.map((c) => `<button class="btn small ${c.id === this.workWho ? "on" : ""}" data-act="who" data-who="${c.id}" ${c.ok ? "" : "disabled"}><img class="ico" src="${c.id === "me" ? s.lookURL() : s.staffURL(c.m, 2)}" alt="">${esc(c.name)}${c.note ? ` (${c.note})` : ""}</button>`).join("")}</div>
       <div class="small9 dim">${this.workWho === "me" ? "직접 작업합니다 (미니게임)." : `${esc(cur.name)} 직원이 걸어가서 작업합니다. NPC는 미니게임 없이 성공률로만 판정합니다.`}</div>` : "";
     const items = WORKS.map((w) => {
       const { rate: r0, pref } = successRate(e, a, D, w.id);
@@ -320,18 +323,24 @@ export default class UI {
   giftLines(e) {
     const list = wornGifts(e);
     if (!list.length) return '<span class="dim">없음 — 관찰 레벨 조건을 채운 환상체 작업을 마칠 때 확률로 얻습니다.</span>';
-    return list.map(([id, g]) => `<div><b>${g.name}</b> <span class="dim">(${SLOT_KO[g.slot]})</span> — ${[...Object.entries(g.stats || {}).map(([k, v]) => `<span class="${v < 0 ? "bad" : "good"}">${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}</span>`), ...Object.entries(g.sub || {}).map(([k, v]) => `${{ rate: "성공률", work: "작업 속도", atk: "공격 속도", move: "이동 속도" }[k]} +${v}`), g.abnoRate ? `관련 환상체 성공률 +${g.abnoRate * 100}%` : ""].filter(Boolean).join(", ")}</div>`).join("");
+    return list.map(([id, g]) => `<div><img class="ico" src="${previewURL(e.look, e.suit || "standard", { [g.slot]: id }, 2, e.armorStage || 0)}" alt=""><b>${g.name}</b> <span class="dim">(${SLOT_KO[g.slot]})</span> — ${[...Object.entries(g.stats || {}).map(([k, v]) => `<span class="${v < 0 ? "bad" : "good"}">${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}</span>`), ...Object.entries(g.sub || {}).map(([k, v]) => `${{ rate: "성공률", work: "작업 속도", atk: "공격 속도", move: "이동 속도" }[k]} +${v}`), g.abnoRate ? `관련 환상체 성공률 +${g.abnoRate * 100}%` : ""].filter(Boolean).join(", ")}</div>`).join("");
   }
 
   openEquip() {
-    const G = this.s.G, e = G.employee;
+    const s = this.s, G = s.G;
+    // host / solo: equip NPC colleagues too (shared E.G.O stock, one piece per wearer)
+    const people = [{ key: "me", m: G.employee, url: s.lookURL() }, ...(s.isClient ? [] : G.staff.filter((m) => !m.dead).map((m) => ({ key: String(m.id), m, url: s.staffURL(m, 2) })))];
+    if (!people.some((p) => p.key === this._eqWho)) this._eqWho = "me";
+    const tgt = people.find((p) => p.key === this._eqWho), e = tgt.m;
+    const whoTabs = people.length > 1 ? `<div class="tabs whoTabs">${people.map((p) => `<button class="btn small ${p.key === this._eqWho ? "on" : ""}" data-act="equipOpen" data-who="${p.key}"><img class="ico" src="${p.url}" alt="">${p.key === "me" ? "나" : esc(p.m.name)}</button>`).join("")}</div>` : "";
     const wList = ["baton", ...Object.keys(WEAPONS).filter((id) => id !== "baton" && G.stock.weapons[id])];
     const sList = ["standard", ...Object.keys(SUITS).filter((id) => id !== "standard" && G.stock.suits[id])];
     const row = (slot, id, it, stats) => {
+      const icon = slot === "weapon" ? wIcon(id) : `<img class="ico" src="${previewURL(e.look, id, null, 2)}" alt="">`;
       const ok = meetsReq(e, it.req), on = e[slot] === id, stock = id === "baton" || id === "standard" ? "" : ` <span class="dim small9">${this.s.inUse(slot, id)}/${G.stock[slot === "weapon" ? "weapons" : "suits"][id]}</span>`;
-      return `<tr><td>${it.name}${stock}</td><td>${stats}</td><td class="small9">${reqText(it.req)}</td><td>${on ? '<span class="good">장착 중</span>' : `<button class="btn small" data-act="equip" data-slot="${slot}" data-id="${id}" ${ok ? "" : "disabled"}>장착</button>`}</td></tr>`;
+      return `<tr><td>${icon}${it.name}${stock}</td><td>${stats}</td><td class="small9">${reqText(it.req)}</td><td>${on ? '<span class="good">장착 중</span>' : `<button class="btn small" data-act="equip" data-slot="${slot}" data-id="${id}" ${ok ? "" : "disabled"}>장착</button>`}</td></tr>`;
     };
-    this.open(`<h2>장비</h2>
+    this.open(`<h2>장비 <span class="small9 dim">${tgt.key === "me" ? "" : esc(e.name)}</span></h2>${whoTabs}
       <h3>E.G.O Weapon</h3><table class="t"><tr><th>이름</th><th>피해</th><th>조건</th><th></th></tr>${wList.map((id) => row("weapon", id, WEAPONS[id], `${dmg(WEAPONS[id].type)} ${WEAPONS[id].dmg.join("~")} · ${WEAPONS[id].speed}`)).join("")}</table>
       <h3>E.G.O Suit</h3><table class="t"><tr><th>이름</th><th>R · W · B · P</th><th>조건</th><th></th></tr>${sList.map((id) => row("suit", id, SUITS[id], Object.values(SUITS[id].resist).join(" · "))).join("")}</table>
       <h3>E.G.O GIFT</h3><div class="small9">${this.giftLines(e)}</div>
@@ -394,13 +403,15 @@ export default class UI {
   openStaff() {
     const s = this.s, G = s.G, e = G.employee, dep = s.isDeployment();
     const me = `<div class="staffRow"><img src="${s.lookURL()}" alt=""><div><div>${esc(e.name)} <span class="small9 amber">나 · 직원 등급 ${RANKS[lvOf(e) - 1]}${s.leaderOf(s.selfKey()) >= 0 ? ` · ${DEPTS[s.leaderOf(s.selfKey())].name} 팀장` : ""}</span></div>
-        <div class="ranks">${this.ranksHtml(eff(e))}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div></div>
+        <div class="ranks">${this.ranksHtml(eff(e))}</div><div class="small9 dim">HP ${Math.ceil(e.hp)}/${maxHp(e)} · SP ${Math.ceil(e.sp)}/${maxSp(e)} · ${s.state.panic ? '<span class="bad">패닉</span>' : s.state.working ? "작업 중" : "근무 중"}</div>
+        <div class="small9 eqLine">${wIcon(e.weapon || "baton")}${WEAPONS[e.weapon || "baton"].name} · ${SUITS[e.suit || "standard"].name}${wornGifts(e).length ? ` · GIFT ${wornGifts(e).map(([, g]) => g.name).join(", ")}` : ""}</div></div>
         <div class="col">${this.deptSelect(s.selfKey(), e.dept)}<button class="btn small" data-act="upg" data-who="me">능력치 조정</button><button class="btn small" data-act="look" data-who="me">외형</button></div></div>`;
     const guestRow = (g) => `<div class="staffRow"><img src="${s.staffURL(g.m)}" alt=""><div><div>${esc(g.m.name)} <span class="small9" style="color:#4fc8d0">플레이어</span>${s.leaderOf(`g:${g.m.id}`) >= 0 ? ' <span class="small9 amber">팀장</span>' : ""} <span class="small9 dim">직원 등급 ${RANKS[lvOf(g.m) - 1]}</span></div>
         <div class="ranks">${this.ranksHtml(eff(g.m))}</div><div class="small9 dim">HP ${Math.ceil(g.hp)}/${maxHp(g.m)} · SP ${Math.ceil(g.sp)}/${maxSp(g.m)}</div></div><div class="col">${this.deptSelect(`g:${g.m.id}`, g.m.dept)}</div></div>`;
     const row = (m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)}${s.leaderOf(String(m.id)) >= 0 ? ' <span class="small9 amber">팀장</span>' : ""} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
-        <div class="ranks">${this.ranksHtml(eff(m))}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div></div>
-        <div class="col"><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.deptSelect(String(m.id), m.dept ?? 0)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
+        <div class="ranks">${this.ranksHtml(eff(m))}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div>
+        <div class="small9 eqLine">${wIcon(m.weapon || "baton")}${WEAPONS[m.weapon || "baton"].name} · ${SUITS[m.suit || "standard"].name}${wornGifts(m).length ? ` · GIFT ${wornGifts(m).map(([, g]) => g.name).join(", ")}` : ""}</div></div>
+        <div class="col"><button class="btn small" data-act="equipOpen" data-who="${m.id}">장비</button><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.deptSelect(String(m.id), m.dept ?? 0)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
     const guests = [...(s.guestMap?.values() || [])];
     const depts = DEPTS.map((d, f) => {
       if (!G.floors[f].unlocked) return "";
@@ -650,7 +661,7 @@ export default class UI {
       <h3>오늘의 성장</h3>${gains ? `<table class="t"><tr><th>덕목</th><th>수치</th><th>등급</th></tr>${gains}</table>` : '<div class="small9 dim">없음</div>'}
       <h3>환상체 추출 투표</h3><div id="voteBox"></div>
       <div class="row" style="margin-top:10px"><span class="sp"></span>${opts.wait ? `<span class="small9 dim">호스트가 ${sum.day + 1}일차를 시작하면 이어집니다…</span>` : `<button class="btn" data-act="nextDay">${sum.day + 1}일차 출근</button>`}</div>`, { dismissable: false });
-    this._cands = sum.cands || null; this._myVote = null; this._tally = null;
+    this._sel = sum.sel || []; this._myVote = {}; this._tally = null;
     this.renderVote();
   }
 
@@ -663,17 +674,22 @@ export default class UI {
       <table class="t" style="margin-top:4px"><tr><th>부서</th><th>인원</th><th>팀장</th><th>사망</th><th>패닉</th></tr>${rows}</table>`;
   }
 
-  // extraction vote: candidates nobody has extracted yet; the host's "next day" applies the majority
+  // extraction vote (original selection): unknown abnormalities show only their subject number and a short line;
+  // the host's "next day" applies the majority of each selection
   renderVote(tally) {
     const box = $("voteBox"); if (!box) return;
     if (tally) this._tally = tally;
-    const c = this._cands;
-    if (!c?.length) { box.innerHTML = '<div class="small9 dim">추출할 수 있는 환상체가 없거나 빈 격리실이 없습니다.</div>'; return; }
-    const t = this._tally || (this.s.isClient ? {} : this.s.voteTally());
-    box.innerHTML = `<div class="small9 dim">다음 날 수용할 환상체를 고르세요. ${this.s.net ? "참가자 전원이 투표하고, 동점이면 무작위로 정합니다." : "고르지 않으면 무작위로 정합니다."}</div>
-      <div class="egoGrid" style="margin-top:6px">${c.map((id) => { const a = ABNOS[id]; return `<button class="egoCard btn ${this._myVote === id ? "on" : ""}" data-act="vote" data-id="${id}" style="text-align:left">
-        <img src="assets/${a.sprite}.png" alt="" style="image-rendering:pixelated;height:40px"><b>${a.name_ko}</b><span class="small9 dim">${a.code} · ${a.risk}${a.tool ? " · 도구형" : a.escape ? " · 탈출형" : ""}</span>
-        <span class="small9">${t[id] ? `${t[id]}표` : ""}</span></button>`; }).join("")}</div>`;
+    const sel = this._sel || [];
+    if (!sel.length) { box.innerHTML = '<div class="small9 dim">내일은 새로 수용할 환상체가 없습니다. (원작 일정이거나 빈 격리실이 없습니다)</div>'; return; }
+    const T = this._tally || (this.s.isClient ? [] : this.s.voteTally());
+    const card = (c, r) => `<button class="egoCard btn extractCard ${this._myVote?.[r] === c.id ? "on" : ""}" data-act="vote" data-r="${r}" data-id="${c.id}" style="text-align:left">
+        ${c.known ? `<img src="assets/${c.sprite}.png" alt="" style="image-rendering:pixelated;height:40px"><b>${esc(c.name)}</b><span class="small9 dim">${c.code} · ${c.risk}</span>`
+          : `<div class="extractBox">?</div><b>${c.code}</b>`}
+        <span class="small9 flavor">${esc(c.line)}</span>
+        <span class="small9 amber">${T[r]?.[c.id] ? `${T[r][c.id]}표` : ""}</span></button>`;
+    box.innerHTML = `<div class="small9 dim">다음 날 수용할 환상체를 고르세요. 정보가 없는 환상체는 추출 문구만 보입니다. ${this.s.net ? "참가자 전원이 투표하고, 동점이면 무작위로 정합니다." : "고르지 않으면 무작위로 정합니다."}</div>
+      ${sel.map((s, r) => `${sel.length > 1 || s.kind === "tool" ? `<div class="small9 amber" style="margin-top:6px">${sel.length > 1 ? `선택 ${r + 1} · ` : ""}${s.kind === "tool" ? "도구형 환상체" : "환상체"}</div>` : ""}
+        <div class="egoGrid" style="margin-top:6px">${s.cards.map((c) => card(c, r)).join("")}</div>`).join("")}`;
     box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => { this.click(); this.onAct(b.dataset.act, b.dataset); }));
   }
 

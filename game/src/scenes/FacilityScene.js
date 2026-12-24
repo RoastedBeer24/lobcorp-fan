@@ -23,6 +23,7 @@ import { Combat } from "./sys/combat.js";
 import { Personnel } from "./sys/personnel.js";
 import { Npc } from "./sys/npc.js";
 import { Report } from "./sys/report.js";
+import { Extraction } from "./sys/extraction.js";
 
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
@@ -95,7 +96,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.meltdown = { gauge: 0, max: meltdownMax(this.G.day), level: 1, pending: 0 };
     document.getElementById("stage").classList.remove("alarm");
     this.state = { working: false, panic: null, dead: false, unit: null };
-    this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.feared = new Set(); (this.corpses || []).forEach((c) => c.mark?.destroy()); this.corpses = []; this.carrying = null; this.votes = {}; this.voteCands = null; this.heartHeld = null;
+    this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.feared = new Set(); (this.corpses || []).forEach((c) => c.mark?.destroy()); this.corpses = []; this.carrying = null; this.votes = {}; this.voteRounds = null; this.heartHeld = null;
     this.breachers.forEach((b) => b.destroy()); this.breachers = [];
     this.buildUnits();
     this.refreshFloors();
@@ -148,37 +149,22 @@ export default class FacilityScene extends Phaser.Scene {
     const dead = this.G.staff.filter((m) => m.dead);
     this.G.staff = this.G.staff.filter((m) => !m.dead);   // the dead don't come back (original)
     for (const fl of this.G.floors) if (fl.leader != null && !this.memberOf(fl.leader)) fl.leader = null;   // a dead 팀장 leaves the post
-    // next abnormality: up to 3 candidates nobody has extracted yet, if a unit slot is free
-    const left = EXTRACT_POOL.filter((id) => !this.G.units.includes(id) && this.freeSlot(!!ABNOS[id].tool) >= 0);
-    this.voteCands = left.length ? Phaser.Utils.Array.Shuffle([...left]).slice(0, 3) : null;
-    this.votes = {};
+    // next day's abnormality selection (original odds by day: sys/extraction.js)
+    this.voteRounds = this.rollSelection(this.G.day + 1); this.votes = {};
     this.save();
     this.sfx("result_good");
     const report = this.dayReport();
     const lobSum = { base, grade, mult, penalty: penalty === Infinity ? "전부" : penalty, gained: lob, total: this.G.lob, alive, staff: total };
     this.guestsDayEnd?.(lobSum, dead.map((m) => m.name), report);
     this.ui.openDayEnd({ day: this.G.day, energy: this.dayEnergy, quota: this.quota(), works: this.dayStats.works, results: this.dayStats.results, gains, before, after: { ...e.stats },
-      lob: lobSum, dead: dead.map((m) => m.name), cands: this.voteCands, report });
+      lob: lobSum, dead: dead.map((m) => m.name), sel: this.selectionView(), report });
   }
 
-  // extraction vote: every player votes; the host's "next day" applies the winner (ties broken at random)
-  castVote(voter, id) {
-    if (!this.voteCands?.includes(id)) return;
-    this.votes[voter] = id;
-    this.voteChanged?.();
-  }
-  voteTally() { const t = {}; for (const id of this.voteCands || []) t[id] = 0; for (const v of Object.values(this.votes)) if (v in t) t[v]++; return t; }
   nextDay() {
     if (this.isClient) return;
-    if (this.voteCands?.length) {
-      const t = this.voteTally(), top = Math.max(...Object.values(t));
-      const pickId = Phaser.Utils.Array.GetRandom(Object.keys(t).filter((k) => t[k] === top));
-      const slot = this.freeSlot(!!ABNOS[pickId].tool);
-      if (slot >= 0) { this.G.units[slot] = pickId; this.ensureAbnoState(pickId); this.pendingExtractLog = pickId; }
-    }
-    this.voteCands = null;
+    const placed = this.applySelection();
     this.G.day++; this.beginDay();
-    if (this.pendingExtractLog) { const a = ABNOS[this.pendingExtractLog]; this.ui.log(`새 환상체 수용 — <b>${a.name_ko}</b> (${a.code} · ${a.risk})`, "amber"); this.pendingExtractLog = null; }
+    for (const id of placed) { const a = ABNOS[id]; this.ui.log(`새 환상체 수용 — <b>${a.name_ko}</b> (${a.code} · ${a.risk}${a.tool ? " · 도구형" : ""})`, "amber"); }
   }
   // first empty unit on an unlocked department floor; tool abnormalities only go into tool units
   freeSlot(tool) { return this.G.units.findIndex((x, i) => x === null && this.floorUnlocked(Math.floor(i / 4)) && isToolSlot(i) === tool); }
@@ -591,5 +577,5 @@ export default class FacilityScene extends Phaser.Scene {
   }
 }
 
-mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report);
+mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction);
 Object.assign(FacilityScene.prototype, hostMethods, clientMethods);
