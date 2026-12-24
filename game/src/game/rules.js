@@ -148,11 +148,12 @@ export function levelUpCost(statId, curRankIdx) {             // cost to raise f
 }
 
 // ---------------- work difficulty ----------------
-// minigame window comes from the abnormality's preference for the work (not from the success rate),
-// time from temperance. During a meltdown both get harsher.
-const PREF_ZONE = { veryhigh: 0.38, high: 0.32, common: 0.26, low: 0.2, verylow: 0.15 };
-export function workDifficulty(pref, temperance, meltdown) {
-  return { zone: Math.max(0.1, (PREF_ZONE[pref] ?? 0.26) - (meltdown ? 0.06 : 0)), time: (1 + temperance / 100) * (meltdown ? 0.8 : 1) };
+// One difficulty tier (0 easy .. 1 hard) from the work preference, the abnormality's risk level, the day and a
+// meltdown. The tier narrows windows (zone), speeds things up (speed) and adds items/variants; 절제 adds time.
+const PREF_TIER = { veryhigh: 0.1, high: 0.2, common: 0.35, low: 0.5, verylow: 0.65 };
+export function workDifficulty(pref, temperance, melt, riskLv = 1, day = 1) {
+  const tier = Math.max(0, Math.min(1, (PREF_TIER[pref] ?? 0.35) + (riskLv - 1) * 0.08 + Math.min(0.2, (day - 1) * 0.015) + (melt ? 0.15 : 0)));
+  return { tier, zone: 0.4 - tier * 0.3, speed: 1 + tier * 0.6, time: (1 + temperance / 100) * (melt ? 0.85 : 1), melt: !!melt };
 }
 export const SKILL_BONUS = 0.15;       // a cleared minigame adds this to the box's success roll
 export const MELTDOWN_RATE = 0.15;     // success-rate penalty while the unit is melting down

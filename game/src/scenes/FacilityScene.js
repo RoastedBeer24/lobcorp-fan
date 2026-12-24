@@ -411,7 +411,7 @@ export default class FacilityScene extends Phaser.Scene {
     const { rate: baseRate, pref } = successRate(e, a, ONE_SIN, workId);
     const rate = Math.max(0, baseRate - (melt ? MELTDOWN_RATE : 0) - this.dayPenalty.rate);
     const gap = Math.round(tickMs(e, a, ONE_SIN) * 0.35);
-    const diff = workDifficulty(pref, e.stats.temperance, melt);
+    const diff = workDifficulty(pref, e.stats.temperance, melt, RISK_LV[ONE_SIN.risk], this.G.day);
     const w = WORKS.find((x) => x.id === workId);
     const cells = new Array(max).fill(0);
     const perRound = 2600 * diff.time + gap;
