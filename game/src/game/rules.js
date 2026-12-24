@@ -44,7 +44,7 @@ export function giftDef(emp, id) {
 export const wornGifts = (emp) => Object.values(emp.gifts || {}).filter(Boolean).map((id) => [id, giftDef(emp, id)]).filter(([, g]) => g);
 // sub-stats that don't change virtue levels: success rate %, work speed, attack speed, movement speed
 export function subs(emp) {
-  const o = { rate: 0, work: 0, atk: 0, move: 0 };
+  const o = { rate: 0, work: 0, atk: 0, move: 0, sight: 0 };   // sight: tiles (game/sight.js)
   for (const [, g] of wornGifts(emp)) for (const [k, v] of Object.entries(g.sub || {})) o[k] += v;
   for (const fx of emp.effects || []) if (fx.sub) o[fx.sub] += fx.v;
   return o;

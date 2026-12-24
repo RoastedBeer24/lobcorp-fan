@@ -8,6 +8,7 @@ import { Breacher } from "./breach.js";
 import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
   floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase, canSee, sightPolygon } from "./layout.js";
 import { setSpeed, getSpeed, setBackgroundKeep } from "../game/clock.js";
+import { employeeSight, abnoSight } from "../game/sight.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../data/abnos.js";
 import { hostMethods } from "../net/host.js";
 import { setupTouch } from "../ui/touch.js";
@@ -705,8 +706,8 @@ export default class FacilityScene extends Phaser.Scene {
     for (const b of this.breachers) {
       if (!b.alive) continue;
       b.fearTag ||= `br${b.unit.i}:${Math.round(this.time.now)}`;
-      if (!this.state.dead && this.sameArea(this.player, b) && Phaser.Math.Distance.Between(this.player.x, this.player.y, b.x, b.y) < 120) this.applyFear("me", b.data, b.fearTag);
-      for (const a of this.agents) if (a.alive && this.sameArea(a, b) && Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y) < 120) this.applyFear(a, b.data, b.fearTag);
+      if (!this.state.dead && this.sees(this.playerTarget(), b)) this.applyFear("me", b.data, b.fearTag);
+      for (const a of this.agents) if (a.alive && this.sees(a, b)) this.applyFear(a, b.data, b.fearTag);
     }
   }
   // ---- witnessing (original): a colleague's death or panic in sight costs SP by
@@ -727,7 +728,7 @@ export default class FacilityScene extends Phaser.Scene {
   onSuicide(v) {
     const m = this.personM(v), lv = lvOf(m), risk = ["ZAYIN", "TETH", "HE", "WAW", "ALEPH"][lv - 1];
     for (const o of this.everyone()) {
-      if (o === v || !o.alive || !canSee(o, v)) continue;
+      if (o === v || !o.alive || !this.sees(o, v)) continue;
       this.hitEmployee(o, "WHITE", 20 * lv * (this.personM(o).dept === m.dept ? 1.5 : 1), risk, false);
     }
   }
@@ -760,17 +761,28 @@ export default class FacilityScene extends Phaser.Scene {
     if (time < (this._witT || 0)) return; this._witT = time + 200;
     const obs = this.everyone().filter((o) => o.alive && !(o.isPlayer ? this.state.panic : o.panic));
     for (const c of this.corpses) for (const o of obs) {
-      const k = this.personKey(o); if (c.seen.has(k) || !canSee(o, c)) continue;
+      const k = this.personKey(o); if (c.seen.has(k) || !this.sees(o, c)) continue;
       c.seen.add(k); this.personFear(o, c.lv, c.dept, "death", c.name);
     }
     const panicked = [this.state.panic && !this.state.dead ? this.playerTarget() : null, ...this.agents.filter((a) => a.alive && a.panic)].filter(Boolean);
     for (const v of panicked) {
       const seen = v.isPlayer ? (this.state.panic.seen ||= new Set()) : (v.panicSeen ||= new Set()), vm = this.personM(v);
-      for (const o of obs) { const k = this.personKey(o); if (o === v || seen.has(k) || !canSee(o, v)) continue; seen.add(k); this.personFear(o, lvOf(vm), vm.dept ?? null, "panic", vm.name); }
+      for (const o of obs) { const k = this.personKey(o); if (o === v || seen.has(k) || !this.sees(o, v)) continue; seen.add(k); this.personFear(o, lvOf(vm), vm.dept ?? null, "panic", vm.name); }
     }
     // carried corpses follow their carrier
     for (const c of this.corpses) if (c.carrier) { const p = c.carrier === "me" ? this.player : c.carrier, f = c.carrier === "me" ? this.facing : c.carrier.facing || 1; c.who.x = p.x - f * 7; c.who.y = p.y + 1; }
   }
+  // ---- sight (game/sight.js): every entity has its own range; canSee adds the wall test ----
+  sightOf(o) {
+    if (!o) return 0;
+    if (o.isPlayer) return employeeSight(this.G?.employee);
+    if (o.isBreacher) return abnoSight(o.data, o);
+    return employeeSight(o.m);
+  }
+  sees(a, b) { return canSee(a, b, this.sightOf(a)); }
+  // what the local player can see right now (everything while dead / not in a shift)
+  fogOn() { return !!(this.started && this.G && !this.state.dead); }
+  visibleToMe(p) { return !this.fogOn() || canSee(this.player, p, this.sightOf(this.playerTarget())); }
   // ---- the local player's sight on screen: dark outside it (walls block, unit interiors only through the door window);
   //      people, breaching abnormalities and bodies outside it are hidden. The dead see everything (spectating).
   drawSight() {
@@ -786,10 +798,11 @@ export default class FacilityScene extends Phaser.Scene {
     if (!on) { people.forEach((a) => shown(a, true)); this.breachers.forEach((b) => shown(b, true)); this._sightHidden = null; return; }
     const cam = this.cameras.main, wv = cam.worldView, me = { x: this.player.x, y: this.player.y };
     this.fogG.fillStyle(0x05050a, 0.82).fillRect(wv.x - 4, wv.y - 4, wv.width + 8, wv.height + 8);
-    this.fogMaskG.fillStyle(0xffffff).fillPoints(sightPolygon(me), true);
+    const R = this.sightOf(this.playerTarget());
+    this.fogMaskG.fillStyle(0xffffff).fillPoints(sightPolygon(me, R), true);
     const hidden = new Set();
-    for (const a of people) { const v = a.disposed ? false : canSee(me, a); shown(a, v); if (!v) hidden.add(a); }
-    for (const b of this.breachers) { const v = canSee(me, b); shown(b, v); if (!v) hidden.add(b); }
+    for (const a of people) { const v = a.disposed ? false : canSee(me, a, R); shown(a, v); if (!v) hidden.add(a); }
+    for (const b of this.breachers) { const v = canSee(me, b, R); shown(b, v); if (!v) hidden.add(b); }
     this._sightHidden = hidden;   // G.O rings skip what you can't see
   }
   // G.O 시각화 (정보팀 research): rings around employees (outer red = HP, inner blue = SP) and breaching abnormalities (HP)
@@ -829,7 +842,8 @@ export default class FacilityScene extends Phaser.Scene {
     this.ui.result(`<div class="big bad">환상체 탈출</div>${u.data.name_ko} (${u.data.risk})<br><span class="small9 dim">진압하지 못한 채 퇴근하면 LOB 포인트가 줄어듭니다.</span>`, 4500);
     this.refreshAlarm(); this.ui.renderHud();
   }
-  breacherFor(ag) { return this.breachers.find((b) => b.alive && (!ag || floorOf(b) === floorOf(ag))) || null; }
+  // an NPC notices a breaching abnormality it can see (once engaged it keeps chasing it)
+  breacherFor(ag) { return this.breachers.find((b) => b.alive && (!ag || (floorOf(b) === floorOf(ag) && this.sees(ag, b)))) || null; }
   breacherStrike(br, box) {
     const a = br.b.attack;
     this.playFx("slam", box.x, box.y + 2);
@@ -1022,7 +1036,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   spawnPeBox(u) {
-    const b = this.add.image(u.slot.abno.x + Phaser.Math.Between(-6, 6), u.slot.abno.y - 4, "pebox").setDepth(10000);
+    const b = this.add.image(u.slot.abno.x + Phaser.Math.Between(-6, 6), u.slot.abno.y - 4, "pebox").setDepth(10000).setAlpha(this.visibleToMe(u.slot.abno) ? 1 : 0);
     this.tweens.add({ targets: b, y: b.y - 14, alpha: 0, duration: 700, ease: "Quad.out", onComplete: () => b.destroy() });
   }
 
@@ -1171,6 +1185,10 @@ export default class FacilityScene extends Phaser.Scene {
       else if (this.cooldownLeft(u) > 0) txt = `작업 불가 ${Math.ceil(this.cooldownLeft(u) / 1000)}초`;
       if (u.v.sign.text !== txt) u.v.sign.setText(txt);
       u.v.sign.setColor(col);
+      // signs, lamps and the PE gauge sit above the dark layer: show them only when the door / the inside is in sight
+      const doorVis = this.visibleToMe(u.slot.door), inVis = this.visibleToMe(u.slot.abno);
+      u.v.sign.setAlpha(doorVis ? 1 : 0); u.v.lamps.forEach((l) => l.setAlpha(doorVis ? 1 : 0)); u.v.lampGlow.setVisible(doorVis);
+      u.v.gauge.setAlpha(inVis ? 1 : 0);
     }
   }
 
@@ -1199,6 +1217,7 @@ export default class FacilityScene extends Phaser.Scene {
   floatText(s, color) { this.floatTextAt(this.player.x, this.player.y - 20, s, color); }
   floatTextAt(x, y, s, color) {
     if (/^[+-]\d/.test(s) && !this.infoLevel("dmgnorm")) return;   // damage/heal numbers need 정보팀 '피해 정규화' research
+    if (!this.visibleToMe({ x, y: y + 20 })) return;                // nothing pops up outside your sight
     const t = this.add.text(x, y, s, { fontFamily: "Galmuri7", fontSize: "8px", color, stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5).setDepth(10003);
     this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, duration: 800, onComplete: () => t.destroy() });
   }
@@ -1473,7 +1492,7 @@ export default class FacilityScene extends Phaser.Scene {
   panickedNear(ag) {
     let best = null, bd = 90;
     for (const o of this.everyone()) {
-      if (o === ag || !o.alive || !o.isPanicking() || !this.sameArea(ag, o)) continue;
+      if (o === ag || !o.alive || !o.isPanicking() || !this.sees(ag, o)) continue;
       const d = Math.hypot(o.x - ag.x, o.y - ag.y); if (d < bd) { bd = d; best = o; }
     }
     return best;
@@ -1484,6 +1503,7 @@ export default class FacilityScene extends Phaser.Scene {
     for (const o of this.everyone()) {
       if (o === ag || !o.alive) continue;
       if (o.isPlayer && this.state.working === "entering") continue;
+      if (!this.sees(ag, o)) continue;   // only what it can see
       const same = this.sameArea(ag, o); if (!same && (!anyArea || floorOf(o) !== floorOf(ag))) continue;
       const d = Math.hypot(o.x - ag.x, o.y - ag.y) + (same ? 0 : 400); if (d < bd) { bd = d; best = o; }
     }
@@ -1763,6 +1783,7 @@ export default class FacilityScene extends Phaser.Scene {
     for (let f = 0; f < FLOORS; f++) {
       if (!this.floorUnlocked(f)) continue;
       const x0 = 18 * T - 3, y0 = 1 * T + 21 + f * FLOOR_H * T;
+      if (!this.visibleToMe({ x: x0 + 7, y: y0 + 4 })) continue;
       g.fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * Math.min(1, (this.regen?.[f] || 0) / this.regenMs(f))), 2);
     }
 

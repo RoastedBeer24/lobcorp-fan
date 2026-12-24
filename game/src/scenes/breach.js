@@ -34,6 +34,7 @@ export class Breacher {
     this.hp -= dmg;
     this.img.setTintFill(0xffffff); this.s.time.delayedCall(70, () => this.img?.clearTint?.());
     if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 26, `-${dmg}`, type === "PALE" ? "#4fc8d0" : type === "WHITE" ? "#f4f1e8" : "#e8574a");
+    if (by && by.alive !== false && this.hp > 0) { this.target = by; this.lastSeen = { x: by.x, y: by.y }; }   // turns on whoever hits it
     if (this.hp <= 0) this.s.onBreacherDown(this, by);
     return dmg;
   }
@@ -52,8 +53,18 @@ export class Breacher {
       }
     } else if (this.phase === "recover") { this.t -= dt; if (this.t <= 0) this.phase = "move"; }
     else {
-      if (time > this.repath) { this.repath = time + 700; this.target = s.victimNear(this, 9999, true); }
+      // perception (game/sight.js): only people it can see; remember where it last saw one; wander when it knows of no one
+      if (time > this.repath) {
+        this.repath = time + 700;
+        const seen = s.victimNear(this, 9999, true);
+        if (seen) { this.target = seen; this.lastSeen = { x: seen.x, y: seen.y }; }
+        else if (this.target && (!this.target.alive || !s.sees(this, this.target))) this.target = null;
+      }
       const tg = this.target;
+      if (!tg && this.phase === "move" && !this.path.length && time > (this._wanderT || 0)) {
+        if (this.lastSeen) { this.path = pathTo(this, this.lastSeen); this.lastSeen = null; }
+        else { this._wanderT = time + 2500 + Math.random() * 2500; this.path = pathTo(this, s.randomSpotAnywhere(this)); }
+      }
       if (tg && tg.alive) {
         const d = Math.hypot(tg.x - this.x, tg.y - this.y), same = areaOf(tg) === areaOf(this);
         if (same && d < atk.range + 4 && this.cd <= 0) {

@@ -181,7 +181,7 @@ export class Agent {
   }
   doSuppress(time) {
     const tg = this.task.target;
-    if (!tg.isPanicking() || !this.s.sameArea(this, tg)) { this.task = null; this.goHome(); return; }
+    if (!tg.isPanicking() || !this.s.sees(this, tg)) { this.task = null; this.goHome(); return; }
     const d = Math.hypot(tg.x - this.x, tg.y - this.y);
     if (d > 11) { this.path = [{ x: tg.x - Math.sign(tg.x - this.x || 1) * 9, y: tg.y }]; this.state = "idle"; return; }
     this.path = [];

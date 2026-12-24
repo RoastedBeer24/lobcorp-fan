@@ -41,7 +41,7 @@ export const ABNOS = {
     special: "murderer", info_cost: { basic: 12, pref_each: 4, tips_each: 12, escape: 12 },
     observation_bonus: [{ level: 1, work_speed: 5 }, { level: 2, success_rate: 0.05, unlock: "gift" }, { level: 3, work_speed: 5, unlock: "suit" }, { level: 4, success_rate: 0.05, unlock: "weapon" }],
     gift_unlock: 2,
-    breach: { hp: 270, speed: 40, resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, attack: { type: "RED", min: 2, max: 4, windup: 0.6, cd: 1.6, range: 16 } },
+    breach: { sight: 7, hp: 270, speed: 40, resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, attack: { type: "RED", min: 2, max: 4, windup: 0.6, cd: 1.6, range: 16 } },
     guidelines: ["작업 결과가 '나쁨'이면 클리포트 카운터가 줄어든다."],
     story: [{ obs: 0, text: "분노와 비명이 머릿속을 채운 환상체. 이마의 상처는 아물지 않는다. 구속복을 입었지만 그 무엇도 그를 묶어 두지 못한다." },
       { obs: 1, text: "연구원들은 그를 늘 경계했다. 구속복 따위로는 그를 담을 수 없다고 느꼈다." },
