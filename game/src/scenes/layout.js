@@ -172,8 +172,18 @@ export const newFloors = () => DEPTS.map((d, f) => ({ unlocked: f === 0, up: new
 
 // ---- sight (fan rule after the user): a circle around each person, blocked by walls; unit interiors are seen
 // through the window in their door (door tiles are see-through, walls and elevators are not) ----
-export const SIGHT = 7 * T;
+export const SIGHT = 8 * T;
 const opaque = (x, y) => { const r = MAP[Math.floor(y / T)]; const c = r ? r[Math.floor(x / T)] : "#"; return c === "#" || c === "E" || c === undefined; };
+// visibility polygon for drawing the local player's sight: rays out to the range, stopped by walls
+export function sightPolygon(o, range = SIGHT, rays = 144) {
+  const ex = o.x, ey = o.y - 6, pts = [];
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+    let d = 0; while (d < range) { const nd = Math.min(range, d + 3); if (opaque(ex + dx * nd, ey + dy * nd)) { d = nd + 2; break; } d = nd; }   // +2: show the wall face it hit
+    pts.push({ x: ex + dx * Math.min(range, d), y: ey + dy * Math.min(range, d) });
+  }
+  return pts;
+}
 export function canSee(a, b, range = SIGHT) {
   const ax = a.x, ay = a.y - 6, bx = b.x, by = b.y - 6, d = Math.hypot(bx - ax, by - ay);
   if (d > range) return false;
