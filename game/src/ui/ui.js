@@ -631,7 +631,12 @@ export default class UI {
   showTitle(hasSave, onContinue, onNew, onJoin) {
     $("title").classList.remove("hidden"); document.body.classList.remove("ingame");
     const b = $("titleBtns");
-    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button><button class="btn wide" id="tJoin">친구 시설에 참가</button>`;
+    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button><button class="btn wide" id="tJoin">친구 시설에 참가</button><button class="btn wide installBtn" id="tInstall">앱으로 설치 (홈 화면에 추가)</button>`;
+    $("tInstall").onclick = async () => {
+      this.click(); const p = window.__installPrompt; if (!p) return;
+      p.prompt(); try { await p.userChoice; } catch { /* dismissed */ }
+      window.__installPrompt = null; document.body.classList.remove("canInstall");
+    };
     if (hasSave) $("tCont").onclick = () => { this.click(); onContinue(); };
     $("tNew").onclick = () => { this.click(); onNew(); };
     $("tJoin").onclick = () => { this.click(); onJoin?.(); };

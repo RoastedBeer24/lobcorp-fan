@@ -18,3 +18,10 @@ async function boot() {
   });
 }
 boot();
+
+// installable app (PWA): register the service worker; keep Chrome's install prompt for the title-screen button
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => navigator.serviceWorker?.register("./sw.js").catch(() => { /* not allowed here (e.g. inside a sandboxed frame) */ }));
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__installPrompt = e; document.body.classList.add("canInstall"); });
+window.addEventListener("appinstalled", () => { window.__installPrompt = null; document.body.classList.remove("canInstall"); });

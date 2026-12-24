@@ -300,3 +300,4 @@ body.mobile #right > * { flex: none; }
 body.mobile #stage:has(.mini:not(.hidden)) .prompt { display: none; }
 body.mobile .box h2 { font-size: 14px; } body.mobile .box h3 { margin: 6px 0 3px; }
 body.mobile .abnoHead { grid-template-columns: 44px 1fr; } body.mobile .abnoHead img { width: 44px; height: 44px; }
+.installBtn { display: none; } body.canInstall .installBtn { display: block; }
