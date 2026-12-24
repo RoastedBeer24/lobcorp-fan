@@ -1,4 +1,4 @@
-// Hidden app: the game pauses and resumes without a time jump (solo).
+// Hidden app: the game pauses and resumes without a time jump (solo); with keep-alive on it keeps running.
 import { S, expect, openGame, newGame } from "../harness.mjs";
 export default async function ({ browser, url }) {
   const g = await openGame(browser, { url }); await newGame(g);
@@ -7,5 +7,12 @@ export default async function ({ browser, url }) {
   await g.ev(`(() => { const g=window.__game; g.loop.sleep(); g.onHidden(); })()`); await g.page.waitForTimeout(3000);
   await g.ev(`(() => { const g=window.__game; g.onVisible(); g.loop.wake(); })()`); await g.page.waitForTimeout(300);
   expect(c0 - (await g.ev(`${S}.cooldownLeft(${S}.units[0])`)) < 1000, "no time passed while hidden");
+  // background keep-alive (setting) also works solo: time keeps running while hidden
+  await g.ev(`(() => { const s=${S}; s.settings.bgKeep = true; s.units[0].cd = s.time.now + 10000; })()`); await g.page.waitForTimeout(200);
+  const c1 = await g.ev(`${S}.cooldownLeft(${S}.units[0])`);
+  await g.ev(`(() => { const g=window.__game; g.loop.sleep(); g.onHidden(); })()`); await g.page.waitForTimeout(3000);
+  const c2 = await g.ev(`${S}.cooldownLeft(${S}.units[0])`);
+  await g.ev(`(() => { const g=window.__game; g.onVisible(); g.loop.wake(); })()`); await g.page.waitForTimeout(300);
+  expect(c1 - c2 > 2000, `solo keep-alive: the facility ran while hidden (${c1} → ${c2})`);
   await g.ctx.close(); return g.errors;
 }

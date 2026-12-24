@@ -1,7 +1,7 @@
 // The game's own clock, between the browser's frames and Phaser:
 // - TT2 protocol speed: game time (timers, cooldowns, movement, animations) runs `speed`× faster.
 // - Hidden app: normally the game simply pauses and resumes where it was (no time jump).
-//   With background keep-alive on (multiplayer host), a timer keeps stepping the game while the app is hidden,
+//   With background keep-alive on (solo or multiplayer host), a timer keeps stepping the game while the app is hidden,
 //   and a near-silent sound keeps the browser from freezing the page (Android shows a media notification).
 let speed = 1, vt = null, last = null, skipNext = false, keep = false, timer = 0, audio = null;
 

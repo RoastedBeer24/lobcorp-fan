@@ -601,7 +601,7 @@ export default class UI {
       + check("sArrows", "방향키로도 이동", st.arrows) + `<button class="btn small" data-act="resetKeys">기본값으로</button>`;
     if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.")
       + check("sHints", "초반 도움말 표시", st.hints !== false, "처음 며칠 동안 상황에 맞는 도움말을 기록창에 한 번씩 띄웁니다.")
-      + check("sBg", "백그라운드 유지 (멀티 호스트)", st.bgKeep, "방을 연 호스트가 앱을 내리거나 화면을 꺼도 시설이 계속 돌아갑니다. 그동안 폭주·탈출도 그대로 일어납니다. 안드로이드는 '시설 가동 중' 재생 알림이 뜨며, 배터리 설정에서 이 앱(크롬)의 백그라운드 사용을 '제한 없음'으로 두면 오래 유지됩니다. iPhone은 지원되지 않습니다. 혼자 할 때는 지금처럼 자동 일시정지입니다.");
+      + check("sBg", "백그라운드 유지", st.bgKeep, "혼자 할 때와 방을 연 호스트일 때, 앱을 내리거나 화면을 꺼도 시설이 계속 돌아갑니다. 그동안 폭주·탈출·패닉도 그대로 일어나고, 진행 중인 내 작업 미니게임은 돌아올 때까지 멈춰 기다립니다. 안드로이드는 '시설 가동 중' 재생 알림이 뜨며, 배터리 설정에서 이 앱(크롬)의 백그라운드 사용을 '제한 없음'으로 두면 오래 유지됩니다. iPhone은 지원되지 않습니다. 끄면 앱을 내렸을 때 자동으로 일시정지합니다. (참가자로 들어간 방은 호스트 시설을 따라갑니다)");
     this.open(`<h2>설정</h2><div class="tabs">${tabs.map(([k, n]) => `<button class="btn small ${k === tab ? "on" : ""}" data-act="settings" data-tab="${k}">${n}</button>`).join("")}</div>
       <div class="col">${body}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="pause">뒤로</button></div>`);

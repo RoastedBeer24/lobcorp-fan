@@ -473,8 +473,8 @@ export default class FacilityScene extends Phaser.Scene {
   get agents() { return this.guestMap ? [...(this.npcs || []), ...this.guestMap.values()] : (this.npcs || []); }
   // ================= loop =================
   update(time, delta) {
-    // background keep-alive only matters for a host with guests (solo: the game just pauses while hidden)
-    setBackgroundKeep(!!this.settings?.bgKeep && this.net?.role === "host" && this.guestMap?.size > 0 && this.started);
+    // background keep-alive (setting): solo and host keep simulating while the app is hidden; a guest follows the host
+    setBackgroundKeep(!!this.settings?.bgKeep && !this.isClient && this.started);
     if (this.isClient) { this.clientUpdate(time, delta); return; }
     if (!this.G) return;
     const { px, py } = this.movePlayer(time);
