@@ -36,8 +36,8 @@ export default class UI {
       <div class="stats">${STATS.map((s) => `<div title="${s.sub}"><span class="small9 dim">${s.ko}</span><b style="color:${s.color}">${rankOf(e.stats[s.id])}</b></div>`).join("")}</div>
       <div class="barRow"><span class="dim">HP</span><div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div><span class="small9">${Math.ceil(e.hp)}/${hpM}</span></div>
       <div class="barRow"><span class="dim">SP</span><div class="bar sp"><i style="width:${(e.sp / spM) * 100}%"></i></div><span class="small9">${Math.ceil(e.sp)}/${spM}</span></div>
-      <div class="equip small9"><div><span class="dim">무기</span><b>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</b></div>
-        <div><span class="dim">방어구</span><b>${SUITS[e.suit].name}</b></div><div><span class="dim">기프트</span><b>${e.gift ? GIFTS[e.gift].name : "-"}</b></div>
+      <div class="equip small9"><div><span class="dim">Weapon</span><b>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</b></div>
+        <div><span class="dim">Suit</span><b>${SUITS[e.suit].name}</b></div><div><span class="dim">GIFT</span><b>${e.gift ? GIFTS[e.gift].name : "-"}</b></div>
         <div><span class="dim">오늘 성장</span><b class="good">${STATS.filter((st) => G.pendingGains[st.id]).map((st) => `${st.ko}+${G.pendingGains[st.id].toFixed(1)}`).join(" ") || "-"}</b></div></div>`;
     const q = this.s.quota(), en = this.s.dayEnergy, m = this.s.meltdown;
     $("topbar").innerHTML = `
@@ -174,13 +174,13 @@ export default class UI {
       : `<tr><th>${w.ko}</th><td colspan="5">${btn("pref", w.id, c.pref_each)}</td></tr>`).join("");
     const tips = ONE_SIN.guidelines.map((g, i) => `<div class="tip"><b>${i + 1}</b> ${u.tips[i] ? g : btn("tips", i, c.tips_each)}</div>`).join("");
     const escape = u.escape ? `<div>클리포트 카운터: <b>없음</b> · <span class="good">탈출하지 않는 환상체</span></div>` : `<div class="row"><span class="locked">탈출 정보</span><span class="sp"></span>${btn("escape", "", c.escape)}</div>`;
-    const obs = ONE_SIN.observation_bonus.map((o) => `<tr><td>${["", "I", "II", "III", "IV"][o.level]}</td><td>${o.success_rate ? `성공률 +${o.success_rate * 100}%` : `작업 속도 +${o.work_speed}`}</td><td>${o.unlock ? { gift: "기프트 해금", suit: "방어구 해금", weapon: "무기 해금" }[o.unlock] : "-"}</td><td>${lv >= o.level ? '<span class="good">달성</span>' : ""}</td></tr>`).join("");
+    const obs = ONE_SIN.observation_bonus.map((o) => `<tr><td>${["", "I", "II", "III", "IV"][o.level]}</td><td>${o.success_rate ? `성공률 +${o.success_rate * 100}%` : `작업 속도 +${o.work_speed}`}</td><td>${o.unlock ? { gift: "E.G.O GIFT 해금", suit: "E.G.O Suit 해금", weapon: "E.G.O Weapon 해금" }[o.unlock] : "-"}</td><td>${lv >= o.level ? '<span class="good">달성</span>' : ""}</td></tr>`).join("");
     const story = ONE_SIN.story.map((s) => lv >= s.obs ? `<p>${s.text}</p>` : `<p class="locked">관찰 레벨 ${["", "I", "II", "III", "IV"][s.obs]}에서 열람 가능</p>`).join("");
     this.open(`<h2>환상체 정보</h2>${this.abnoHead()}
       <div class="small9 dim" style="margin:6px 0">원작처럼 고유 PE-박스를 써서 정보를 해금합니다. 해금한 항목 수에 따라 관찰 레벨이 오릅니다.</div>
       <h3>기본 정보</h3>${basic}
       <h3>작업 선호도 <span class="small9 dim">(직원 등급별)</span></h3><table class="t"><tr><th></th><th>I</th><th>II</th><th>III</th><th>IV</th><th>V</th></tr>${prefRows}</table>
-      <h3>관리 지침</h3>${tips}
+      <h3>관리 방법</h3>${tips}
       <h3>탈출 정보</h3>${escape}
       <h3>관찰 레벨 보너스</h3><table class="t">${obs}</table>
       <h3>기록</h3><div class="small9 story">${story}</div>
@@ -200,9 +200,9 @@ export default class UI {
     this.open(`<h2>E.G.O 추출</h2>${this.abnoHead()}
       <div class="small9 dim" style="margin:8px 0">고유 PE-박스만 있으면 추출할 수 있습니다. 추출한 장비는 '장비' 창에서 장착하세요.</div>
       <div class="egoGrid">
-        ${card("weapon", "assets/penitence_weapon.png", `무기 · ${e.weapon.name}`, `${dmg(e.weapon.type)} ${e.weapon.damage.join("~")} · ${e.weapon.speed} · ${e.weapon.range}<br>${e.weapon.special}`, e.weapon, st.weapons.penitence)}
-        ${card("suit", this.s.lookURL("penitence"), `방어구 · ${e.suit.name}`, `${Object.entries(e.suit.resist).map(([k, v]) => `${dmg(k)} ${v}`).join(" ")}<br>${e.suit.special}`, e.suit, st.suits.penitence)}
-        <div class="egoCard"><img src="assets/gift_penitence.png" alt=""><b>기프트 · ${e.gift.name}</b><span class="small9">${e.gift.slot} · 정신력 +${e.gift.bonus.sp} · 이 환상체 작업 성공률 +${e.gift.bonus.success_rate_self_abno * 100}%</span><span class="small9 dim">추출 불가 — 작업을 마칠 때 ${e.gift.chance * 100}% 확률로 획득</span></div>
+        ${card("weapon", "assets/penitence_weapon.png", `E.G.O Weapon · ${e.weapon.name}`, `${dmg(e.weapon.type)} ${e.weapon.damage.join("~")} · ${e.weapon.speed} · ${e.weapon.range}<br>${e.weapon.special}`, e.weapon, st.weapons.penitence)}
+        ${card("suit", this.s.lookURL("penitence"), `E.G.O Suit · ${e.suit.name}`, `${Object.entries(e.suit.resist).map(([k, v]) => `${dmg(k)} ${v}`).join(" ")}<br>${e.suit.special}`, e.suit, st.suits.penitence)}
+        <div class="egoCard"><img src="assets/gift_penitence.png" alt=""><b>E.G.O GIFT · ${e.gift.name}</b><span class="small9">${e.gift.slot} · 정신력 +${e.gift.bonus.sp} · 이 환상체 작업 성공률 +${e.gift.bonus.success_rate_self_abno * 100}%</span><span class="small9 dim">추출 불가 — 작업을 마칠 때 ${e.gift.chance * 100}% 확률로 획득</span></div>
       </div>
       <div class="row" style="margin-top:8px"><button class="btn small" data-act="equipOpen">장비 관리</button><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`, { wide: true });
   }
@@ -216,9 +216,9 @@ export default class UI {
       return `<tr><td>${it.name}</td><td>${stats}</td><td class="small9">${reqText(it.req)}</td><td>${on ? '<span class="good">장착 중</span>' : `<button class="btn small" data-act="equip" data-slot="${slot}" data-id="${id}" ${ok ? "" : "disabled"}>장착</button>`}</td></tr>`;
     };
     this.open(`<h2>장비</h2>
-      <h3>무기</h3><table class="t"><tr><th>이름</th><th>피해</th><th>조건</th><th></th></tr>${wList.map((id) => row("weapon", id, WEAPONS[id], `${dmg(WEAPONS[id].type)} ${WEAPONS[id].dmg.join("~")}`)).join("")}</table>
-      <h3>방어구</h3><table class="t"><tr><th>이름</th><th>R · W · B · P</th><th>조건</th><th></th></tr>${sList.map((id) => row("suit", id, SUITS[id], Object.values(SUITS[id].resist).join(" · "))).join("")}</table>
-      <h3>기프트</h3><div class="small9">${e.gift ? `${GIFTS[e.gift].name} (${GIFTS[e.gift].slot}) — 정신력 +${GIFTS[e.gift].sp}, 관련 환상체 작업 성공률 +${GIFTS[e.gift].abnoRate * 100}%` : '<span class="dim">없음 — 관찰 레벨 I 이상인 환상체 작업을 마칠 때 확률로 얻습니다.</span>'}</div>
+      <h3>E.G.O Weapon</h3><table class="t"><tr><th>이름</th><th>피해</th><th>조건</th><th></th></tr>${wList.map((id) => row("weapon", id, WEAPONS[id], `${dmg(WEAPONS[id].type)} ${WEAPONS[id].dmg.join("~")}`)).join("")}</table>
+      <h3>E.G.O Suit</h3><table class="t"><tr><th>이름</th><th>R · W · B · P</th><th>조건</th><th></th></tr>${sList.map((id) => row("suit", id, SUITS[id], Object.values(SUITS[id].resist).join(" · "))).join("")}</table>
+      <h3>E.G.O GIFT</h3><div class="small9">${e.gift ? `${GIFTS[e.gift].name} (${GIFTS[e.gift].slot}) — 정신력 +${GIFTS[e.gift].sp}, 관련 환상체 작업 성공률 +${GIFTS[e.gift].abnoRate * 100}%` : '<span class="dim">없음 — 관찰 레벨 I 이상인 환상체 작업을 마칠 때 확률로 얻습니다.</span>'}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="close">닫기</button></div>`);
   }
 
@@ -237,9 +237,9 @@ export default class UI {
         <tr><th>최대 HP</th><td>${maxHp(e)}</td><th>최대 SP</th><td>${maxSp(e)}</td></tr>
         <tr><th>작업 성공률</th><td>+${(e.stats.temperance * 0.2).toFixed(1)}%</td><th>작업 속도</th><td>+${Math.floor(e.stats.temperance)}%</td></tr>
         <tr><th>공격 간격</th><td>${(attackCd(e) / 1000).toFixed(2)}초</td><th>이동 속도</th><td>${(40 + e.stats.justice * 0.4).toFixed(1)}</td></tr></table>
-      <h3>장비</h3><table class="t"><tr><th>무기</th><td>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</td></tr>
-        <tr><th>방어구</th><td>${suit.name} · ${Object.entries(suit.resist).map(([k, v]) => `${k[0]} ${v}`).join(" · ")}</td></tr>
-        <tr><th>기프트</th><td>${e.gift ? GIFTS[e.gift].name : "없음"}</td></tr></table>
+      <h3>장비</h3><table class="t"><tr><th>Weapon</th><td>${WEAPONS[e.weapon].name} ${dmg(WEAPONS[e.weapon].type)} ${WEAPONS[e.weapon].dmg.join("~")}</td></tr>
+        <tr><th>Suit</th><td>${suit.name} · ${Object.entries(suit.resist).map(([k, v]) => `${k[0]} ${v}`).join(" · ")}</td></tr>
+        <tr><th>GIFT</th><td>${e.gift ? GIFTS[e.gift].name : "없음"}</td></tr></table>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="close">닫기</button></div>`);
   }
 
@@ -309,7 +309,7 @@ export default class UI {
 
   openDeath(reason) {
     this.open(`<h2 class="bad">직원 사망</h2><div>${esc(this.s.G.employee.name)} 직원이 ${reason || "근무 중"} 사망했습니다.</div>
-      <div class="small9 dim" style="margin-top:6px">원작처럼 하루를 처음부터 다시 시작합니다. (그날 얻은 PE-박스·기프트·성장은 사라집니다)</div>
+      <div class="small9 dim" style="margin-top:6px">원작처럼 하루를 처음부터 다시 시작합니다. (그날 얻은 PE-박스·GIFT·성장은 사라집니다)</div>
       <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-act="retry">하루 다시 시작</button></div>`, { dismissable: false });
   }
 

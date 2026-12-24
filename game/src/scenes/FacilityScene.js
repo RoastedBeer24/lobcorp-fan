@@ -98,7 +98,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.started = true;
     this.sfx("day_start");
     this.ui.log(`<b class="amber">${this.G.day}일차</b> 업무 시작. 목표 에너지 ${this.quota()}.`);
-    if (this.G.day === 1 && this.G.totals.works === 0) this.ui.log("격리실 앞 단말기에서 작업을 지시하세요. 휴게실(메인룸)에 있으면 회복 게이지가 찰 때마다 회복합니다.");
+    if (this.G.day === 1 && this.G.totals.works === 0) this.ui.log("격리실 앞 단말기에서 작업을 지시하세요. 휴게실(메인룸)의 재생로 게이지가 찰 때마다 안에 있는 직원이 회복합니다.");
     this.ui.renderHud();
     saveGame(this.G);
   }
@@ -431,7 +431,7 @@ export default class FacilityScene extends Phaser.Scene {
     }
     if (!interrupted && obsLevel(a, ONE_SIN) >= 1 && Math.random() < ONE_SIN.ego.gift.chance) {
       const had = e.gift; e.gift = "penitence";
-      if (!had) { lines.push(`<span class="amber">E.G.O 기프트 '${GIFTS.penitence.name}' 획득!</span>`); this.sfx("extract"); this.refreshLook(); }
+      if (!had) { lines.push(`<span class="amber">E.G.O GIFT '${GIFTS.penitence.name}' 획득!</span>`); this.sfx("extract"); this.refreshLook(); }
     }
     this.sfx(`result_${result}`);
     this.ui.result(lines.join("<br>"));
@@ -612,7 +612,7 @@ export default class FacilityScene extends Phaser.Scene {
     if (a.uniquePE < cfg.cost || st.penitence >= cfg.stock) return;
     a.uniquePE -= cfg.cost; st.penitence++;
     this.sfx("extract");
-    this.ui.log(`E.G.O ${kind === "weapon" ? "무기" : "방어구"} '${cfg.name}' 추출 완료`, "amber");
+    this.ui.log(`E.G.O ${kind === "weapon" ? "Weapon" : "Suit"} '${cfg.name}' 추출 완료`, "amber");
     this.save(); this.ui.renderHud();
   }
 
@@ -658,12 +658,12 @@ export default class FacilityScene extends Phaser.Scene {
     this.overhead.setPosition(px, py - 16).setText(this.state.panic ? "!" : "");
     if (this.state.working !== "entering") this.doorImg.setTexture(this.doorClosed() ? "door_closed" : "door_open");
 
-    // department main room regenerator: gauge fills over time, heals everyone inside, resets
+    // department main room regenerator (재생로): gauge fills over time, heals everyone inside, resets
     if (this.started) {
       this.regen += delta;
       if (this.regen >= REGEN_MS) {
         this.regen = 0;
-        if (inRect(this.player, MAIN) && !this.state.dead) { this.heal(REGEN_AMOUNT, REGEN_AMOUNT); this.ui.log(`회복 발생기 작동 — HP·SP ${REGEN_AMOUNT} 회복`, "good"); }
+        if (inRect(this.player, MAIN) && !this.state.dead) { this.heal(REGEN_AMOUNT, REGEN_AMOUNT); this.ui.log(`재생로 작동 — HP·SP ${REGEN_AMOUNT} 회복`, "good"); }
       }
       const g = this.regenGauge, x0 = 28 * T - 3, y0 = 1 * T + 21, w = 14;
       g.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0x4fd17a).fillRect(x0, y0, Math.round(w * (this.regen / REGEN_MS)), 2);

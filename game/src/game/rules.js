@@ -17,12 +17,12 @@ export const RESULT_KO = { good: "좋음", normal: "보통", bad: "나쁨" };
 export const RISK_LV = { ZAYIN: 1, TETH: 2, HE: 3, WAW: 4, ALEPH: 5 };
 
 export const WEAPONS = {
-  baton:     { name: "진압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 6], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, req: {} },
+  baton:     { name: "제압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 6], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, req: {} },
   penitence: { name: "참회", sprite: "w_penitence", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, req: {},
                special: "공격 시 5% 확률로 정신력 10 회복 (용기 II 이상)" },
 };
 export const SUITS = {
-  standard:  { name: "기본 정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
+  standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
   penitence: { name: "참회", risk: "ZAYIN", resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, req: {},
                special: "RED·BLACK 피해를 받을 때 5% 확률로 정신력 10 회복" },
 };
@@ -111,10 +111,10 @@ export function moveSpeed(emp) { return (40 + emp.stats.justice * 0.4) * 1.25; }
 export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon].baseCd / (1 + emp.stats.justice * 0.0087)); }
 
 export const PANIC = {
-  fortitude:  { ko: "살해", desc: "공격 속도가 빨라지고 주변을 마구 공격한다." },
+  fortitude:  { ko: "살인", desc: "공격 속도가 빨라지고 주변을 마구 공격한다." },
   prudence:   { ko: "자살", desc: "제자리에서 떨다가 30~60초 뒤 스스로 목숨을 끊는다." },
   temperance: { ko: "배회", desc: "빨라진 걸음으로 시설을 떠돌며 같은 방 직원의 정신을 갉아먹는다." },
-  justice:    { ko: "태업", desc: "격리실로 달려가 문을 부수려 한다." },
+  justice:    { ko: "격리실 개방", desc: "격리실로 달려가 문을 부수려 한다." },
 };
 export function panicType(emp) {
   return STATS.map((s) => s.id).reduce((a, b) => (rankNum(emp.stats[b]) > rankNum(emp.stats[a]) ? b : a), "fortitude");
