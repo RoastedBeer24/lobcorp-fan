@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -170,7 +170,7 @@ export class Work {
     }
     // E.G.O GIFT by chance once the observation level unlocks it
     const gift = D.ego?.gift;
-    if ((me || who.isGuest) && !interrupted && gift?.chance && obsLevel(a, D) >= (D.gift_unlock ?? 1) && Math.random() < gift.chance) {
+    if (!interrupted && (me || who.alive) && gift?.chance && obsLevel(a, D) >= (D.gift_unlock ?? 1) && Math.random() < gift.chance) {
       const def = GIFT_DEFS[gift.id];
       if (def && e.gifts?.[def.slot] !== gift.id) {
         e.gifts = { ...(e.gifts || {}), [def.slot]: gift.id }; if (def.slot === "hat") e.armorStage = 0;

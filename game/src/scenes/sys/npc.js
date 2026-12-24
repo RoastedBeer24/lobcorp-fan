@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -185,15 +185,17 @@ export class Npc {
   hitsFrom(src) {
     const reach = src.wp.reach || 16;
     const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
-    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...src.wp.dmg), src.wp.type, src.self); this.markAttack(src.who || src.self); }
+    let landed = false;
+    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...src.wp.dmg), src.wp.type, src.self); this.markAttack(src.who || src.self); landed = true; }
     // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;
       const panicking = o.isPlayer ? !!this.state.panic : !!o.panic;
       if (!panicking && !src.murder) continue;
       this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...src.wp.dmg), src.wp.risk, !src.murder, src.name);
-      this.markAttack(src.who || src.self);
+      this.markAttack(src.who || src.self); landed = true;
     }
+    if (landed) this.attackPerks(src.self);   // one roll per swing
   }
 
 }

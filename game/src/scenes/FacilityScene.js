@@ -28,7 +28,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
 } from "../game/rules.js";
 
 
@@ -506,7 +506,7 @@ export default class FacilityScene extends Phaser.Scene {
     this._running = !!running && !remote && body.enable;
     if (this._running) this.runDust(this, this.player.x, this.player.y, this.facing);
     if (body.enable) {
-      const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e) * mul);
+      const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e, this.suppressing()) * mul);
       body.setVelocity(v.x, v.y);
     }
     if (!this.swing) { if (vx > 0.2) this.facing = 1; else if (vx < -0.2) this.facing = -1; }

@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -100,7 +100,7 @@ export class Abnormalities {
       this.hitEmployee(o, a.type, amt, br.data.risk, false);
     }
   }
-  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...w.dmg), w.type, ag); }
+  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...w.dmg), w.type, ag); this.attackPerks(ag); }
   // a suppressed abnormality collapses (sheet) and fades before it is back in its unit; guests play it locally
   breachCorpse(key, x, y, flip) {
     if (!key || !this.anims.exists(`${key}_defeat`)) return;

@@ -40,7 +40,7 @@ export class Agent {
   get alive() { return this.state !== "dead"; }
   get busy() { return this.state === "work" || this.state === "panic" || this.state === "dead" || this.task; }
   area() { return areaOf(this); }
-  speed() { return moveSpeed(this.m) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
+  speed() { return moveSpeed(this.m, !!this.s.suppressing?.()) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
 
   go(target, onArrive, direct = false) {
     // another floor (합동 지휘 work, or going home afterwards): walk to the nearer elevator, ride it, then go on
@@ -70,7 +70,7 @@ export class Agent {
     if (!this.alive) return;
     if (this.panic?.type === "justice") dmg *= 1 - 0.1 * this.panic.lv;
     dmg = Math.round(dmg * 10) / 10;
-    if (kind === "hp") this.hp = Math.max(0, this.hp - dmg);
+    if (kind === "hp") { this.hp = Math.max(0, this.hp - dmg); if (dmg > 0) this.s.hurtPerks?.(this, type); }
     else this.sp = Math.max(0, this.sp - dmg);
     this.img.setTintFill(0xffffff); this.s.time.delayedCall(80, () => this.img.clearTint());
     if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 20, `-${dmg}${label ? ` ${label}` : ""}`, type === "WHITE" ? "#f4f1e8" : type === "PALE" ? "#4fc8d0" : "#e8574a");

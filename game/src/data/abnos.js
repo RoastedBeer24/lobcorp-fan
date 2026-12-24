@@ -62,7 +62,7 @@ export const ABNOS = {
     work_preference: { instinct: P([C, C, C, C, H], [50, 50, 55, 55, 60]), insight: P([C, C, C, C, C], [40, 40, 40, 40, 40]),
       attachment: P([L, L, L, L, L], [0, 0, 0, 0, 0]), repression: P([H, H, H, H, H], [60, 60, 65, 65, 70]) },
     special: "armor", info_cost: { basic: 8, pref_each: 4, tips_each: 3, escape: 8 },
-    observation_bonus: [{ level: 1, work_speed: 5 }, { level: 2, success_rate: 0.05 }, { level: 3, work_speed: 5 }, { level: 4, success_rate: 0.05, unlock: "weapon" }],
+    observation_bonus: [{ level: 1, work_speed: 5 }, { level: 2, success_rate: 0.05 }, { level: 3, work_speed: 5 }, { level: 4, success_rate: 0.05, unlock: ["weapon", "suit"] }],   // original: IV unlocks both
     gift_unlock: 99,
     guidelines: ["용기가 낮은(I) 직원이 격리실에 들어갔다가 목이 잘린 채 발견되었다.",
       "억압 작업을 한 직원에게서 갑옷과 같은 성분의 조각(부서져 가는 갑옷-01)이 발견되었다. 직원은 갑옷이 자신을 지켜 주는 것 같다고 말했다.",

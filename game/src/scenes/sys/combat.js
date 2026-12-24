@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -26,6 +26,7 @@ export class Combat {
     if (this.state.panic?.type === "justice") amount *= 1 - 0.1 * this.state.panic.lv;   // 격리실 개방 panic: tougher (original)
     if (amount > 0) {
       e[kind] = Math.max(0, e[kind] - amount);
+      if (kind === "hp") this.hurtPerks(this.playerTarget(), type);
       this.emp.setTintFill(0xffffff); this.time.delayedCall(80, () => this.emp.clearTint());
       if (this.settings.damageNumbers) this.floatText(`-${Math.round(amount * 10) / 10}${label ? ` ${label}` : ""}`, type === "WHITE" ? "#f4f1e8" : type === "PALE" ? "#4fc8d0" : "#e8574a");
       this.sfx("pe_fail", "sfx", 0.6);
@@ -197,15 +198,35 @@ export class Combat {
     this.playFx("hit", o.x, o.y - 8, { v: type, flip: false });
     for (const k of kinds) { if (me) this.hurt(k, d, type, label); else o.applyRaw(k, d, type, label); }
   }
+  // ---- E.G.O equipment perks (rules.perksOf): one place for "on attack" / "when hurt" / "while suppressing" ----
+  suppressing() {
+    if (this.breachers.some((b) => b.alive !== false)) return true;
+    if (this.state.panic) return true;
+    return (this.isClient ? [...(this.puppets?.values() || [])] : this.agents).some((a) => a.panic && a.state !== "dead");
+  }
+  perkSp(o, sp) {
+    const me = !!o.isPlayer, m = this.personM(o);
+    if (me ? this.state.panic || this.state.dead : o.panic || !o.alive) return;
+    if (me) { m.sp = Math.min(maxSp(m), m.sp + sp); this.ui.renderHud(); } else o.sp = Math.min(maxSp(m), o.sp + sp);
+    if (this.settings.damageNumbers) this.floatTextAt(o.x, o.y - 20, `+${sp}`, "#a0d8ff");
+  }
+  attackPerks(o) {
+    if (this.isClient || !o) return;
+    for (const p of perksOf(this.personM(o))) if (p.onAttack && Math.random() < p.onAttack.chance) this.perkSp(o, p.onAttack.sp);
+  }
+  hurtPerks(o, type) {
+    if (this.isClient || !o) return;
+    for (const p of perksOf(this.personM(o))) if (p.onHurt?.types.includes(type) && Math.random() < p.onHurt.chance) this.perkSp(o, p.onHurt.sp);
+  }
   npcSuppress(ag, tg) {
     const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...w.dmg);
     this.sfx("swing", "sfx", 0.35); this.markAttack(ag);
-    this.hitEmployee(tg, w.type, amt, w.risk, true, ag.name);
+    this.hitEmployee(tg, w.type, amt, w.risk, true, ag.name); this.attackPerks(ag);
   }
   npcMurderHit(ag, tg) {
     const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...w.dmg);
     this.sfx("swing", "sfx", 0.5); this.markAttack(ag);
-    this.hitEmployee(tg, w.type, amt, w.risk, false);
+    this.hitEmployee(tg, w.type, amt, w.risk, false); this.attackPerks(ag);
   }
   // 배회 panic (original): constant WHITE damage = level (risk = level) to everyone in the same room
   wandererAura(ag, lv = 1) {

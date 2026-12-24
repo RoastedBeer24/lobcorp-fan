@@ -3,7 +3,7 @@ import { ABNOS, GIFT_DEFS, SLOT_KO } from "../data/abnos.js";
 import {
   STATS, WORKS, PREF_KO, RESULT_KO, WEAPONS, SUITS, GIFTS, RANKS, rankOf, rankNum, employeeLevel, maxHp, maxSp,
   successRate, tickMs, obsLevel, infoSections, PANIC, reqText, meetsReq, moveSpeed, attackCd,
-  rankIndex, levelUpCost, eff, lvOf, statMods, subs, wornGifts, DEPT_MAX, moveSpeed as moveSpd, HIRE_COST, CUSTOM_COST, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, lobBase,
+  rankIndex, levelUpCost, eff, lvOf, statMods, subs, wornGifts, DEPT_MAX, moveSpeed as moveSpd, egoUnlockLevel, HIRE_COST, CUSTOM_COST, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, lobBase,
 } from "../game/rules.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
@@ -278,7 +278,7 @@ export default class UI {
     const escape = inf.escape
       ? (D.qliphoth_max != null ? `<div>클리포트 카운터: <b>${D.qliphoth_max}</b> · <span class="bad">탈출하는 환상체</span> · 내성 ${Object.entries(D.breach.resist).map(([k, v]) => `${dmg(k)} ${v}`).join(" ")}</div>` : `<div>클리포트 카운터: <b>없음</b> · <span class="good">탈출하지 않는 환상체</span></div>`)
       : `<div class="row"><span class="locked">탈출 정보</span><span class="sp"></span>${btn("escape", "", c.escape)}</div>`;
-    const obs = D.observation_bonus.map((o) => `<tr><td>${["", "I", "II", "III", "IV"][o.level]}</td><td>${o.success_rate ? `성공률 +${Math.round(o.success_rate * 100)}%` : `작업 속도 +${o.work_speed}`}</td><td>${o.unlock ? { gift: "E.G.O GIFT 해금", suit: "E.G.O Suit 해금", weapon: "E.G.O Weapon 해금" }[o.unlock] : "-"}</td><td>${lv >= o.level ? '<span class="good">달성</span>' : ""}</td></tr>`).join("");
+    const obs = D.observation_bonus.map((o) => `<tr><td>${["", "I", "II", "III", "IV"][o.level]}</td><td>${o.success_rate ? `성공률 +${Math.round(o.success_rate * 100)}%` : `작업 속도 +${o.work_speed}`}</td><td>${o.unlock ? [].concat(o.unlock).map((k) => ({ gift: "E.G.O GIFT 해금", suit: "E.G.O Suit 해금", weapon: "E.G.O Weapon 해금" })[k]).join("<br>") : "-"}</td><td>${lv >= o.level ? '<span class="good">달성</span>' : ""}</td></tr>`).join("");
     const story = D.story.map((st) => lv >= st.obs ? `<p>${st.text}</p>` : `<p class="locked">관찰 레벨 ${["", "I", "II", "III", "IV"][st.obs]}에서 열람 가능</p>`).join("");
     this.open(`<h2>환상체 정보</h2>${this.abnoHead(u)}
       <div class="small9 dim" style="margin:6px 0">원작처럼 고유 PE-박스를 써서 정보를 해금합니다. 해금한 항목 수에 따라 관찰 레벨이 오릅니다.</div>
@@ -294,7 +294,7 @@ export default class UI {
   // ---------- E.G.O extraction: needs only unique PE-boxes ----------
   openEgo() {
     const u = this.u, D = u.data, a = u.st, e = D.ego, st = this.s.G.stock, emp = this.s.G.employee, lv = obsLevel(a, D);
-    const unlockLv = (k) => (D.observation_bonus.find((o) => o.unlock === k)?.level ?? 0);
+    const unlockLv = (k) => egoUnlockLevel(D, k);
     const card = (kind, img, title, desc, cfg) => {
       const have = st[kind === "weapon" ? "weapons" : "suits"][cfg.id] || 0, need = unlockLv(kind), locked = lv < need;
       const full = have >= cfg.stock, can = !full && !locked && a.uniquePE >= cfg.cost;

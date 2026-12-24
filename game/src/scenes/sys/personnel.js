@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -42,7 +42,7 @@ export class Personnel {
     if (this.isClient) return this.cmd("extract", { unit: u.i, kind });
     const a = u.st, cfg = u.data.ego?.[kind]; if (!cfg) return;
     const st = this.G.stock[kind === "weapon" ? "weapons" : "suits"];
-    if (a.uniquePE < cfg.cost || (st[cfg.id] || 0) >= cfg.stock) return;
+    if (a.uniquePE < cfg.cost || (st[cfg.id] || 0) >= cfg.stock || obsLevel(a, u.data) < egoUnlockLevel(u.data, kind)) return;
     a.uniquePE -= cfg.cost; st[cfg.id] = (st[cfg.id] || 0) + 1;
     this.sfx("extract");
     this.ui.log(`E.G.O ${kind === "weapon" ? "Weapon" : "Suit"} '${cfg.name}' 추출 완료`, "amber");

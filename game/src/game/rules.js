@@ -20,17 +20,18 @@ export const RISK_LV = { ZAYIN: 1, TETH: 2, HE: 3, WAW: 4, ALEPH: 5 };
 export const WEAPONS = {
   baton:     { name: "제압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 6], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
   penitence: { name: "참회", sprite: "w_penitence", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {},
-               special: "공격 시 5% 확률로 정신력 10 회복 (용기 II 이상)" },
+               special: "공격 시 5% 확률로 정신력 10 회복 (용기 II 이상)", perk: { req: { fortitude: 2 }, onAttack: { chance: 0.05, sp: 10 } } },
   redeyes:   { name: "적안", sprite: "w_redeyes", risk: "TETH", type: "RED", dmg: [7, 9], speed: "보통", range: "보통", kind: "둔기", baseCd: 1100, reach: 17, req: {},
-               special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
+               special: "용기 II 이상이면 진압 중 이동 속도 +2.5", perk: { req: { fortitude: 2 }, suppressMove: 2.5 } },
   regret:    { name: "후회", sprite: "w_regret", risk: "TETH", type: "RED", dmg: [12, 18], speed: "느림", range: "김", kind: "망치", baseCd: 1700, reach: 21, req: {} },
   daredevil: { name: "필사즉생", sprite: "w_daredevil", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 export const SUITS = {
   standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
   penitence: { name: "참회", risk: "ZAYIN", resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, req: {},
-               special: "RED·BLACK 피해를 받을 때 5% 확률로 정신력 10 회복" },
-  redeyes:   { name: "적안", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, req: { fortitude: 2 } },
+               special: "RED·BLACK 피해를 받을 때 5% 확률로 정신력 10 회복", perk: { onHurt: { types: ["RED", "BLACK"], chance: 0.05, sp: 10 } } },
+  redeyes:   { name: "적안", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, req: { fortitude: 2 },
+               special: "용기 II 이상이면 진압 중 이동 속도 +2.5", perk: { req: { fortitude: 2 }, suppressMove: 2.5 } },
   regret:    { name: "후회", risk: "TETH", resist: { RED: 0.7, WHITE: 1.2, BLACK: 0.8, PALE: 2.0 }, req: {} },
   daredevil: { name: "필사즉생", risk: "TETH", resist: { RED: 0.6, WHITE: 0.9, BLACK: 0.9, PALE: 2.0 }, req: { temperance: 2 } },
 };
@@ -140,7 +141,24 @@ export function damageTaken(emp, type, amount, attackerRisk = "ZAYIN") {
 
 // movement: original base 40 + 0.4 per Movement Speed point (scaled to this map's pixels)
 // movement: original base 40 + 0.4 per Justice; bonus movement (department buff, GIFT) counts double here so +3~+10 is felt
-export function moveSpeed(emp) { return (40 + eff(emp).justice * 0.4 + subs(emp).move * 0.8) * 1.25; }
+// suppressing: a breach or a panicked colleague is being dealt with (E.G.O perks such as 적안 add movement speed then)
+export function moveSpeed(emp, suppressing = false) {
+  const extra = suppressing ? perksOf(emp).reduce((s, p) => s + (p.suppressMove || 0), 0) : 0;
+  return (40 + eff(emp).justice * 0.4 + (subs(emp).move + extra) * 0.8) * 1.25;
+}
+// E.G.O equipment perks (weapon + suit) whose requirement the wearer meets. Perk keys:
+//   onAttack {chance, sp}: when an attack lands · onHurt {types, chance, sp}: when taking that damage · suppressMove: +move while suppressing
+export function perksOf(emp) {
+  const out = [], e = eff(emp);
+  for (const it of [WEAPONS[emp.weapon || "baton"], SUITS[emp.suit || "standard"]]) {
+    const p = it?.perk; if (!p) continue;
+    if (p.req && Object.entries(p.req).some(([k, lv]) => rankNum(e[k]) < lv)) continue;
+    out.push(p);
+  }
+  return out;
+}
+// observation level an abnormality's E.G.O piece unlocks at (observation_bonus[].unlock: a kind or a list of kinds)
+export function egoUnlockLevel(D, kind) { return (D?.observation_bonus || []).find((o) => [].concat(o.unlock || []).includes(kind))?.level ?? 0; }
 // attack interval: weapon base / (1 + 0.87% per Attack Speed point)
 export function attackCd(emp) { return Math.round(WEAPONS[emp.weapon || "baton"].baseCd / (1 + (eff(emp).justice + subs(emp).atk) * 0.0087)); }
 
