@@ -211,7 +211,7 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, sp: b.data.breach_sprite || b.data.sprite, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, sp: b.data.breach_sprite || b.data.sprite, an: b.anim, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;

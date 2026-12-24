@@ -38,7 +38,9 @@ export default class FacilityScene extends Phaser.Scene {
 
   preload() {
     for (const w of ["baton", "penitence", "redeyes", "regret", "daredevil"]) this.load.image(`w_${w}`, `assets/${w === "baton" ? "baton" : w === "penitence" ? "penitence_weapon" : `w_${w}`}.png`);
-    for (const a of ["one_sin", "spider_bud", "murderer", "murderer_breach", "armor", "heart", "case"]) this.load.image(a, `assets/${a}.png`);
+    for (const a of ["one_sin", "spider_bud", "murderer", "murderer_breach", "armor", "heart", "case_back"]) this.load.image(a, `assets/${a}.png`);
+    this.load.spritesheet("murderer_br", "assets/murderer_br.png", { frameWidth: 36, frameHeight: 33 });   // Forsaken Murderer breach motion (PixelLab)
+    this.load.spritesheet("case_glass", "assets/case_glass.png", { frameWidth: 22, frameHeight: 36 });
     this.load.spritesheet("halo", "assets/abno-halo.png", { frameWidth: 64, frameHeight: 64 });
     for (const [n, [, w, h]] of Object.entries(FXDEF)) {
       if (n === "hit") for (const v of HIT_TYPES) this.load.spritesheet(`fx_hit_${v}`, `assets/fx/fx_hit_${v}.png`, { frameWidth: w, frameHeight: h });
@@ -266,6 +268,11 @@ export default class FacilityScene extends Phaser.Scene {
       this.add.image(rp.x, rp.y, "regen").setDepth(rp.y + 9);
     }
     this.regenGauge = this.add.graphics().setDepth(10000);
+    const mb = (name, a, b, rate, rep = 0) => this.anims.create({ key: `murderer_br_${name}`, frames: this.anims.generateFrameNumbers("murderer_br", { start: a, end: b }), frameRate: rate, repeat: rep });
+    mb("crawl", 0, 6, 8, -1); mb("windup", 7, 11, 8); mb("slam", 12, 15, 14); mb("defeat", 16, 22, 10);
+    // tool case: the glass front slides up into the top cap (open) and back down (close)
+    this.anims.create({ key: "case_open", frames: this.anims.generateFrameNumbers("case_glass", { start: 0, end: 7 }), frameRate: 22, repeat: 0 });
+    this.anims.create({ key: "case_close", frames: this.anims.generateFrameNumbers("case_glass", { start: 7, end: 0 }), frameRate: 22, repeat: 0 });
     this.anims.create({ key: "halo", frames: this.anims.generateFrameNumbers("halo", { start: 0, end: 179 }), frameRate: 30, repeat: -1 });
     for (const [n, [frames]] of Object.entries(FXDEF)) for (const key of n === "hit" ? HIT_TYPES.map((v) => `fx_hit_${v}`) : [`fx_${n}`])
       this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }), frameRate: 30, repeat: 0 });
@@ -291,7 +298,8 @@ export default class FacilityScene extends Phaser.Scene {
       v.gauge = this.add.graphics().setDepth(10000);
       v.sprite = this.add.image(sl.abno.x, sl.abno.y, "px").setVisible(false).setDepth(sl.abno.y);
       v.halo = this.add.sprite(sl.abno.x, sl.abno.y, "halo").play("halo").setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setDepth(sl.abno.y - 1);
-      v.tank = this.add.image(sl.abno.x, sl.abno.y + 4, "case").setVisible(false).setDepth(sl.abno.y - 2);
+      v.tank = this.add.image(sl.abno.x, sl.abno.y + 2, "case_back").setVisible(false).setDepth(sl.abno.y - 2);
+      v.glass = this.add.sprite(sl.abno.x, sl.abno.y + 2, "case_glass", 0).setVisible(false).setDepth(sl.abno.y + 1);
       v.extras = [];
       return v;
     });
@@ -304,7 +312,9 @@ export default class FacilityScene extends Phaser.Scene {
       const id = this.G.units[i] || null, data = id ? ABNOS[id] : null, v = this.slotVis[i];
       const u = { i, slot, v, id, data, st: id ? this.ensureAbnoState(id) : null, cd: 0, user: null, melt: null, lock: 0, penalty: 0,
         qli: data?.qliphoth_max ?? null, breach: null, workInfo: null, workEnd: 0, freeSince: 0, cocoons: 0 };
-      v.sprite.setVisible(!!data); v.halo.setVisible(!!data?.halo); v.tank.setVisible(!!data?.tool);
+      v.sprite.setVisible(!!data); v.halo.setVisible(!!data?.halo);
+      const cased = slot.tool && this.floorUnlocked(slot.floor);   // every tool unit has a case, empty or holding its tool
+      v.tank.setVisible(cased); v.glass.setVisible(cased).stop(); v.glass.setFrame(0);
       if (data) { v.sprite.setTexture(data.sprite).setOrigin(0.5, data.sprite === "spider_bud" ? 0 : 0.5); // Spider Bud hangs from the ceiling; in a bottom unit the top wall holds the door, so it hangs to one side
         const hang = data.sprite === "spider_bud"; v.sprite.setPosition(slot.abno.x + (hang && !slot.top ? 40 : 0), hang ? slot.rect.y1 + (slot.top ? 0 : 16) : slot.abno.y); }
       v.console.setTexture(data ? "console" : "console_off");
@@ -363,6 +373,7 @@ export default class FacilityScene extends Phaser.Scene {
   refreshFloors() {
     (this.floorLock || []).forEach((l, f) => {
       const locked = !this.floorUnlocked(f);
+      for (const u of this.units || []) if (u.slot.floor === f && u.slot.tool) { u.v.tank.setVisible(!locked); u.v.glass.setVisible(!locked); }
       l.shade.setVisible(locked); l.txt.setVisible(locked).setText(`${f + 1}층 ${DEPTS[f].name} — 잠김\n관제실 단말기에서 ${DEPTS[f].unlock} LOB로 개방`);
     });
   }
@@ -584,9 +595,17 @@ export default class FacilityScene extends Phaser.Scene {
     }
   }
   npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...w.dmg), w.type, ag); }
+  // a suppressed abnormality collapses (sheet) and fades before it is back in its unit; guests play it locally
+  breachCorpse(key, x, y, flip) {
+    if (!key || !this.anims.exists(`${key}_defeat`)) return;
+    const c = this.add.sprite(Math.round(x), Math.round(y + 3), key, 16).setOrigin(0.5, 1).setFlipX(flip).setDepth(y + 2);
+    c.play(`${key}_defeat`);
+    c.once("animationcomplete", () => this.tweens.add({ targets: c, alpha: 0, delay: 500, duration: 500, onComplete: () => c.destroy() }));
+  }
   onBreacherDown(br, by) {
     const u = br.unit;
     this.playFx("suppress", br.x, br.y);
+    this.breachCorpse(br.anim, br.x, br.y, br.facing < 0);
     br.destroy(); this.breachers = this.breachers.filter((b) => b !== br);
     u.breach = null; u.qli = u.data.qliphoth_max; u.v.sprite.setVisible(true);
     u.cd = this.time.now + 5000;
@@ -609,7 +628,7 @@ export default class FacilityScene extends Phaser.Scene {
     }
     e.effects = [...(e.effects || []).filter((f) => f.src !== "heart"), { stat: "fortitude", v: 10, src: "heart", day: 1 }, { sub: "atk", v: 10, src: "heart", day: 1 }];
     this.heartHeld = { who, since: this.time.now, attacked: false };
-    u.v.sprite.setVisible(false);
+    this.caseCycle(u, false);
     this.statsChanged(who); if (who === "me") { e.hp = Math.min(maxHp(e), e.hp + 10); } else who.hp = Math.min(maxHp(e), who.hp + 10);
     this.sfx("extract");
     this.ui.log(`${name}열망하는 심장을 장착했다 — 체력·공격 속도 +10. 30초 안에 반납하거나 아무것도 공격하지 않으면 위험하다.`, "amber");
@@ -621,7 +640,7 @@ export default class FacilityScene extends Phaser.Scene {
     const e = h.who === "me" ? this.G.employee : h.who.m;
     e.effects = (e.effects || []).filter((f) => f.src !== "heart");
     this.heartHeld = null;
-    const u = this.units.find((x) => x.data?.special === "heart"); if (u) u.v.sprite.setVisible(true);
+    const u = this.units.find((x) => x.data?.special === "heart"); if (u) this.caseCycle(u, true);
     this.statsChanged(h.who);
     if (quiet) return;
     const early = this.time.now - h.since < HEART_MIN_MS;
@@ -630,6 +649,17 @@ export default class FacilityScene extends Phaser.Scene {
       if (h.who === "me") this.startPanic("fortitude"); else h.who.startPanic?.("fortitude");
     } else this.ui.log("열망하는 심장을 반납했다.", "dim");
     this.ui.renderHud();
+  }
+  // the case opens, the tool is taken out (show=false) or put back (show=true), and it closes again
+  caseCycle(u, show) {
+    const v = u?.v; if (!v?.glass?.visible) { v?.sprite.setVisible(show); return; }
+    v.glass.off("animationcomplete"); v.caseT?.remove();
+    v.glass.play("case_open");
+    v.glass.once("animationcomplete", () => {
+      v.sprite.setVisible(show);
+      v.caseT = this.time.delayedCall(450, () => v.glass.play("case_close"));
+    });
+    this.sfx("work_start", "sfx", 0.35);
   }
   markAttack(src) { const h = this.heartHeld; if (h && (h.who === src || (h.who === "me" && src?.isPlayer))) h.attacked = true; }
 

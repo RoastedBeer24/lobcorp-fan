@@ -2,13 +2,24 @@
 // telegraphs its attack (wind-up) so it can be dodged, and is suppressed when its HP reaches 0.
 import { areaOf, pathTo } from "./layout.js";
 
+// sprite-sheet motion for a breaching abnormality (also used by guests' puppets): crawl while moving,
+// raise during the wind-up, slam on the strike; frame 0 when standing still
+export function animBreacher(spr, key, phase, moving) {
+  if (!key || !spr.anims) return;
+  const want = phase === "windup" ? "windup" : phase === "recover" ? "slam" : moving ? "crawl" : "idle";
+  if (spr._anim === want) return;
+  spr._anim = want;
+  if (want === "idle") { spr.stop(); spr.setFrame(0); } else spr.play(`${key}_${want}`);
+}
+
 export class Breacher {
   constructor(scene, unit, data) {
     this.s = scene; this.unit = unit; this.data = data; this.b = data.breach;
     this.hpMax = this.b.hp; this.hp = this.hpMax; this.alive = true; this.isBreacher = true;
     this.x = unit.slot.door.x; this.y = unit.slot.door.y + (unit.slot.top ? 14 : -14); this.facing = 1;
     this.path = []; this.repath = 0; this.phase = "move"; this.t = 0; this.cd = 1.0; this.target = null;
-    this.img = scene.add.image(this.x, this.y, data.breach_sprite || data.sprite).setOrigin(0.5, 1);
+    this.anim = data.breach_anim && scene.textures.exists(data.breach_anim) ? data.breach_anim : null;
+    this.img = (this.anim ? scene.add.sprite(this.x, this.y, this.anim, 0) : scene.add.image(this.x, this.y, data.breach_sprite || data.sprite)).setOrigin(0.5, 1);
     this.tele = scene.add.rectangle(0, 0, 18, 14, 0xd8282c, 0).setDepth(9500);
     this.bar = scene.add.graphics().setDepth(10002);
     this.name = data.name_ko;
@@ -59,8 +70,10 @@ export class Breacher {
     this.draw(time);
   }
   draw(time) {
-    const bob = this.phase === "move" && this.path.length ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
-    const lift = this.phase === "windup" ? -3 : 0;
+    const moving = this.phase === "move" && this.path.length > 0;
+    animBreacher(this.img, this.anim, this.phase, moving);
+    const bob = !this.anim && moving ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
+    const lift = !this.anim && this.phase === "windup" ? -3 : 0;
     this.img.setPosition(Math.round(this.x), Math.round(this.y + 3 + bob + lift)).setFlipX(this.facing < 0).setDepth(this.y + 2);
     const g = this.bar.clear(), w = 22, x0 = Math.round(this.x - w / 2), y0 = Math.round(this.y - this.img.height - 4);
     g.fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0xd8443c).fillRect(x0, y0, Math.round(w * Math.max(0, this.hp / this.hpMax)), 2);

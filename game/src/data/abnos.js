@@ -34,7 +34,7 @@ export const ABNOS = {
 
   murderer: {
     id: "murderer", code: "T-01-54", name_ko: "버려진 살인마", name_en: "Forsaken Murderer", risk: "TETH", escape: true, qliphoth_max: 1,
-    sprite: "murderer", breach_sprite: "murderer_breach", work_damage: { type: "RED", min: 2, max: 3 }, pe_box_max: 14, box_speed: 0.3, work_cooldown_ms: 15000,
+    sprite: "murderer", breach_sprite: "murderer_breach", breach_anim: "murderer_br", work_damage: { type: "RED", min: 2, max: 3 }, pe_box_max: 14, box_speed: 0.3, work_cooldown_ms: 15000,
     outcome: { good: [11, 14], normal: [7, 10], bad: [0, 6] },
     work_preference: { instinct: P([H, H, C, C, C], [60, 60, 50, 50, 50]), insight: P([C, C, L, L, L], [40, 40, 30, 30, 30]),
       attachment: P([C, C, C, C, C], [50, 50, 40, 40, 40]), repression: P([L, L, L, L, L], [30, 20, 0, -80, -80]) },

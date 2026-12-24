@@ -2,6 +2,7 @@
 // position), plays its own work minigames, and sends every other action to the host as a command.
 import { Net } from "./net.js";
 import { Agent } from "../scenes/staff.js";
+import { animBreacher } from "../scenes/breach.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
 import { saveGuestChar } from "../game/save.js";
 
@@ -84,7 +85,8 @@ export const clientMethods = {
       u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty; u.takeable = x.takeable;
       u.workInfo = x.work; if (x.work) u.workEnd = now + x.work.left;
       while ((u.cocoonsDrawn || 0) < x.cocoons) { this.addCocoon(u); u.cocoonsDrawn = (u.cocoonsDrawn || 0) + 1; }
-      if (u.data) u.v.sprite.setVisible(!x.breach && !(u.data.tool && d.heart));
+      if (u.data?.tool) { const held = !!d.heart; if (u._held === undefined) u.v.sprite.setVisible(!held); else if (u._held !== held) this.caseCycle(u, !held); u._held = held; }
+      else if (u.data) u.v.sprite.setVisible(!x.breach);
     });
     this.heartHeld = d.heart ? { who: d.heart.mine ? "me" : { name: d.heart.name }, mine: d.heart.mine, since: now - d.heart.since, attacked: d.heart.attacked, name: d.heart.name } : null;
     if (first) {
@@ -143,12 +145,12 @@ export const clientMethods = {
       seen.add(b.i);
       let p = this.brPuppets.get(b.i);
       if (!p) {
-        p = { img: this.add.image(b.x, b.y, b.sp).setOrigin(0.5, 1), bar: this.add.graphics().setDepth(10002), tele: this.add.rectangle(0, 0, 10, 10, 0xd8282c, 0).setDepth(9500), x: b.x, y: b.y, alive: true, isBreacher: true };
+        p = { an: b.an, img: (b.an ? this.add.sprite(b.x, b.y, b.an, 0) : this.add.image(b.x, b.y, b.sp)).setOrigin(0.5, 1), bar: this.add.graphics().setDepth(10002), tele: this.add.rectangle(0, 0, 10, 10, 0xd8282c, 0).setDepth(9500), x: b.x, y: b.y, alive: true, isBreacher: true };
         this.brPuppets.set(b.i, p);
       }
       Object.assign(p, { tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, ph: b.ph, mv: b.mv, box: b.box });
     }
-    for (const [i, p] of this.brPuppets) if (!seen.has(i)) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); this.brPuppets.delete(i); }
+    for (const [i, p] of this.brPuppets) if (!seen.has(i)) { if (this.started && p.hp <= p.hpM * 0.15) this.breachCorpse(p.an, p.x, p.y, p.f < 0); p.img.destroy(); p.bar.destroy(); p.tele.destroy(); this.brPuppets.delete(i); }
     this.breachers = [...this.brPuppets.values()];
     const y = d.you, e = this.G?.employee; if (!y || !e) return;
     e.hp = y.hp; e.sp = y.sp;
@@ -172,8 +174,9 @@ export const clientMethods = {
     }
     for (const p of this.brPuppets.values()) {
       p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
-      const bob = p.mv ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
-      p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
+      animBreacher(p.img, p.an, p.ph, p.mv);
+      const bob = !p.an && p.mv ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
+      p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (!p.an && p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
       const w = 22, x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y - p.img.height - 4);
       p.bar.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0xd8443c).fillRect(x0, y0, Math.round(w * Math.max(0, p.hp / p.hpM)), 2);
 
