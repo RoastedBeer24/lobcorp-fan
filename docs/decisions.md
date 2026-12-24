@@ -95,3 +95,7 @@
 - 직원 외형·이름 변경 무료(고용 시 포함, 언제든 인사 관리에서)
 - 작업으로 오른 능력치 즉시 반영. 실효 능력치 = 기본 + E.G.O GIFT 보정 + 효과(emp.effects). 등급·직원 등급·최대 HP/SP·성공률·속도 모두 실효값 기준이라 보정에 따라 즉시 상승/하락, 변동 시 로그 알림
 - 참회 GIFT: 신중 +2 (정신력 +2 대신 능력치 보정으로)
+
+## 배포
+- GitHub Pages: https://roastedbeer24.github.io/lobcorp-fan/ (gh-pages 브랜치, `scripts/deploy-pages.sh`로 빌드·배포)
+- 멀티플레이는 이 주소에서 동작(공개 PeerJS 신호 서버). 일부 회사·학교망처럼 엄격한 NAT에서는 연결이 안 될 수 있음(TURN 서버 필요)
