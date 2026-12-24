@@ -50,6 +50,7 @@ export const clientMethods = {
       case "dead": this.sfx("result_bad"); this.ui.openDeathMP(); return;
       case "retry": this.ui.forceClose(); return;
       case "tally": return this.ui.renderVote(d.tally);
+      case "fx": this.playFx(d.n, d.x, d.y, { v: d.v, flip: d.f, depth: d.d, local: true }); return;
       case "dayEnd": {
         Object.assign(this.G.employee, d.me);
         Object.assign(this.myChar, { stats: d.me.stats, weapon: d.me.weapon, suit: d.me.suit, gifts: d.me.gifts, armorStage: d.me.armorStage });
@@ -174,7 +175,7 @@ export const clientMethods = {
       p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
       const w = 22, x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y - p.img.height - 4);
       p.bar.clear().fillStyle(0x0c0c12).fillRect(x0 - 1, y0 - 1, w + 2, 4).fillStyle(0xd8443c).fillRect(x0, y0, Math.round(w * Math.max(0, p.hp / p.hpM)), 2);
-      if (p.box) p.tele.setPosition(p.box.x, p.box.y).setSize(p.box.w, p.box.h).setFillStyle(0xd8282c, 0.25 + 0.25 * Math.sin(time / 40)); else p.tele.setFillStyle(0xd8282c, 0);
+
     }
     if (!rc && time - (this._posT || 0) > 50) {
       this._posT = time;

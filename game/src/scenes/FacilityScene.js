@@ -24,6 +24,9 @@ const HEART_MIN_MS = 30000;                  // original: returning The Heart of
 const SFX = ["ui_click", "work_start", "pe_success", "pe_fail", "result_good", "result_normal", "result_bad", "swing", "panic", "day_start", "extract"];
 const inRect = (p, r) => p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2;
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
+// PixelFX sprite sheets (assets/fx/impacts/*.js rendered with vendor/pixelfx): frames, frame size, pivot
+const FXDEF = { telegraph: [19, 40, 24, 20, 12], slam: [16, 48, 32, 24, 18], calm: [16, 24, 28, 12, 20], suppress: [28, 44, 64, 22, 40], hit: [9, 24, 22, 11, 10] };
+const HIT_TYPES = ["RED", "WHITE", "BLACK", "PALE"];
 
 export const REGEN_PERIOD = REGEN_MS;
 export const LAYOUT = { SPAWN, T, UNIT_SLOTS };
@@ -35,6 +38,10 @@ export default class FacilityScene extends Phaser.Scene {
     for (const w of ["baton", "penitence", "redeyes", "regret", "daredevil"]) this.load.image(`w_${w}`, `assets/${w === "baton" ? "baton" : w === "penitence" ? "penitence_weapon" : `w_${w}`}.png`);
     for (const a of ["one_sin", "spider_bud", "murderer", "murderer_breach", "armor", "heart"]) this.load.image(a, `assets/${a}.png`);
     this.load.spritesheet("halo", "assets/abno-halo.png", { frameWidth: 64, frameHeight: 64 });
+    for (const [n, [, w, h]] of Object.entries(FXDEF)) {
+      if (n === "hit") for (const v of HIT_TYPES) this.load.spritesheet(`fx_hit_${v}`, `assets/fx/fx_hit_${v}.png`, { frameWidth: w, frameHeight: h });
+      else this.load.spritesheet(`fx_${n}`, `assets/fx/fx_${n}.png`, { frameWidth: w, frameHeight: h });
+    }
     for (const k of SFX) this.load.audio(k, `assets/sfx/${k}.mp3`);
   }
 
@@ -245,6 +252,8 @@ export default class FacilityScene extends Phaser.Scene {
     this.add.image(28 * T + 4, 1 * T + 10, "regen").setDepth(1 * T + 19);
     this.regenGauge = this.add.graphics().setDepth(10000);
     this.anims.create({ key: "halo", frames: this.anims.generateFrameNumbers("halo", { start: 0, end: 179 }), frameRate: 30, repeat: -1 });
+    for (const [n, [frames]] of Object.entries(FXDEF)) for (const key of n === "hit" ? HIT_TYPES.map((v) => `fx_hit_${v}`) : [`fx_${n}`])
+      this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }), frameRate: 30, repeat: 0 });
     this.abnoBob = { y: 0 };
     this.tweens.add({ targets: this.abnoBob, y: -2, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
   }
@@ -450,6 +459,18 @@ export default class FacilityScene extends Phaser.Scene {
   }
   giftChanged(who) { if (who === "me") this.refreshLook(); else who.relook?.(); this.statsChanged(who); this._rosterSig = null; }
 
+  // ================= effects (PixelFX) =================
+  // plays a one-shot effect; on a host it is mirrored to every guest
+  playFx(name, x, y, opts = {}) {
+    const def = FXDEF[name]; if (!def) return null;
+    const v = name === "hit" ? (HIT_TYPES.includes(opts.v) ? opts.v : "RED") : null, key = v ? `fx_hit_${v}` : `fx_${name}`;
+    const [, w, h, px, py] = def;
+    const sp = this.add.sprite(Math.round(x), Math.round(y), key).setOrigin(px / w, py / h).setDepth(opts.depth ?? y + 6).setFlipX(!!opts.flip);
+    sp.play(key); sp.once("animationcomplete", () => sp.destroy());
+    if (this.net?.role === "host" && !opts.local) this.net.broadcast({ t: "fx", n: name, x: Math.round(x), y: Math.round(y), v, f: !!opts.flip, d: opts.depth });
+    return sp;
+  }
+
   // ================= breach / suppression =================
   startBreach(u) {
     if (u.breach || !u.data.breach) return;
@@ -467,6 +488,7 @@ export default class FacilityScene extends Phaser.Scene {
   breacherFor() { return this.breachers.find((b) => b.alive) || null; }
   breacherStrike(br, box) {
     const a = br.b.attack;
+    this.playFx("slam", box.x, box.y + 2);
     for (const o of this.everyone()) {
       if (!o.alive || Math.abs(o.x - box.x) > box.w / 2 + 4 || Math.abs(o.y - box.y) > box.h / 2 + 6) continue;
       const amt = Phaser.Math.Between(a.min, a.max);
@@ -474,9 +496,10 @@ export default class FacilityScene extends Phaser.Scene {
       else o.takeDamage("hp", amt, a.type, br.data.risk);
     }
   }
-  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); br.hit(Phaser.Math.Between(...w.dmg), w.type, ag); }
+  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...w.dmg), w.type, ag); }
   onBreacherDown(br, by) {
     const u = br.unit;
+    this.playFx("suppress", br.x, br.y);
     br.destroy(); this.breachers = this.breachers.filter((b) => b !== br);
     u.breach = null; u.qli = u.data.qliphoth_max; u.v.sprite.setVisible(true);
     u.cd = this.time.now + 5000;
@@ -1088,6 +1111,7 @@ export default class FacilityScene extends Phaser.Scene {
   npcSuppress(ag, tg) {
     const amt = Phaser.Math.Between(...WEAPONS.baton.dmg);
     this.sfx("swing", "sfx", 0.35);
+    this.playFx("calm", tg.x, tg.y);
     if (tg.isPlayer) {
       const e = this.G.employee; e.sp = Math.min(maxSp(e), e.sp + amt);
       if (this.settings.damageNumbers) this.floatText(`+${amt}`, "#a0d8ff");
@@ -1099,6 +1123,7 @@ export default class FacilityScene extends Phaser.Scene {
     const amt = Phaser.Math.Between(...WEAPONS.baton.dmg);
     this.sfx("swing", "sfx", 0.5);
     this.markAttack(ag);
+    this.playFx("hit", tg.x, tg.y - 8, { v: "RED", flip: tg.x < ag.x });
     if (tg.isPlayer) this.hurt("hp", damageTaken(this.G.employee, "RED", amt), "RED");
     else tg.takeDamage("hp", amt, "RED");
   }
@@ -1214,22 +1239,22 @@ export default class FacilityScene extends Phaser.Scene {
   hitsFrom(src) {
     const reach = src.wp.reach || 16;
     const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
-    for (const br of this.breachers) if (br.alive && inReach(br)) { br.hit(Phaser.Math.Between(...src.wp.dmg), src.wp.type, src.self); this.markAttack(src.who || src.self); }
+    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...src.wp.dmg), src.wp.type, src.self); this.markAttack(src.who || src.self); }
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;
       const amt = Phaser.Math.Between(...src.wp.dmg);
       if (o.isPlayer) {
         const e = this.G.employee;
         if (this.state.panic) {
-          e.sp = Math.min(maxSp(e), e.sp + amt);
+          e.sp = Math.min(maxSp(e), e.sp + amt); this.playFx("calm", o.x, o.y);
           if (this.settings.damageNumbers) this.floatText(`+${amt}`, "#a0d8ff");
           if (e.sp >= maxSp(e)) { this.ui.log(`${src.name} 직원이 당신을 제압했다.`, "good"); this.endPanic(); }
           this.ui.renderHud();
-        } else if (src.murder) { this.hurt("hp", damageTaken(e, src.wp.type, amt), src.wp.type); this.markAttack(src.who || src.self); }
+        } else if (src.murder) { this.playFx("hit", o.x, o.y - 8, { v: src.wp.type, flip: src.facing < 0 }); this.hurt("hp", damageTaken(e, src.wp.type, amt), src.wp.type); this.markAttack(src.who || src.self); }
         continue;
       }
-      if (o.panic) { o.suppressHit(amt); this.markAttack(src.who || src.self); if (!o.panic) this.ui.log(`${src.name}: ${o.name} 직원을 제압했다.`, "good"); }
-      else if (src.murder) { o.takeDamage(src.wp.type === "WHITE" ? "sp" : "hp", amt, src.wp.type); this.markAttack(src.who || src.self); }
+      if (o.panic) { this.playFx("calm", o.x, o.y); o.suppressHit(amt); this.markAttack(src.who || src.self); if (!o.panic) this.ui.log(`${src.name}: ${o.name} 직원을 제압했다.`, "good"); }
+      else if (src.murder) { this.playFx("hit", o.x, o.y - 8, { v: src.wp.type, flip: src.facing < 0 }); o.takeDamage(src.wp.type === "WHITE" ? "sp" : "hp", amt, src.wp.type); this.markAttack(src.who || src.self); }
     }
   }
 

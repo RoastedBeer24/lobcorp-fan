@@ -33,9 +33,9 @@ export class Breacher {
     this.cd = Math.max(0, this.cd - dt);
     if (this.phase === "windup") {
       this.t -= dt; const bx = this.strikeBox();
-      this.tele.setPosition(bx.x, bx.y).setSize(bx.w, bx.h).setFillStyle(0xd8282c, 0.25 + 0.25 * Math.sin(time / 40));
+
       if (this.t <= 0) {
-        this.phase = "recover"; this.t = 0.35; this.cd = atk.cd; this.tele.setFillStyle(0xd8282c, 0);
+        this.phase = "recover"; this.t = 0.35; this.cd = atk.cd;
         s.sfx("swing", "sfx", 0.8); if (s.settings.shake) s.cameras.main.shake(120, 0.004);
         s.breacherStrike(this, bx);
       }
@@ -45,7 +45,10 @@ export class Breacher {
       const tg = this.target;
       if (tg && tg.alive) {
         const d = Math.hypot(tg.x - this.x, tg.y - this.y), same = areaOf(tg) === areaOf(this);
-        if (same && d < atk.range + 4 && this.cd <= 0) { this.facing = tg.x >= this.x ? 1 : -1; this.phase = "windup"; this.t = atk.windup; this.path = []; }
+        if (same && d < atk.range + 4 && this.cd <= 0) {
+          this.facing = tg.x >= this.x ? 1 : -1; this.phase = "windup"; this.t = atk.windup; this.path = [];
+          const bx = this.strikeBox(); s.playFx("telegraph", bx.x, bx.y + 2, { depth: bx.y - 4 });   // on the floor, under the bodies standing in it
+        }
         else if (time > (this._pathT || 0)) { this._pathT = time + 400; this.path = same ? [{ x: tg.x - Math.sign(tg.x - this.x || 1) * 10, y: tg.y }] : pathTo(this, { x: tg.x, y: tg.y }); }
       }
       if (this.path.length) {
