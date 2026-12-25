@@ -83,7 +83,10 @@ export function setupTouch(scene) {
   hold("tAtk", () => { scene.touch.atk = true; scene.atkHeld = true; }, () => { scene.touch.atk = false; scene.atkHeld = false; });
   hold("tAct", () => scene.interact());
   const run = $("tRun");
-  run.addEventListener("pointerdown", (e) => { e.preventDefault(); scene.touch.run = !scene.touch.run; run.classList.toggle("on", scene.touch.run); });
+  // run button: held (default) or toggled, as set in 설정 → 조작
+  const setRun = (v) => { scene.touch.run = v; run.classList.toggle("on", v); };
+  run.addEventListener("pointerdown", (e) => { e.preventDefault(); if (scene.settings.runMode === "toggle") setRun(!scene.touch.run); else { try { run.setPointerCapture(e.pointerId); } catch { /* not an active pointer */ } setRun(true); } });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) run.addEventListener(ev, () => { if (scene.settings.runMode !== "toggle") setRun(false); });
 
   // ---- top buttons: slide-out panels and the usual windows ----
   const drawer = (side) => {

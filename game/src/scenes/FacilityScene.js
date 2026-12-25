@@ -393,6 +393,7 @@ export default class FacilityScene extends Phaser.Scene {
     for (const a of ["UP", "DOWN", "LEFT", "RIGHT"]) this.keyObjs["arrow" + a] = add(a);
     const typing = () => /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "");
     this.keyObjs.interact.on("down", () => !typing() && this.interact());
+    this.keyObjs.run.on("down", () => { if (!typing() && this.settings.runMode === "toggle") this.runOn = !this.runOn; });
     this.keyObjs.equip.on("down", () => { if (!typing() && this.canAct()) { this.sfx("ui_click", "ui"); this.ui.openEquip(); } });
     this.keyObjs.info.on("down", () => { if (!typing() && this.canAct()) { this.sfx("ui_click", "ui"); this.ui.openEmployee(); } });
     this.keyObjs.menu.on("down", () => {
@@ -486,7 +487,9 @@ export default class FacilityScene extends Phaser.Scene {
       const tx = this.touch?.atk ? this.player.x + this.facing * 10 : this.input.activePointer.positionToCamera(this.cameras.main).x;
       this.startSwing(tx);
     }
-    const running = !this.state.panic && (k.run?.isDown || this.touch?.run) && !typing && (vx || vy);
+    // run: held (default) or toggled (setting) — keyboard and the touch button follow the same mode
+    const runKey = this.settings.runMode === "toggle" ? !!this.runOn : !!k.run?.isDown;
+    const running = !this.state.panic && (runKey || this.touch?.run) && !typing && (vx || vy);
     if (running) mul *= 1.6;
     if (this.isCarrying()) mul *= 0.6;   // dragging a body
     this._running = !!running && !remote && body.enable;

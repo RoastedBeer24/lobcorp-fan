@@ -610,13 +610,14 @@ export default class UI {
       + `<button class="btn small" id="sFull">전체 화면 전환</button>`;
     if (tab === "keys") body = `<table class="t keys">${Object.keys(KEY_LABELS).map((k) => `<tr><th>${KEY_LABELS[k]}</th><td><kbd>${this.capturing === k ? "키를 누르세요…" : keyName(st.keys[k])}</kbd></td><td><button class="btn small" data-act="rebind" data-key="${k}">변경</button></td></tr>`).join("")}
         <tr><th>기본 공격</th><td colspan="2"><select id="sAtk"><option value="left" ${st.attackButton === "left" ? "selected" : ""}>마우스 왼쪽</option><option value="right" ${st.attackButton === "right" ? "selected" : ""}>마우스 오른쪽</option></select></td></tr></table>`
+      + `<div class="slider"><span>달리기 방식</span><select id="sRun"><option value="hold" ${st.runMode !== "toggle" ? "selected" : ""}>누르고 있는 동안 (기본)</option><option value="toggle" ${st.runMode === "toggle" ? "selected" : ""}>한 번 누르면 켜고 끄기</option></select><span></span></div>`
       + check("sArrows", "방향키로도 이동", st.arrows) + `<button class="btn small" data-act="resetKeys">기본값으로</button>`;
     if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.")
       + check("sHints", "초반 도움말 표시", st.hints !== false, "처음 며칠 동안 상황에 맞는 도움말을 기록창에 한 번씩 띄웁니다.")
       + check("sBg", "백그라운드 유지", st.bgKeep, "혼자 할 때와 방을 연 호스트일 때, 앱을 내리거나 화면을 꺼도 시설이 계속 돌아갑니다. 그동안 폭주·탈출·패닉도 그대로 일어나고, 진행 중인 내 작업 미니게임은 돌아올 때까지 멈춰 기다립니다. 안드로이드는 '시설 가동 중' 재생 알림이 뜨며, 배터리 설정에서 이 앱(크롬)의 백그라운드 사용을 '제한 없음'으로 두면 오래 유지됩니다. iPhone은 지원되지 않습니다. 끄면 앱을 내렸을 때 자동으로 일시정지합니다. (참가자로 들어간 방은 호스트 시설을 따라갑니다)");
     this.open(`<h2>설정</h2><div class="tabs">${tabs.map(([k, n]) => `<button class="btn small ${k === tab ? "on" : ""}" data-act="settings" data-tab="${k}">${n}</button>`).join("")}</div>
       <div class="col">${body}</div>
-      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="pause">뒤로</button></div>`);
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="${this.s.started || this.s.isClient ? "pause" : "close"}">${this.s.started || this.s.isClient ? "뒤로" : "닫기"}</button></div>`);
     const bind = (id, fn, ev = "input") => { const el = $(id); if (el) el.addEventListener(ev, () => { fn(el); this.s.applySettings(); }); };
     bind("sMaster", (el) => { st.master = el.value / 100; $("sMasterV").textContent = el.value; });
     bind("sSfx", (el) => { st.sfx = el.value / 100; $("sSfxV").textContent = el.value; });
@@ -627,6 +628,7 @@ export default class UI {
     bind("sArrows", (el) => { st.arrows = el.checked; }, "change");
     bind("sAtk", (el) => { st.attackButton = el.value; }, "change");
     bind("sSolo", (el) => { st.soloPanicRecover = el.checked; }, "change");
+    bind("sRun", (el) => { st.runMode = el.value; this.s.runOn = false; this.s.touch && (this.s.touch.run = false); document.getElementById("tRun")?.classList.remove("on"); }, "change");
     bind("sHints", (el) => { st.hints = el.checked; }, "change");
     bind("sBg", (el) => { st.bgKeep = el.checked; if (el.checked) primeKeepAlive(); }, "change");
     const f = $("sFull"); if (f) f.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* refused */ } };
@@ -703,7 +705,7 @@ export default class UI {
   showTitle(hasSave, onContinue, onNew, onJoin) {
     $("title").classList.remove("hidden"); document.body.classList.remove("ingame");
     const b = $("titleBtns");
-    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button><button class="btn wide" id="tJoin">친구 시설에 참가</button><button class="btn wide installBtn" id="tInstall">앱으로 설치 (홈 화면에 추가)</button>`;
+    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button><button class="btn wide" id="tJoin">친구 시설에 참가</button><button class="btn wide" id="tSet">설정</button><button class="btn wide installBtn" id="tInstall">앱으로 설치 (홈 화면에 추가)</button>`;
     $("tInstall").onclick = async () => {
       this.click(); const p = window.__installPrompt; if (!p) return;
       p.prompt(); try { await p.userChoice; } catch { /* dismissed */ }
@@ -712,6 +714,7 @@ export default class UI {
     if (hasSave) $("tCont").onclick = () => { this.click(); onContinue(); };
     $("tNew").onclick = () => { this.click(); onNew(); };
     $("tJoin").onclick = () => { this.click(); onJoin?.(); };
+    $("tSet").onclick = () => { this.click(); this.openSettings("sound"); };
   }
 
   // ---------- multiplayer ----------

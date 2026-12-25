@@ -23,5 +23,10 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`${S}.ui.modalOpen`), "interact button opens the terminal");
   await g.ev(`${S}.ui.forceClose()`); await g.page.tap("#mLog"); await g.page.waitForTimeout(300);
   expect(await g.ev(`document.getElementById('left').classList.contains('open')`), "log drawer opens");
+  // run button: held by default
+  await g.ev(`document.getElementById('tRun').dispatchEvent(new PointerEvent('pointerdown',{pointerId:9,bubbles:true,pointerType:'touch'}))`);
+  const held = await g.ev(`${S}.touch.run === true`);
+  await g.ev(`document.getElementById('tRun').dispatchEvent(new PointerEvent('pointerup',{pointerId:9,bubbles:true,pointerType:'touch'}))`);
+  expect(held && (await g.ev(`${S}.touch.run === false`)), "touch run button: held, released on lift");
   await g.ctx.close(); return g.errors;
 }
