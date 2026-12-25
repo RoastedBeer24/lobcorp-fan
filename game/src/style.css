@@ -246,6 +246,11 @@ select { font: inherit; font-size: 14px; color: var(--ink); background: #15161c;
 /* ---- canvas minigames ---- */
 canvas.mg { display: block; width: 100%; aspect-ratio: 360 / 150; margin-top: 6px; background: #0e0e14; border: 2px solid var(--line); cursor: crosshair; touch-action: none; }
 canvas.mg.ok { border-color: var(--good); } canvas.mg.ng { border-color: var(--bad); }
+/* box timer: time left to the limit; the notch is the fastest a clear can end the box (work speed) */
+.mgTimer { position: relative; height: 5px; margin-top: 3px; background: #1c1c26; }
+.mgTimer i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--amber); }
+.mgTimer i.late { background: #c98a12; } .mgTimer i.ok { background: var(--good); } .mgTimer i.ng { background: var(--bad); }
+.mgTimer b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
 .mini { width: min(460px, calc(100% - 16px)); }
 
 /* ================= mobile (touch) ================= */

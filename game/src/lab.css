@@ -32,3 +32,4 @@ body.lab { font-size: 13px; }
 .memo textarea { font: 14px/1.4 "Galmuri9", monospace; background: #15151c; color: var(--ink); border: 1px solid var(--line); padding: 6px; resize: vertical; }
 .labOut { white-space: pre-wrap; background: #121218; border: 1px solid var(--line); padding: 8px; max-height: 260px; overflow: auto; font: 11px/1.5 "Galmuri9", monospace; }
 .labNote { padding: 0 16px 16px; }
+.labCtl input[type=range] { width: 120px; accent-color: var(--amber); }

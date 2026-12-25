@@ -33,7 +33,7 @@ export async function autoWork(g, unit, work) {
   await g.page.waitForTimeout(250); await g.page.keyboard.press("e"); await g.page.waitForTimeout(250);
   await g.page.click('[data-act="work"]'); await g.page.click(`[data-id="${work}"]`);
   // the scene clock runs 8× while the work plays out (round gaps are scene timers); rounds are cleared every 40 ms
-  await g.ev(`(() => { ${S}.time.timeScale = 8; window.__auto = setInterval(() => ${S}.mini._finish?.(true), 40); })()`);
+  await g.ev(`(() => { ${S}.time.timeScale = 8; window.__auto = setInterval(() => ${S}.mini._finish?.(true, true), 40); })()`);
   for (let i = 0; i < 600; i++) { await g.page.waitForTimeout(100); if (!(await g.ev(`${S}.state.working`))) break; }
   await g.ev(`(() => { clearInterval(window.__auto); ${S}.time.timeScale = 1; })()`);
 }

@@ -1,5 +1,5 @@
 // Witnessing (original): panic/death fear by level difference, same department ×1.5, corpses, carrying, PALE.
-import { S, expect, near, openGame, newGame } from "../harness.mjs";
+import { S, expect, near, openGame, newGame, until } from "../harness.mjs";
 export default async function ({ browser, url }) {
   const g = await openGame(browser, { url }); await newGame(g);
   await g.ev(`(() => { const s=${S}; s.G.lob=30; s.hire({dept:0}); s.hire({dept:0}); s.endDeployment(); s.npcs.forEach(a=>a.m.auto=false);
@@ -11,7 +11,8 @@ export default async function ({ browser, url }) {
   const bsp = await g.ev(`${S}.npcs[1].sp`);
   // suppression: RED hurts HP, WHITE restores SP
   const hp0 = await g.ev(`${S}.npcs[0].hp`);
-  await g.ev(`(() => { const s=${S}; const a=s.npcs[0]; s.player.body.reset(a.x-10, a.y); s.facing=1; s.lastSwing=0; s.startSwing(a.x); })()`); await g.page.waitForTimeout(300);
+  await g.ev(`(() => { const s=${S}; const a=s.npcs[0]; s.player.body.reset(a.x-10, a.y); s.facing=1; s.lastSwing=0; s.startSwing(a.x); })()`);
+  await until(g, `${S}.npcs[0].hp < ${hp0}`, 3000);
   expect(await g.ev(`${S}.npcs[0].hp`) < hp0 && await g.ev(`${S}.npcs[0].sp`) === 0, "RED baton only hurts a panicker");
   await g.ev(`(() => { const s=${S}; s.G.stock.weapons.penitence=1; s.equip('weapon','penitence'); })()`);
   for (let i = 0; i < 12; i++) { await g.ev(`(() => { const s=${S}; const a=s.npcs[0]; s.player.body.reset(a.x-10, a.y); s.facing=1; s.lastSwing=0; s.startSwing(a.x); })()`); await g.page.waitForTimeout(250); if (!(await g.ev(`!!${S}.npcs[0].panic`))) break; }

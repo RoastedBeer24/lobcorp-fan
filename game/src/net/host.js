@@ -126,6 +126,7 @@ export const hostMethods = {
       case "equip": return this.equip(a.slot, a.id, key);
       case "order": return u && this.orderNpc(u, a.id, a.workId);
       case "takeover": return u?.data && this.takeOver(u, ga);
+      case "autoM": return u?.data && this.toggleAutoManage(u);
       case "carry": { const c = this.corpses.find((x) => x.id === +a.id); return c && Math.hypot(c.x - ga.x, c.y - ga.y) < 20 && this.pickCorpse(c, ga); }
       case "drop": return this.dropCorpse(ga);
       case "dispose": return this.disposeCorpse(ga);
@@ -250,7 +251,7 @@ export const hostMethods = {
     const G = this.G, now = this.time.now;
     const units = this.units.map((u) => ({
       id: u.id, cd: Math.max(0, u.cd - now), lock: Math.max(0, u.lock - now), busy: u.breach ? "탈출 중" : !u.user || u.user === ga ? null : u.user === "me" ? G.employee.name : u.user.name,
-      melt: u.melt ? { left: u.melt.left } : null, breach: !!u.breach, takeable: u.user !== ga && this.canTakeOver(u), qli: u.qli, penalty: u.penalty, cocoons: u.cocoons,
+      melt: u.melt ? { left: u.melt.left } : null, breach: !!u.breach, takeable: u.user !== ga && this.canTakeOver(u), qli: u.qli, penalty: u.penalty, am: !!u.st?.autoManage, ov: u.overload || 0, cocoons: u.cocoons,
       work: u.workInfo ? { ...u.workInfo, left: u.workEnd - now } : null,
     }));
     const h = this.heartHeld;

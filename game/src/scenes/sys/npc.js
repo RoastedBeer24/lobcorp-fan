@@ -15,7 +15,7 @@ import { behaviorOf, allBehaviors } from "../../abnos/index.js";
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
-  STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
+  STATS, rankIndex, workDifficulty, overloadPenalty, NPC_BOX_TICKS, lobBase, dayGrade,
   HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
@@ -93,9 +93,9 @@ export class Npc {
     if (this.onEnterUnit(u, ag, workId)) return;
     ag.state = "work"; ag.task = null; ag.facing = 1;
     const D = u.data, a = u.st, max = D.pe_box_max, melt = !!u.melt;
-    const { rate: r0 } = successRate(ag.m, a, D, workId);
-    const rate = Math.max(0, (r0 - (melt ? MELTDOWN_RATE : 0) - u.penalty) * (u.wiped ? 0.5 : 1));
-    const tick = tickMs(ag.m, a, D);
+    // no minigame: each box rolls the success rate (the minigame's difficulty for a player) at an average pace
+    const { rate } = this.workRate(ag.m, u, workId);
+    const tick = Math.round(tickMs(ag.m, a, D) * NPC_BOX_TICKS);
     const w = WORKS.find((x) => x.id === workId);
     const job = ag.work = { u, workId, pe: 0, i: 0, melt, cells: new Array(max).fill(0) };
     u.workInfo = { unit: u.i, abno: D.name_ko, who: ag.name, name: w.ko, pe: 0, ne: 0, max, rate, left: tick * max, melt, flavor: "", cells: job.cells };
@@ -105,12 +105,7 @@ export class Npc {
       if (ag.state !== "work") return;
       const ok = Math.random() < rate;
       if (ok) { job.pe++; job.cells[job.i] = 1; this.spawnPeBox(u); }
-      else {
-        job.cells[job.i] = -1;
-        const { type, min, max: dmax } = D.work_damage;
-        const raw = Phaser.Math.Between(min, dmax) * (melt ? MELTDOWN_DMG : 1);
-        for (const k of type === "WHITE" ? ["sp"] : type === "BLACK" ? ["hp", "sp"] : ["hp"]) ag.takeDamage(k, raw, type, D.risk);
-      }
+      else { job.cells[job.i] = -1; this.workHurt(u, ag); }
       job.i++;
       if (u.workInfo) { u.workInfo.pe = job.pe; u.workInfo.ne = job.i - job.pe; }
       this.drawGauge(u, job.cells);
@@ -125,11 +120,13 @@ export class Npc {
     const died = this.finishWork(job.u, job.workId, job.pe, interrupted, job.melt, ag);
     if (!died && ag.state === "work") { ag.state = "idle"; ag.goHome(); }
   }
-  // automatic work: an idle NPC with 자동 작업 on takes a free unit (melting units first)
+  // 자율 관리 (per abnormality, off by default): idle NPCs who take part (자율 관리 참여) work the units it is on for,
+  // melting ones first. Nothing else is worked without an order — a meltdown included.
   // NPCs only work in their own department (floor), and not while an abnormality is loose on it
+  toggleAutoManage(u) { if (!u?.st) return; u.st.autoManage = !u.st.autoManage; this.ui.log(`${u.data.name_ko}: 자율 관리 ${u.st.autoManage ? "켬" : "끔"}`, "dim"); this.save(); }
   updateAutoWork(time) {
     if (!this.deployDone || time < (this.recallUntil || 0)) return;
-    const free = this.units.filter((u) => this.workable(u) && !(this.state.unit === u));
+    const free = this.units.filter((u) => u.st?.autoManage && this.workable(u) && !(this.state.unit === u));
     for (const u of this.units) if (!free.includes(u)) u.freeSince = 0;
     if (!free.length) return;
     for (const u of free) if (!u.freeSince) u.freeSince = time;

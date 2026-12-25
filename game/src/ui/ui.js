@@ -3,7 +3,7 @@ import { ABNOS, GIFT_DEFS, SLOT_KO } from "../data/abnos.js";
 import {
   STATS, WORKS, PREF_KO, RESULT_KO, WEAPONS, SUITS, GIFTS, RANKS, FAITH_BOOST, rankOf, rankNum, employeeLevel, maxHp, maxSp,
   successRate, tickMs, obsLevel, infoSections, PANIC, reqText, meetsReq, moveSpeed, attackCd,
-  rankIndex, levelUpCost, eff, lvOf, statMods, subs, wornGifts, DEPT_MAX, moveSpeed as moveSpd, egoUnlockLevel, HIRE_COST, CUSTOM_COST, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, lobBase,
+  rankIndex, levelUpCost, eff, lvOf, statMods, subs, wornGifts, DEPT_MAX, moveSpeed as moveSpd, egoUnlockLevel, HIRE_COST, CUSTOM_COST, overloadPenalty, lobBase,
 } from "../game/rules.js";
 import { FAITH as FAITH_TABLE } from "../abnos/faith.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
@@ -101,7 +101,7 @@ export default class UI {
       return;
     }
     box.innerHTML = `<div class="panelTitle">작업 중${w.who ? ` — ${esc(w.who)}` : ""}</div><div class="small9 dim">${esc(w.abno || "")}</div><div class="big">${w.name} 작업${w.melt ? ' <span class="bad small9">폭주 진압</span>' : ""}</div>${w.phrase ? `<div class="amber">▶ ${w.phrase}</div>` : ""}
-      <div>PE ${w.pe} · NE ${w.ne} / ${w.max}</div><div>성공률 ${Math.round(w.rate * 100)}% (+${SKILL_BONUS * 100}%p) · 남은 시간 약 ${Math.max(0, Math.ceil(w.left / 1000))}초</div>
+      <div>PE ${w.pe} · NE ${w.ne} / ${w.max}</div><div>성공률 ${Math.round(w.rate * 100)}% · 남은 시간 약 ${Math.max(0, Math.ceil(w.left / 1000))}초</div>
       ${w.flavor ? `<div class="flavor" style="margin-top:4px">${w.flavor}</div>` : ""}`;
   }
 
@@ -180,6 +180,7 @@ export default class UI {
       case "equipOpen": if (d.who !== undefined) this._eqWho = d.who; return this.openEquip();
       case "equip": s.equip(d.slot, d.id, this._eqWho || "me"); return this.openEquip();
       case "console": return this.openConsole(this.u);
+      case "autoM": if (s.isClient) { s.cmd("autoM", { unit: this.u.i }); if (this.u.st) this.u.st.autoManage = !this.u.st.autoManage; } else s.toggleAutoManage(this.u); return this.openConsole(this.u);
       case "settings": return this.openSettings(d.tab || "sound");
       case "saves": return this.openSaves();
       case "slotLoad": { const g = loadGame(+d.n); if (!g) return; setSlot(+d.n); this.forceClose(); return s.startSession(g); }
@@ -233,6 +234,7 @@ export default class UI {
       <div class="col" style="margin-top:10px">
         ${s.canTakeOver(u) ? `<button class="btn wide" data-act="takeover">${esc(busy || "NPC")} 직원 작업 취소 · 대신 작업</button>` : ""}
         <button class="btn wide" data-act="work" ${cd > 0 || busy ? "disabled" : ""}>작업 지시${busy ? ` (${esc(busy)}${u.breach ? "" : s.canTakeOver(u) ? " 직원 이동 중" : " 직원 작업 중"})` : cd > 0 ? ` (작업 불가 ${Math.ceil(cd / 1000)}초)` : ""}</button>
+        <button class="btn wide ${u.st?.autoManage ? "on" : ""}" data-act="autoM">자율 관리 ${u.st?.autoManage ? "켬 — 직원들이 알아서 작업" : "끔 — 지시할 때만 작업"}</button>
         <button class="btn wide" data-act="info">환상체 정보 (PE-박스로 해금)</button>
         ${D.ego ? '<button class="btn wide" data-act="ego">E.G.O 추출</button>' : ""}
         <button class="btn wide" data-act="close">닫기</button>
@@ -276,16 +278,16 @@ export default class UI {
     const whoRow = cands.length > 1 ? `<div class="tabs" style="margin-top:8px">${cands.map((c) => `<button class="btn small ${c.id === this.workWho ? "on" : ""}" data-act="who" data-who="${c.id}" ${c.ok ? "" : "disabled"}><img class="ico" src="${c.id === "me" ? s.lookURL() : s.staffURL(c.m, 2)}" alt="">${esc(c.name)}${c.note ? ` (${c.note})` : ""}</button>`).join("")}</div>
       <div class="small9 dim">${this.workWho === "me" ? "직접 작업합니다 (미니게임)." : `${esc(cur.name)} 직원이 걸어가서 작업합니다. NPC는 미니게임 없이 성공률로만 판정합니다.`}</div>` : "";
     const items = WORKS.map((w) => {
-      const { rate: r0, pref } = successRate(e, a, D, w.id);
-      const rate = Math.max(0, r0 - (u.melt ? MELTDOWN_RATE : 0) - (u.penalty || 0));
+      const { rate, pref } = s.workRate(e, u, w.id);
       const known = a.info.pref[w.id];
       return `<button class="btn work" data-act="doWork" data-id="${w.id}"><img src="assets/ui/${WORK_ICON[w.id]}.png" alt="">
         <span><span>${w.ko} 작업</span><br><span class="pct">${known ? Math.round(rate * 100) + "%" : "??%"}</span>
         <span class="small9 pref ${known ? pref : ""}"> ${known ? PREF_KO[pref] : "선호도 미확인"}</span></span></button>`;
     }).join("");
     this.open(`<h2>작업 지시 — ${D.name_ko}</h2>${this.abnoHead(u)}${whoRow}
-      ${u.melt ? `<div class="small9 bad" style="margin-top:8px">클리포트 폭주 중 — 끝까지 마치면 진압됩니다. 성공률 −${MELTDOWN_RATE * 100}%p, 판정 구간·시간 감소, NE 피해 ×${MELTDOWN_DMG}</div>` : ""}
-      <div class="small9 dim" style="margin:8px 0">PE-박스 1개마다 미니게임을 하고, 성공하면 <b>성공률 +${SKILL_BONUS * 100}%p</b>로 판정합니다. 미니게임에 실패하면 무조건 NE-박스입니다. NE-박스마다 ${a.info.basic ? dmg(D.work_damage.type) : "환상체의"} 피해를 받습니다. 예상 작업 시간 약 ${Math.round((t * D.pe_box_max) / 1000)}초.</div>
+      ${u.melt ? '<div class="small9 bad" style="margin-top:8px">클리포트 폭주 중 — 작업을 끝까지 마치면 진압됩니다.</div>' : ""}
+      ${overloadPenalty(D.risk, u.overload || 0) > 0 ? `<div class="small9 bad" style="margin-top:4px">클리포트 과부하 ${u.overload}회 — 성공률 −${Math.round(overloadPenalty(D.risk, u.overload) * 100)}% (폭주가 일어나면 초기화)</div>` : ""}
+      <div class="small9 dim" style="margin:8px 0">PE-박스마다 미니게임 과제 하나: 성공하면 PE-박스, 실패하거나 시간이 다 되면 NE-박스(${a.info.basic ? dmg(D.work_damage.type) : "환상체의"} 피해). 성공률이 낮을수록 과제가 어려워지고, 작업 속도가 높을수록 빨리 끝낸 만큼 시간이 더 줄어듭니다 (박스당 ${(Math.max(3200, t * 2) / 1000).toFixed(1)}초 제한 · 최단 ${(t * 0.55 / 1000).toFixed(1)}초).</div>
       <div class="works">${items}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`);
   }
@@ -436,7 +438,7 @@ export default class UI {
     const row = (m) => `<div class="staffRow"><img src="${s.staffURL(m)}" alt=""><div><div>${esc(m.name)}${s.leaderOf(String(m.id)) >= 0 ? ' <span class="small9 amber">팀장</span>' : ""} <span class="small9 dim">직원 등급 ${RANKS[lvOf(m) - 1]} · ${m.hiredDay}일차 입사</span></div>
         <div class="ranks">${this.ranksHtml(eff(m))}</div><div class="small9 dim">${(() => { const ag = s.agentOf(m.id); return ag ? `HP ${Math.ceil(ag.hp)}/${maxHp(m)} · SP ${Math.ceil(ag.sp)}/${maxSp(m)} · ${!ag.alive ? "사망" : ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "대기"}` : `HP ${maxHp(m)} · SP ${maxSp(m)}`; })()}</div>
         <div class="small9 eqLine">${wIcon(m.weapon || "baton")}${WEAPONS[m.weapon || "baton"].name} · ${SUITS[m.suit || "standard"].name}${wornGifts(m).length ? ` · GIFT ${wornGifts(m).map(([, g]) => g.name).join(", ")}` : ""}</div></div>
-        <div class="col"><button class="btn small" data-act="equipOpen" data-who="${m.id}">장비</button><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자동 작업 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.deptSelect(String(m.id), m.dept ?? 0)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
+        <div class="col"><button class="btn small" data-act="equipOpen" data-who="${m.id}">장비</button><button class="btn small ${m.auto === false ? "" : "on"}" data-act="autoT" data-who="${m.id}">자율 관리 참여 ${m.auto === false ? "끔" : "켬"}</button><button class="btn small" data-act="upg" data-who="${m.id}">능력치 조정</button><button class="btn small" data-act="look" data-who="${m.id}">외형</button>${this.deptSelect(String(m.id), m.dept ?? 0)}<button class="btn small" data-act="fire" data-who="${m.id}" ${dep ? "" : "disabled"}>해고</button></div></div>`;
     const guests = [...(s.guestMap?.values() || [])];
     const depts = DEPTS.map((d, f) => {
       if (!G.floors[f].unlocked) return "";

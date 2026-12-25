@@ -14,7 +14,7 @@ import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../../data/abnos.js";
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
-  STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
+  STATS, rankIndex, workDifficulty, overloadPenalty, NPC_BOX_TICKS, lobBase, dayGrade,
   HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
@@ -52,7 +52,21 @@ export class Work {
   }
   // the work shown in the side panel: the local player's, else any running one
 
-  // each PE-box: the minigame must be cleared AND the success roll must pass (clearing adds SKILL_BONUS).
+  // ---- work rules shared by the player, guests and NPCs ----
+  // success rate for this work right now: stats & preference (rules.successRate), Qliphoth overload (WAW/ALEPH
+  // repeated works, original), a department wipe (×0.5, original)
+  workRate(e, u, workId) {
+    const { rate, pref } = successRate(e, u.st, u.data, workId);
+    return { rate: Math.max(0, (rate - overloadPenalty(u.data.risk, u.overload || 0) - (u.penalty || 0)) * (u.wiped ? 0.5 : 1)), pref };
+  }
+  // one NE-box: the abnormality's work damage (RED → HP, WHITE → SP, BLACK → both)
+  workHurt(u, who) {
+    const D = u.data, { type, min, max } = D.work_damage, raw = Phaser.Math.Between(min, max);
+    const kinds = type === "WHITE" ? ["sp"] : type === "BLACK" ? ["hp", "sp"] : ["hp"];
+    for (const k of kinds) { if (who === "me") this.hurt(k, damageTaken(this.G.employee, type, raw), type); else who.takeDamage(k, raw, type, D.risk); }
+  }
+  // each PE-box is one minigame task (ui/minigame.js): cleared → PE-box, failed / too slow → NE-box. The success rate
+  // sets the task's difficulty, the work speed how early a quick clear ends the box.
   // who: "me" (local minigame) or a GuestAgent (the minigame runs on that player's browser)
   async runWork(u, workId, who = "me") {
     const me = who === "me", e = me ? this.G.employee : who.m, D = u.data, a = u.st, max = D.pe_box_max;
@@ -60,54 +74,36 @@ export class Work {
     const live = () => me ? (this.state.working === true && !this.state.panic && !this.state.dead)
       : (who.gjob === job && who.state === "work" && !who.panic && who.alive && this.guestMap?.has(who.peer));
     const melt = !!u.melt;
-    const { rate: baseRate, pref } = successRate(e, a, D, workId);
-    const rate = Math.max(0, (baseRate - (melt ? MELTDOWN_RATE : 0) - u.penalty) * (u.wiped ? 0.5 : 1));   // department wiped: ×0.5
-    const gap = Math.round(tickMs(e, a, D) * 0.35);
-    const diff = workDifficulty(pref, eff(e).temperance, melt, RISK_LV[D.risk], this.G.day);
+    const { rate } = this.workRate(e, u, workId);
+    const tick = tickMs(e, a, D), diff = workDifficulty(rate, tick);
     const w = WORKS.find((x) => x.id === workId);
-    const cells = new Array(max).fill(0);
-    const perRound = 2600 * diff.time + gap;
+    const cells = new Array(max).fill(0), avgBox = (diff.limit * 0.45 + diff.floor) / 1.45;
     let pe = 0, interrupted = false;
-    u.workInfo = { unit: u.i, abno: D.name_ko, who: me ? null : who.name, name: w.ko, pe: 0, ne: 0, max, rate, left: perRound * max, flavor: "", melt, cells };
-    u.workEnd = this.time.now + perRound * max;
+    u.workInfo = { unit: u.i, abno: D.name_ko, who: me ? null : who.name, name: w.ko, pe: 0, ne: 0, max, rate, left: avgBox * max, flavor: "", melt, cells };
+    u.workEnd = this.time.now + avgBox * max;
     this.drawGauge(u, cells);
-    this.ui.log(`${me ? "" : `${who.name}: `}${D.name_ko} ${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}%, 미니게임 성공 시 +${SKILL_BONUS * 100}%p)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
+    this.ui.log(`${me ? "" : `${who.name}: `}${D.name_ko} ${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}% → 미니게임 난이도 ${Math.round(diff.tier * 100)}%)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
     this.flavor(u, 0);
     u.workInfo.phrase = START_PHRASE;
-    if (me) await this.mini.intro(1200);
-    else { this.net.send(who.peer, { t: "intro" }); await new Promise((r) => this.time.delayedCall(1200, r)); }
+    if (me) await this.mini.intro(900);
+    else { this.net.send(who.peer, { t: "intro" }); await new Promise((r) => this.time.delayedCall(900, r)); }
     let lastPhrase = "";
     for (let i = 0; i < max; i++) {
       if (!live()) { interrupted = true; break; }
       let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;
       u.workInfo.phrase = phrase;
       const label = `PE-박스 ${i + 1}/${max}`;
-      const { cleared, acc: acc0 } = me
-        ? { cleared: await this.mini.play(workId, diff, label, phrase, melt), acc: this.mini.lastAcc }
+      const { cleared } = me
+        ? { cleared: await this.mini.play(workId, diff, label, phrase, melt) }
         : await this.guestRound(who, { workId, diff, label, phrase, melt });
       if (!live()) { interrupted = true; break; }
-      const ok = cleared && Math.random() < Math.min(0.95, rate + SKILL_BONUS);
-      // cleared the minigame but lost the roll: damage shrinks with how well it was played (up to −50%)
-      const acc = cleared ? (acc0 ?? 0.7) : 0, cut = cleared && !ok ? 0.5 * acc : 0;
-      if (cleared && !ok) {
-        const text = `성공률 판정 실패 — NE-박스 (정확도 ${Math.round(acc * 100)}% · 피해 −${Math.round(cut * 100)}%)`;
-        if (me) this.mini.verdict(text, false); else this.net.send(who.peer, { t: "verdict", text });
-      }
-      if (ok) { pe++; cells[i] = 1; this.spawnPeBox(u); this.sfx("pe_success", "sfx", 0.5); }
-      else {
-        cells[i] = -1;
-        const { type, min, max: dmax } = D.work_damage;
-        const raw = Phaser.Math.Between(min, dmax) * (melt ? MELTDOWN_DMG : 1) * (1 - cut);
-        // original damage types: RED → HP, WHITE → SP, BLACK → both
-        const kinds = type === "WHITE" ? ["sp"] : type === "BLACK" ? ["hp", "sp"] : ["hp"];
-        for (const k of kinds) { if (me) this.hurt(k, damageTaken(e, type, raw, D.risk), type); else who.takeDamage(k, raw, type, D.risk); }
-      }
+      if (cleared) { pe++; cells[i] = 1; this.spawnPeBox(u); }
+      else { cells[i] = -1; this.workHurt(u, who); }
       this.drawGauge(u, cells);
       u.workInfo.pe = pe; u.workInfo.ne = i + 1 - pe;
-      u.workEnd = this.time.now + perRound * (max - i - 1);
+      u.workEnd = this.time.now + avgBox * (max - i - 1);
       if ([2, 4, 6, 8].includes(i + 1)) this.flavor(u, i + 1);
       if (!live()) { interrupted = true; break; }
-      if (i < max - 1) await new Promise((r) => this.time.delayedCall(gap, r));
     }
     if (me) {
       this.mini.hide();
@@ -145,6 +141,7 @@ export class Work {
     this.dayEnergy = Math.min(this.quota(), this.dayEnergy + pe); // original: boxes past the quota don't fill the energy bar
     this.G.totals.energy += pe; this.G.totals.works++;
     a.uniquePE += pe; a.works++;
+    if (!interrupted && (D.risk === "WAW" || D.risk === "ALEPH")) u.overload = (u.overload || 0) + 1;   // Qliphoth overload (original)
     this.dayStats.works++; this.dayStats.results[result]++;
     u.cd = this.time.now + D.work_cooldown_ms;
 
@@ -179,8 +176,7 @@ export class Work {
     }
     if (melt && u.melt) {
       if (!interrupted) {
-        a.uniquePE += MELTDOWN_BONUS_PE;
-        lines.push(`<span class="amber">클리포트 폭주 진압 — 고유 PE-박스 +${MELTDOWN_BONUS_PE}</span>`);
+        lines.push('<span class="amber">클리포트 폭주 진압</span>');
         this.clearMeltdown(u, true);
       } else lines.push('<span class="bad">작업이 중단되어 폭주가 계속된다.</span>');
     }
@@ -215,12 +211,13 @@ export class Work {
   }
   triggerMeltdown(u) {
     const ms = this.meltMs(u.slot.floor);
+    for (const x of this.units) x.overload = 0;   // original: a meltdown clears the Qliphoth overload
     u.melt = { left: ms, level: this.meltdown.level, nextSiren: 0 };
     this.sfx("panic", "sfx", 0.8);
     if (this.settings.shake) { this.cameras.main.flash(300, 160, 20, 20); this.cameras.main.shake(250, 0.003); }
     u.v.halo.setTint(0xff5040);
     this.ui.log(`<b>${DEPTS[u.slot.floor].name} ${u.data.code} ${u.data.name_ko}에 클리포트 폭주 발생!</b> ${ms / 1000}초 안에 작업을 끝까지 마쳐야 진압됩니다.`, "bad");
-    this.ui.result(`<div class="big bad">클리포트 폭주</div>${DEPTS[u.slot.floor].name} · ${u.data.name_ko} · ${ms / 1000}초 안에 작업을 완료하세요<br><span class="small9 dim">폭주 중 작업: 성공률 −${MELTDOWN_RATE * 100}%p · 판정이 엄격해지고 NE 피해 ×${MELTDOWN_DMG}</span>`, 4000);
+    this.ui.result(`<div class="big bad">클리포트 폭주</div>${DEPTS[u.slot.floor].name} · ${u.data.name_ko} · ${ms / 1000}초 안에 작업을 완료하세요`, 4000);
     this.refreshAlarm(); this.ui.renderHud();
   }
   clearMeltdown(u, byWork) {
@@ -257,15 +254,10 @@ export class Work {
     this.clearMeltdown(u, false);
     this.sfx("result_bad");
     if (this.settings.shake) this.cameras.main.shake(400, 0.006);
-    if (u.qli != null) {   // original: the Qliphoth counter is emptied
-      this.ui.log(`폭주 진압 실패 — 에너지 −${loss}. ${u.data.name_ko}의 클리포트 카운터가 0이 됩니다.`, "bad");
-      this.lowerQliphoth(u, u.qli, "폭주 진압 실패");
-    } else {
-      u.lock = this.time.now + LOCKDOWN_MS;
-      u.penalty = +(u.penalty + 0.05).toFixed(2);
-      this.ui.log(`폭주 진압 실패 — 에너지 −${loss}. ${u.data.name_ko} 격리실이 ${LOCKDOWN_MS / 1000}초간 봉쇄되고, 오늘 이 환상체의 작업 성공률이 −${Math.round(u.penalty * 100)}%가 됩니다.`, "bad");
-      this.ui.result(`<div class="big bad">폭주 진압 실패</div>에너지 −${loss} · ${u.data.name_ko} 봉쇄 ${LOCKDOWN_MS / 1000}초<br>오늘 작업 성공률 −${Math.round(u.penalty * 100)}%`, 4500);
-    }
+    // original: the Qliphoth counter is emptied (abnormalities without one: only the energy loss)
+    this.ui.log(`폭주 진압 실패 — 에너지 −${loss}.${u.qli != null ? ` ${u.data.name_ko}의 클리포트 카운터가 0이 됩니다.` : ""}`, "bad");
+    if (u.qli != null) this.lowerQliphoth(u, u.qli, "폭주 진압 실패");
+    else this.ui.result(`<div class="big bad">폭주 진압 실패</div>에너지 −${loss}`, 3500);
     this.ui.renderHud();
   }
 

@@ -85,7 +85,7 @@ export const clientMethods = {
     this.syncRadioZones(d.radio || []);
     d.units.forEach((x, i) => {
       const u = this.units[i]; if (!u) return;
-      u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty; u.takeable = x.takeable;
+      u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty; u.overload = x.ov || 0; if (u.st) u.st.autoManage = !!x.am; u.takeable = x.takeable;
       u.workInfo = x.work; if (x.work) u.workEnd = now + x.work.left;
       while ((u.cocoonsDrawn || 0) < x.cocoons) { this.addCocoon(u); u.cocoonsDrawn = (u.cocoonsDrawn || 0) + 1; }
       if (u.data?.tool) { const held = !!d.heart; if (u._held === undefined) u.v.sprite.setVisible(!held); else if (u._held !== held) this.caseCycle(u, !held); u._held = held; }
