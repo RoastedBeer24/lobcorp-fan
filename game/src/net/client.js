@@ -81,6 +81,7 @@ export const clientMethods = {
     if (this.netSpeed !== d.speed) { this.netSpeed = d.speed || 1; this.applySpeed(); } this.hostName = d.hostName; this.playerCount = d.players;
     if (first || JSON.stringify(this.G.units) !== prevUnits || !this.units.length) this.buildUnits();
     if (first || JSON.stringify(this.G.floors) !== prevFloors) this.refreshFloors();
+    this.syncRadioZones(d.radio || []);
     d.units.forEach((x, i) => {
       const u = this.units[i]; if (!u) return;
       u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty; u.takeable = x.takeable;

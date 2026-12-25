@@ -259,7 +259,7 @@ export const hostMethods = {
         staff: G.staff.map((m) => ({ id: m.id, dept: m.dept || 0, name: m.name, look: m.look, stats: m.stats, hiredDay: m.hiredDay, auto: m.auto, dead: m.dead, gifts: m.gifts, armorStage: m.armorStage, effects: m.effects })),
         employee: { ...ga.m, hp: ga.hp, sp: ga.sp }, pendingGains: ga.m.pending || {}, guests: {} },
       energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level },
-      units, heart: h ? { name: h.who === "me" ? G.employee.name : h.who.name, mine: h.who === ga, since: now - h.since, attacked: h.attacked } : null,
+      units, radio: this.radioZoneIds(), heart: h ? { name: h.who === "me" ? G.employee.name : h.who.name, mine: h.who === ga, since: now - h.since, attacked: h.attacked } : null,
       deployDone: this.deployDone, regen: this.regen, speed: getSpeed(),
       corpses: (this.corpses || []).filter((c) => this.canCarry(c)).map((c) => ({ id: c.id, x: Math.round(c.x), y: Math.round(c.y), name: c.name, carried: !!c.carrier })), started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
     });

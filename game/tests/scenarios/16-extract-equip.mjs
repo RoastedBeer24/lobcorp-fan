@@ -2,9 +2,10 @@
 import { S, expect, openGame, newGame } from "../harness.mjs";
 export default async function ({ browser, url }) {
   const g = await openGame(browser, { url }); await newGame(g);
-  // day 4 is a tool day, day 5 has no selection, day 2 a normal one (exclusions give way: our pool has only those TETH)
+  // day 4 is a tool day, day 5 has no selection, day 2 a normal one
   const r = await g.ev(`(() => { const s=${S}; return { d2: s.rollSelection(2), d4: s.rollSelection(4), d5: s.rollSelection(5), d21: s.rollSelection(21) }; })()`);
-  expect(r.d2.length === 1 && r.d2[0].kind === "normal" && r.d2[0].cands.length === 3, `day 2: one selection of 3 (${JSON.stringify(r.d2)})`);
+  // day 2 (original): Spider Bud, Forsaken Murderer and Crumbling Armor are excluded — only 1.76 MHz is left
+  expect(r.d2.length === 1 && r.d2[0].kind === "normal" && JSON.stringify(r.d2[0].cands) === '["mhz176"]', `day 2: exclusions respected (${JSON.stringify(r.d2)})`);
   expect(r.d4.length === 1 && r.d4[0].kind === "tool" && r.d4[0].cands.every((id) => id === "heart"), `day 4: tool selection (${JSON.stringify(r.d4)})`);
   expect(r.d5.length === 0, "day 5: nothing to select (original)");
   expect(r.d21.length >= 1 && r.d21.every((x) => x.kind === "normal"), "day 21: two normal selections when room allows");
@@ -13,7 +14,7 @@ export default async function ({ browser, url }) {
   expect(!card.known && !card.name && card.code === "T-02-43" && card.line.length > 5, "unknown abnormality: code + line only");
   // end of day 1 → vote → day 2 adds the winner
   await g.ev(`(() => { const s=${S}; s.dayEnergy=s.quota(); s.endDay(); })()`); await g.page.waitForTimeout(400);
-  expect(await g.ev(`document.querySelectorAll('#voteBox .extractCard').length === 3 && !document.querySelector('#voteBox img')`), "vote shows 3 mystery boxes");
+  expect(await g.ev(`document.querySelectorAll('#voteBox .extractCard').length >= 1 && !document.querySelector('#voteBox img')`), "vote shows mystery boxes");
   const pick = await g.ev(`document.querySelector('#voteBox .extractCard').dataset.id`);
   await g.page.click('#voteBox .extractCard'); await g.page.waitForTimeout(100);
   await g.page.click('[data-act="nextDay"]'); await g.page.waitForTimeout(500);

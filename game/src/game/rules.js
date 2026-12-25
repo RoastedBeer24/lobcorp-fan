@@ -34,12 +34,18 @@ export const SUITS = {
                special: "용기 II 이상이면 진압 중 이동 속도 +2.5", perk: { req: { fortitude: 2 }, suppressMove: 2.5 } },
   regret:    { name: "후회", risk: "TETH", resist: { RED: 0.7, WHITE: 1.2, BLACK: 0.8, PALE: 2.0 }, req: {} },
   daredevil: { name: "필사즉생", risk: "TETH", resist: { RED: 0.6, WHITE: 0.9, BLACK: 0.9, PALE: 2.0 }, req: { temperance: 2 } },
+  noise:     { name: "노이즈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.7, BLACK: 0.6, PALE: 2.0 }, req: {} },
 };
 export const GIFTS = GIFT_DEFS;
 // the active definition of a worn gift (Crumbling Armor's piece changes with its stage)
 export function giftDef(emp, id) {
   const g = GIFT_DEFS[id]; if (!g) return null;
   if (g.stages) { const st = g.stages[Math.min(g.stages.length - 1, emp.armorStage || 0)]; return { ...g, ...st, name: st.name }; }
+  // set bonus: worn together with the named suit, the extra stats/sub-stats add on (1.76 MHz 노이즈)
+  if (g.set && emp.suit === g.set.suit) {
+    const add = (a = {}, b = {}) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = (o[k] || 0) + v; return o; };
+    return { ...g, stats: add(g.stats, g.set.stats), sub: add(g.sub, g.set.sub), setOn: true };
+  }
   return g;
 }
 export const wornGifts = (emp) => Object.values(emp.gifts || {}).filter(Boolean).map((id) => [id, giftDef(emp, id)]).filter(([, g]) => g);
@@ -111,6 +117,7 @@ export function successRate(emp, abno, data, workId) {
   const [pref, base] = data.work_preference[workId][lv - 1];
   let r = base + ef.temperance * 0.002 + obsBonus(abno, data).rate + subs(emp).rate / 100;
   for (const [, g] of wornGifts(emp)) if (g.abno === data.id && g.abnoRate) r += g.abnoRate;
+  for (const m of data.rate_mod || []) if (rankIndex(ef[m.stat]) === m.rank) r *= m.mul;   // e.g. 1.76 MHz: Fortitude I ×1.2
   return { rate: Math.max(0, Math.min(0.95, r)), pref, base };
 }
 

@@ -91,6 +91,7 @@ export class Agent {
     const type = forceType || panicType(this.m), now = this.s.time.now;
     this.panic = { type, lv: lvOf(this.m), dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 1000 };
+    if (this.state === "work") this.s.onWorkerPanic?.(this.s.units?.find((u) => u.user === this));
     if (this.task?.kind === "corpse") { this.task.c.claimed = null; if (this.s.carrierOf?.(this)) this.s.dropCorpse(this); }
     this.task = null;
     if (this.state === "work") this.s.npcWorkInterrupted(this);

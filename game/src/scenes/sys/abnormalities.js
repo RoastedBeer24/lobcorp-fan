@@ -39,7 +39,8 @@ export class Abnormalities {
     return false;
   }
   // called when a work ends (not interrupted)
-  onWorkDone(u, who, workId, result, lines) {
+  onWorkDone(u, who, workId, result, lines, pe = 0) {
+    if (u.data.special === "radio") this.radioWorkDone(u, result, pe);
     const me = who === "me", e = me ? this.G.employee : who.m;
     // Crumbling Armor: any Repression work by a holder intensifies its piece; Repression on the armor grants it
     if (workId === "repression") {
@@ -70,8 +71,10 @@ export class Abnormalities {
     u.qli = Math.max(0, u.qli - n);
     this.ui.log(`${u.data.name_ko} 클리포트 카운터 ${u.qli}/${u.data.qliphoth_max}${why ? ` (${why})` : ""}`, u.qli ? "dim" : "bad");
     this.hint("qli");
-    if (u.qli <= 0) this.startBreach(u);
+    if (u.qli <= 0) { if (u.data.special === "radio") this.radioStart(u); else this.startBreach(u); }
   }
+  // a worker panicked mid-work (1.76 MHz: the counter drops — per its tip; the original has a bug that skips it)
+  onWorkerPanic(u) { if (u?.data?.special === "radio") this.lowerQliphoth(u, 1, "작업 중 패닉"); }
   giftChanged(who) { if (who === "me") this.refreshLook(); else who.relook?.(); this.statsChanged(who); this._rosterSig = null; }
 
   // ================= breach / suppression =================
@@ -121,7 +124,7 @@ export class Abnormalities {
     for (const ag of this.npcs || []) if (ag.task?.kind === "fight" && ag.task.target === br) { ag.task = null; ag.goHome(); }
     this.refreshAlarm(); this.ui.renderHud();
   }
-  refreshAlarm() { document.getElementById("stage").classList.toggle("alarm", this.units.some((u) => u.melt) || this.breachers.some((b) => b.alive)); }
+  refreshAlarm() { document.getElementById("stage").classList.toggle("alarm", this.units.some((u) => u.melt || u.radio) || this.breachers.some((b) => b.alive)); }
 
   // ================= tool: The Heart of Aspiration =================
   useHeart(who = "me") {

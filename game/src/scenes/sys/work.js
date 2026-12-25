@@ -187,7 +187,7 @@ export class Work {
     u.workInfo = null; u.user = null;
     if (me) { this.state.working = false; this.state.unit = null; }
     this.drawGauge(u, null);
-    const died = !interrupted && this.onWorkDone(u, who, workId, result, lines);
+    const died = !interrupted && this.onWorkDone(u, who, workId, result, lines, pe);
     this.sfx(`result_${result}`, "sfx", me ? 1 : 0.6);
     if (me || this.inRoomOrNear(u)) this.ui.result(lines.join("<br>"), me ? 3600 : 2400);
     if (who.isGuest) this.net?.send(who.peer, { t: "result", html: lines.join("<br>") });

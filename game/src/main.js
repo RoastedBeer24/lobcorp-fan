@@ -1,3 +1,4 @@
+import * as rules from "./game/rules.js";
 import Phaser from "phaser";
 import FacilityScene from "./scenes/FacilityScene.js";
 import { installClock } from "./game/clock.js";
@@ -17,6 +18,7 @@ async function boot() {
     physics: { default: "arcade", arcade: { debug: false } },
     scene: [FacilityScene],
   });
+  window.__rules = rules;   // automated tests read the rules directly
   installClock(window.__game);   // TT2 speed, seamless resume, background keep-alive (game/clock.js)
 }
 boot();

@@ -60,6 +60,10 @@ const BODY = {
     rows: ["..OJjWWWjJO..", ".OSJAJJJAJSO.", ".OSAAAAAAASO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
     pal: { J: "#d8c8a0", j: "#eadcb8", W: "#c8b890", A: "#2a2a30", P: "#5a5040" },
   },
+  noise: {     // 1.76 MHz 잡음: a coat of frozen static (Gemini-drawn, converted to rows)
+    rows: ["..OABCBDBAO..", ".OSOOAOOAOSO.", ".OSBACBADESO.", "..OACBACBAO..", "..OFAOBOABO..", "..OOOO.OOOO.."],
+    pal: { A: "#3a3a48", B: "#6a6a78", C: "#a8a6b8", D: "#e8e6f0", E: "#e8574a", F: "#4fc8d0" },
+  },
   daredevil: { // rusted armour plates with a pale sash
     rows: ["..OJjWWWjJO..", ".OSJAJBJAJSO.", ".OSJJBJBJJSO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
     pal: { J: "#5a2a30", j: "#7a3a40", W: "#c8c8d0", A: "#3a1a1e", B: "#e8b0c0", P: "#2a1a1e" },
@@ -147,6 +151,7 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
   if (g.hat === "penitence") GIFT_CROWN.forEach((r, i) => [...r].forEach((ch, x) => { if (ch === "T") px(x, 1 + i, "#843024"); if (ch === "t") px(x, 1 + i, "#541c18"); }));
   if (g.hat === "armor") { const f = FLAME[Math.min(3, armorStage)]; px(6, 0, f); px(5, 1, f); px(6, 1, "#fff6c8"); px(7, 1, f); }
   if (g.eye === "redeyes" && state !== "dead") { px(4, 6, "#e8302a"); px(8, 6, "#e8302a"); }
+  if (g.brooch === "noise") [["#1e1c28", "#6a6a78", "#1e1c28"], ["#6a6a78", "#4fc8d0", "#a8a6b8"], ["#1e1c28", "#a8a6b8", "#1e1c28"]].forEach((r, i) => r.forEach((c, j) => px(7 + j, 10 + i, c)));   // 노이즈 brooch on the chest
   if (g.mouth === "regret") { px(5, 7, "#2a2a30"); px(6, 7, "#d8c8a0"); px(7, 7, "#2a2a30"); }
   return c;
 }

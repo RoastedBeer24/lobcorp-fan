@@ -15,6 +15,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // sprites as icons: weapons (their own sprite), suits/gifts (the wearer drawn with it), employees (their look)
 export const weaponImg = (id) => `assets/${id === "baton" ? "baton" : id === "penitence" ? "penitence_weapon" : `w_${id}`}.png`;
+const GIFT_ICON = { penitence: "gift_penitence", noise: "gift_noise" };   // gifts that have their own item sprite
 const wIcon = (id) => `<img class="ico" src="${weaponImg(id)}" alt="">`;
 const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
 const WORK_ICON = { instinct: "w_instinct", insight: "w_insight", attachment: "w_attachment", repression: "w_repression" };
@@ -205,7 +206,7 @@ export default class UI {
 
   abnoHead(u = this.u) {
     const D = u.data, a = u.st, lv = obsLevel(a, D), known = a.info.basic || D.tool;
-    return `<div class="abnoHead"><img src="assets/${D.sprite}.png" alt="" style="image-rendering:pixelated">
+    return `<div class="abnoHead"><img src="assets/${D.portrait || D.sprite}.png" alt="" style="image-rendering:pixelated">
       <div><div class="dim">${D.code} · <span class="risk ${D.risk.toLowerCase()}">${D.risk}</span>${D.tool ? " · 도구형" : ` · 관찰 레벨 ${["0", "I", "II", "III", "IV"][lv]}`}</div>
       <div style="font-size:15px">${D.name_ko}</div>
       <div class="small9 dim">${known && !D.tool ? `작업 피해 ${dmg(D.work_damage.type)} ${D.work_damage.min}~${D.work_damage.max} · 최대 PE-박스 ${D.pe_box_max} · ` : ""}${D.tool ? "" : `고유 PE-박스 <b class="amber">${a.uniquePE}</b>`}
@@ -308,14 +309,14 @@ export default class UI {
         <button class="btn small" data-act="extract" data-kind="${kind}" ${can ? "" : "disabled"}>${locked ? `관찰 레벨 ${["", "I", "II", "III", "IV"][need]} 필요` : full ? "최대 보유" : `추출 (PE ${cfg.cost})`}</button></div>`;
     };
     const g = e.gift, gd = GIFT_DEFS[g.id];
-    const giftDesc = gd ? (gd.stages ? gd.stages.map((x) => x.name).join(" → ") : [...Object.entries(gd.stats || {}).map(([k, v]) => `${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}`), ...Object.entries(gd.sub || {}).map(([k, v]) => `${{ rate: "성공률", work: "작업 속도", atk: "공격 속도", move: "이동 속도" }[k]} +${v}`)].join(", ")) : "";
-    const wImg = `assets/${e.weapon.id === "penitence" ? "penitence_weapon" : `w_${e.weapon.id}`}.png`;
+    const giftDesc = gd ? (gd.stages ? gd.stages.map((x) => x.name).join(" → ") : [...Object.entries(gd.stats || {}).map(([k, v]) => `${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}`), ...Object.entries(gd.sub || {}).map(([k, v]) => `${{ rate: "성공률", work: "작업 속도", atk: "공격 속도", move: "이동 속도" }[k]} +${v}`), ...(gd.set ? [`같은 환상체 방어구와 함께: ${[...Object.entries(gd.set.stats || {}).map(([k, v]) => `${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}`), ...Object.entries(gd.set.sub || {}).map(([k, v]) => `${{ rate: "성공률", work: "작업 속도", atk: "공격 속도", move: "이동 속도" }[k]} +${v}`)].join(", ")}`] : [])].join(", ")) : "";
+    const wImg = e.weapon ? weaponImg(e.weapon.id) : "";
     this.open(`<h2>E.G.O 추출</h2>${this.abnoHead(u)}
       <div class="small9 dim" style="margin:8px 0">고유 PE-박스로 추출합니다(관찰 레벨 조건이 있는 장비도 있습니다). 추출한 장비는 '장비' 창에서 장착하세요.</div>
       <div class="egoGrid">
-        ${card("weapon", wImg, `E.G.O Weapon · ${e.weapon.name}`, `${dmg(e.weapon.type)} ${e.weapon.damage.join("~")} · ${e.weapon.speed} · ${e.weapon.range}${e.weapon.special ? `<br>${e.weapon.special}` : ""}`, e.weapon)}
+        ${e.weapon ? card("weapon", wImg, `E.G.O Weapon · ${e.weapon.name}`, `${dmg(e.weapon.type)} ${e.weapon.damage.join("~")} · ${e.weapon.speed} · ${e.weapon.range}${e.weapon.special ? `<br>${e.weapon.special}` : ""}`, e.weapon) : '<div class="egoCard"><b>E.G.O Weapon</b><span class="small9 dim">이 환상체에게서는 무기를 추출할 수 없습니다.</span></div>'}
         ${card("suit", this.s.lookURL(e.suit.id), `E.G.O Suit · ${e.suit.name}`, `${Object.entries(e.suit.resist).map(([k, v]) => `${dmg(k)} ${v}`).join(" ")}${e.suit.special ? `<br>${e.suit.special}` : ""}`, e.suit)}
-        <div class="egoCard"><b>E.G.O GIFT · ${g.name}</b><span class="small9">${SLOT_KO[gd?.slot] || g.slot} · ${giftDesc}</span><span class="small9 dim">${g.chance ? `추출 불가 — 관찰 레벨 ${["", "I", "II", "III", "IV"][D.gift_unlock ?? 1]} 이상에서 작업을 마칠 때 ${g.chance * 100}% 확률로 획득` : g.note || ""}</span></div>
+        <div class="egoCard">${GIFT_ICON[g.id] ? `<img src="assets/${GIFT_ICON[g.id]}.png" alt="" style="image-rendering:pixelated">` : ""}<b>E.G.O GIFT · ${g.name}</b><span class="small9">${SLOT_KO[gd?.slot] || g.slot} · ${giftDesc}</span><span class="small9 dim">${g.chance ? `추출 불가 — 관찰 레벨 ${["", "I", "II", "III", "IV"][D.gift_unlock ?? 1]} 이상에서 작업을 마칠 때 ${g.chance * 100}% 확률로 획득` : g.note || ""}</span></div>
       </div>
       <div class="row" style="margin-top:8px"><button class="btn small" data-act="equipOpen">장비 관리</button><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`, { wide: true });
   }

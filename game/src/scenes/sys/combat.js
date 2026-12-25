@@ -52,6 +52,7 @@ export class Combat {
   }
 
   startPanic(forceType) {
+    if (this.state.working && this.state.unit) this.onWorkerPanic(this.state.unit);
     const type = forceType || panicType(this.G.employee), lv = lvOf(this.G.employee), now = this.time.now;
     this.state.panic = { type, lv, dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + Phaser.Math.Between(30000, 60000), recoverAt: this.settings.soloPanicRecover ? now + 20000 : Infinity };

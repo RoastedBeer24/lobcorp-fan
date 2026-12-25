@@ -24,6 +24,7 @@ import { Personnel } from "./sys/personnel.js";
 import { Npc } from "./sys/npc.js";
 import { Report } from "./sys/report.js";
 import { Extraction } from "./sys/extraction.js";
+import { Radio } from "./sys/radio.js";
 
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
@@ -42,6 +43,9 @@ export default class FacilityScene extends Phaser.Scene {
   preload() {
     for (const w of ["baton", "penitence", "redeyes", "regret", "daredevil"]) this.load.image(`w_${w}`, `assets/${w === "baton" ? "baton" : w === "penitence" ? "penitence_weapon" : `w_${w}`}.png`);
     for (const a of ["one_sin", "spider_bud", "murderer", "murderer_breach", "armor", "heart", "case_back"]) this.load.image(a, `assets/${a}.png`);
+    // animated containment sprites (data.anim: frames of w×h in one row)
+    this.load.spritesheet("fx_radio_tile", "assets/fx/fx_radio_tile.png", { frameWidth: 16, frameHeight: 16 });   // 1.76 MHz corrupted zones
+    for (const D of Object.values(ABNOS)) if (D.anim) this.load.spritesheet(D.sprite, `assets/${D.sprite}.png`, { frameWidth: D.anim.w, frameHeight: D.anim.h });
     this.load.spritesheet("murderer_br", "assets/murderer_br.png", { frameWidth: 36, frameHeight: 33 });   // Forsaken Murderer breach motion (PixelLab)
     this.load.spritesheet("case_glass", "assets/case_glass.png", { frameWidth: 22, frameHeight: 36 });
     this.load.spritesheet("halo", "assets/abno-halo.png", { frameWidth: 64, frameHeight: 64 });
@@ -98,6 +102,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.state = { working: false, panic: null, dead: false, unit: null };
     this.regen = new Array(FLOORS).fill(0); this.deployDone = false; this.feared = new Set(); (this.corpses || []).forEach((c) => c.mark?.destroy()); this.corpses = []; this.carrying = null; this.votes = {}; this.voteRounds = null; this.heartHeld = null;
     this.breachers.forEach((b) => b.destroy()); this.breachers = [];
+    this.clearRadio();
     this.buildUnits();
     this.refreshFloors();
     this.applySpeed();
@@ -131,6 +136,7 @@ export default class FacilityScene extends Phaser.Scene {
     const breaching = this.breachers.filter((b) => b.alive);
     const penalty = breaching.reduce((s, b) => s + (BREACH_PENALTY[b.data.risk] || 0), 0);
     breaching.forEach((b) => { b.destroy(); b.unit.breach = null; });
+    this.clearRadio();
     this.breachers = [];
     this.refreshAlarm();
     this.ui.hideResult();
@@ -269,6 +275,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.anims.create({ key: "halo", frames: this.anims.generateFrameNumbers("halo", { start: 0, end: 179 }), frameRate: 30, repeat: -1 });
     for (const [n, [frames]] of Object.entries(FXDEF)) for (const key of fxKeys(n))
       this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }), frameRate: 30, repeat: 0 });
+    for (const D of Object.values(ABNOS)) if (D.anim) this.anims.create({ key: D.sprite, frames: this.anims.generateFrameNumbers(D.sprite, { start: 0, end: D.anim.frames - 1 }), frameRate: D.anim.fps, repeat: -1 });
     for (const t of PANIC_FX.types) this.anims.create({ key: `fx_panic_${t}`, frames: this.anims.generateFrameNumbers(`fx_panic_${t}`, { start: 0, end: PANIC_FX.frames - 1 }), frameRate: 15, repeat: -1 });
     for (const a of AURAS) this.anims.create({ key: `fx_aura_${a}`, frames: this.anims.generateFrameNumbers(`fx_aura_${a}`, { start: 0, end: 17 }), frameRate: 15, repeat: -1 });
     this.abnoBob = { y: 0 };
@@ -290,7 +297,7 @@ export default class FacilityScene extends Phaser.Scene {
       v.lamps = [[-11, sl.top ? -5 : 5], [11, sl.top ? -5 : 5]].map(([dx, dy]) => this.add.rectangle(sl.door.x + dx, sl.door.y + dy, 3, 3, 0x3a1a1a).setDepth(10003));
       v.lampGlow = this.add.circle(sl.door.x, sl.door.y + (sl.top ? 8 : -8), 34, 0xd8282c, 0).setDepth(9001).setBlendMode(Phaser.BlendModes.ADD);
       v.gauge = this.add.graphics().setDepth(10000);
-      v.sprite = this.add.image(sl.abno.x, sl.abno.y, "px").setVisible(false).setDepth(sl.abno.y);
+      v.sprite = this.add.sprite(sl.abno.x, sl.abno.y, "px").setVisible(false).setDepth(sl.abno.y);
       v.halo = this.add.sprite(sl.abno.x, sl.abno.y, "halo").play("halo").setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setDepth(sl.abno.y - 1);
       v.tank = this.add.image(sl.abno.x, sl.abno.y + 2, "case_back").setVisible(false).setDepth(sl.abno.y - 2);
       v.glass = this.add.sprite(sl.abno.x, sl.abno.y + 2, "case_glass", 0).setVisible(false).setDepth(sl.abno.y + 1);
@@ -309,7 +316,7 @@ export default class FacilityScene extends Phaser.Scene {
       v.sprite.setVisible(!!data); v.halo.setVisible(!!data?.halo);
       const cased = slot.tool && this.floorUnlocked(slot.floor);   // every tool unit has a case, empty or holding its tool
       v.tank.setVisible(cased); v.glass.setVisible(cased).stop(); v.glass.setFrame(0);
-      if (data) { v.sprite.setTexture(data.sprite).setOrigin(0.5, data.sprite === "spider_bud" ? 0 : 0.5); // Spider Bud hangs from the ceiling; in a bottom unit the top wall holds the door, so it hangs to one side
+      if (data) { v.sprite.stop(); v.sprite.setTexture(data.sprite, 0).setOrigin(0.5, data.sprite === "spider_bud" ? 0 : 0.5); if (data.anim) v.sprite.play(data.sprite); // Spider Bud hangs from the ceiling; in a bottom unit the top wall holds the door, so it hangs to one side
         const hang = data.sprite === "spider_bud"; v.sprite.setPosition(slot.abno.x + (hang && !slot.top ? 40 : 0), hang ? slot.rect.y1 + (slot.top ? 0 : 16) : slot.abno.y); }
       v.console.setTexture(data ? "console" : "console_off");
       v.label.setText(data ? data.code : slot.tool ? "빈 격리실 (도구형)" : "빈 격리실").setColor(data ? (data.tool ? "#4fc8d0" : "#4fd17a") : "#4a4a58");
@@ -519,7 +526,8 @@ export default class FacilityScene extends Phaser.Scene {
   updateWorld(time, delta, px, py) {
     const sim = this.started && !this.isClient;   // guests only draw what the host simulates
     const dt = Math.min(0.05, delta / 1000);
-    if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); }
+    if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); this.updateRadio(time); }
+    this.animRadioZones(time);
     for (const u of this.units) {
       if (!u.data) continue;
       const v = u.v, bob = u.data.sprite === "spider_bud" ? 0 : Math.round(this.abnoBob.y);
@@ -580,5 +588,5 @@ export default class FacilityScene extends Phaser.Scene {
   }
 }
 
-mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction);
+mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio);
 Object.assign(FacilityScene.prototype, hostMethods, clientMethods);

@@ -85,6 +85,36 @@ export const ABNOS = {
     flavor: { 0: ["갑옷이 조용히 당신을 내려다본다."], 2: ["녹슨 이음매에서 쇳소리가 난다."], 4: ["투구 속 푸른 눈이 가늘어진다."], 6: ["\"두려워하는가?\""], 8: ["벚꽃 그림만은 바래지 않았다."] },
   },
 
+  mhz176: {
+    id: "mhz176", code: "T-06-27", name_ko: "1.76 MHz", name_en: "1.76 MHz", risk: "TETH", escape: false, qliphoth_max: 4,
+    sprite: "abno_176mhz", portrait: "abno_176mhz_portrait", anim: { frames: 16, fps: 12, w: 32, h: 32 },
+    work_damage: { type: "WHITE", min: 2, max: 4 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 10000,
+    outcome: { good: [10, 12], normal: [6, 9], bad: [0, 5] },
+    work_preference: { instinct: P([C, C, C, C, C], [40, 40, 40, 40, 40]), insight: P([C, L, L, L, L], [40, 30, 20, 20, 20]),
+      attachment: P([L, L, L, L, L], [20, 10, 0, 0, 0]), repression: P([C, C, H, H, H], [55, 55, 60, 60, 60]) },
+    rate_mod: [{ stat: "fortitude", rank: 0, mul: 1.2 }],   // original: Fortitude I works ×1.2
+    extract_line: "잊어서는 안 될 그날의 기록.",
+    special: "radio", info_cost: { basic: 12, pref_each: 4, tips_each: 2, escape: 12 },
+    observation_bonus: [{ level: 1, work_speed: 5 }, { level: 2, success_rate: 0.05, unlock: "gift" }, { level: 3, work_speed: 5, unlock: "suit" }, { level: 4, success_rate: 0.05 }],
+    gift_unlock: 2,
+    guidelines: ["용기가 높은 직원일수록 작업 성공률이 낮았다. 이 환상체 곁에서는 폭력적인 충동이 빠르게 타오르는 듯하다.",
+      "작업 결과가 '보통'이면 클리포트 카운터가 보통 확률로 줄었다.",
+      "작업 결과가 '나쁨'이면 클리포트 카운터가 높은 확률로 줄었다.",
+      "작업 중 직원이 패닉에 빠지자 클리포트 카운터가 줄었다.",
+      "작업 결과가 '좋음'이면 클리포트 카운터가 올랐다. PE-박스를 모두 채우면 2 올랐다.",
+      "카운터가 0이 된 뒤, 시설 곳곳의 감시 카메라에 정체 모를 잡음이 잡혔다. 잡음은 이 격리실에서 시작된 것으로 보인다.",
+      "잡음에 잠식된 구역은 클리포트 카운터가 완전히 회복될 때까지 계속 늘어났다."],
+    story: [{ obs: 0, text: "눈에 보이는 형체가 없는 현상. 특정 구역에 들어간 직원들이 같은 환각을 겪고 정신이 오염되면서 처음 발견되었다." },
+      { obs: 1, text: "라디오를 1.76 MHz에 맞추고 기다리자, 잡음 너머로 누군가 도움을 청하는 듯한 목소리가 들려왔다." },
+      { obs: 2, text: "목소리가 끊긴 뒤 커다란 폭발음이 이어졌고, 여러 사람의 비명이 섞여 들렸다. 그리고 모든 것이 조용해졌다." },
+      { obs: 3, text: "그 자리에 있던 직원들은 이유 없이 서로를 향한 분노에 사로잡혔다. 그날의 일을 상담받겠다는 사람은 아무도 없었다." }],
+    ego: {
+      suit: { id: "noise", name: "노이즈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.7, BLACK: 0.6, PALE: 2.0 }, cost: 30, stock: 1, req: {} },
+      gift: { id: "noise", name: "노이즈", slot: "브로치", chance: 0.05, bonus: { move: 2, atk: 2 }, note: "같은 환상체의 방어구와 함께 착용하면 정신력 −10, 공격 속도 +10" },
+    },
+    flavor: { 0: ["격리실 전체에 불길한 압박감이 감돈다."], 2: ["슬픔과 분노가 뒤섞인 기운이 방 안을 짓누른다."], 4: ["어디선가 비릿한 냄새가 난다."], 6: ["멀리서 누군가 울부짖는 소리가 들린 것 같다."], 8: ["잡음 사이로 폭발음이 섞여 든다."] },
+  },
+
   heart: {
     id: "heart", code: "T-09-77", name_ko: "열망하는 심장", name_en: "The Heart of Aspiration", risk: "TETH", escape: false, qliphoth_max: null, tool: true,
     extract_line: "과한 열망은 그릇된 흥분을 초래했다.",
@@ -98,13 +128,15 @@ export const ABNOS = {
   },
 };
 
-export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "heart"];
+export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "heart"];
 
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {
   penitence: { name: "참회", slot: "hat", abno: "one_sin", stats: { prudence: 2 }, sub: {}, abnoRate: 0.10 },
   redeyes: { name: "적안", slot: "eye", abno: "spider_bud", stats: {}, sub: { rate: 3, work: 3 } },
   regret: { name: "후회", slot: "mouth", abno: "murderer", stats: { fortitude: 2, prudence: 2 }, sub: {} },
+  // 1.76 MHz: with the same abnormality's suit worn as well, SP −10 and attack speed +10 more (original)
+  noise: { name: "노이즈", slot: "brooch", abno: "mhz176", stats: {}, sub: { move: 2, atk: 2 }, set: { suit: "noise", stats: { prudence: -10 }, sub: { atk: 10 } } },
   // Crumbling Armor: stage grows with each Repression work while worn (original values)
   armor: { name: "북돋아진 용기", slot: "hat", abno: "armor", stages: [
     { name: "북돋아진 용기 (파란색 오라)", stats: {}, sub: { atk: 10, move: 10 }, color: "#3a6ae8", aura: "blue" },
@@ -113,4 +145,4 @@ export const GIFT_DEFS = {
     { name: "무모해진 용기 (빨간색 오라)", stats: { fortitude: -20 }, sub: { atk: 20, move: 20 }, color: "#e8574a", aura: "red" },
   ] },
 };
-export const SLOT_KO = { hat: "모자", eye: "눈", mouth: "입" };
+export const SLOT_KO = { hat: "모자", eye: "눈", mouth: "입", brooch: "브로치" };
