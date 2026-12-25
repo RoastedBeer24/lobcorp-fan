@@ -18,7 +18,7 @@ export const RESULT_KO = { good: "좋음", normal: "보통", bad: "나쁨" };
 export const RISK_LV = { ZAYIN: 1, TETH: 2, HE: 3, WAW: 4, ALEPH: 5 };
 
 export const WEAPONS = {
-  baton:     { name: "제압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 6], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
+  baton:     { name: "제압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 5], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
   penitence: { name: "참회", sprite: "w_penitence", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {},
                special: "공격 시 5% 확률로 정신력 10 회복 (용기 II 이상)", perk: { req: { fortitude: 2 }, onAttack: { chance: 0.05, sp: 10 } } },
   redeyes:   { name: "적안", sprite: "w_redeyes", risk: "TETH", type: "RED", dmg: [7, 9], speed: "보통", range: "보통", kind: "둔기", baseCd: 1100, reach: 17, req: {},
@@ -26,7 +26,7 @@ export const WEAPONS = {
   regret:    { name: "후회", sprite: "w_regret", risk: "TETH", type: "RED", dmg: [12, 18], speed: "느림", range: "김", kind: "망치", baseCd: 1700, reach: 21, req: {} },
   wingbeat:  { name: "날갯짓", sprite: "w_wingbeat", risk: "ZAYIN", type: "RED", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
   soda:      { name: "소다", sprite: "w_soda", risk: "ZAYIN", type: "RED", dmg: [1, 2], speed: "빠름", range: "김", kind: "권총", baseCd: 600, reach: 80, req: {} },
-  pistol:    { name: "권총", sprite: "w_pistol", risk: "ZAYIN", type: "RED", dmg: [2, 3], speed: "보통", range: "김", kind: "권총", baseCd: 1200, reach: 80, req: {}, clerkOnly: true },
+  pistol:    { name: "권총", sprite: "w_pistol", risk: "ZAYIN", type: "RED", dmg: [2, 3], speed: "보통", range: "김", kind: "권총", baseCd: 900, reach: 90, req: {}, clerkOnly: true },
   daredevil: { name: "필사즉생", sprite: "w_daredevil", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 export const SUITS = {
@@ -151,12 +151,21 @@ export function statGain(pe, result, riskLv = 1) {
   return +(pe * 0.15 * mult * (0.8 + riskLv * 0.2)).toFixed(2);
 }
 
-export function damageTaken(emp, type, amount, attackerRisk = "ZAYIN") {
-  const suit = SUITS[emp.suit];
-  const diff = RISK_LV[suit.risk] - RISK_LV[attackerRisk];
-  const levelMul = { 4: 0.4, 3: 0.6, 2: 0.7, 1: 0.8, 0: 1, "-1": 1, "-2": 1.2, "-3": 1.5, "-4": 2 }[diff] ?? 1;
-  return Math.round(amount * (suit.resist[type] ?? 1) * levelMul * 10) / 10;
+// fan rule: no risk-level correction either way (the original scales damage by the attacker/defender level gap)
+export function damageTaken(emp, type, amount) {
+  const suit = SUITS[emp.suit] || SUITS.standard;
+  return Math.round(amount * (suit.resist[type] ?? 1) * 10) / 10;
 }
+// ---- combat feel (fan rules) ----
+// dodge dash (player: ALT / touch button; NPCs dodge telegraphed attacks on their own)
+export const DASH = { ms: 170, speed: 210, iframes: 240, cd: 900 };
+// chance an NPC sidesteps a telegraphed attack it is standing in: rises with Justice
+export const dodgeChance = (emp, clerk = false) => clerk ? 0.25 : Math.min(0.8, 0.3 + eff(emp).justice * 0.004);
+// clerks' pistols: 6 rounds and a reload; 교육팀 '직무 교육 강화' upgrades them
+export const CLERK_GUN = {
+  base: { dmg: [2, 3], mag: 6, reload: 2500, acc: 0.65 },
+  up: { dmg: [3, 4], mag: 8, reload: 1600, acc: 0.8 },
+};
 
 // movement: original base 40 + 0.4 per Movement Speed point (scaled to this map's pixels)
 // movement: original base 40 + 0.4 per Justice; bonus movement (department buff, GIFT) counts double here so +3~+10 is felt

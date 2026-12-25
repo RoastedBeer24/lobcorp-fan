@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
+  DASH, HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -130,6 +130,29 @@ export class Combat {
 
   autoSwing(time, tx, spd = 1) {
     if (time - this.lastSwing > attackCd(this.G.employee) / spd) { this.lastSwing = time; this.beginSwing(tx); }
+  }
+
+  // ================= dodge dash (fan combat) =================
+  // ALT / the touch button: a short burst in the walking direction (or where you face) with a moment of invulnerability
+  startDash() {
+    const now = this.time.now;
+    if (!this.canAct() || this.state.working || now < (this.dashReady || 0)) return;
+    const d = this.moveDir && (this.moveDir.x || this.moveDir.y) ? this.moveDir : { x: this.facing, y: 0 }, n = Math.hypot(d.x, d.y) || 1;
+    const mul = this.isCarrying() ? 0.6 : 1;
+    this.dash = { until: now + DASH.ms, vx: (d.x / n) * DASH.speed * mul, vy: (d.y / n) * DASH.speed * mul, ghostT: 0 };
+    this.dodgeUntil = now + DASH.iframes; this.dashReady = now + DASH.cd;
+    if (d.x) this.facing = d.x > 0 ? 1 : -1;
+    this.playFx("dash", this.player.x, this.player.y, { flip: d.x < 0 || (!d.x && this.facing < 0), depth: this.player.y - 1, local: true });
+    this.sfx("swing", "sfx", 0.35);
+    if (this.isClient) this.net?.send("host", { t: "dash", f: this.facing });
+  }
+  // fading after-images while dashing
+  dashGhost(time) {
+    if (time < this.dash.ghostT) return;
+    this.dash.ghostT = time + 45;
+    const g = this.add.image(this.emp.x, this.emp.y, this.emp.texture.key, this.emp.frame.name).setOrigin(this.emp.originX, this.emp.originY)
+      .setFlipX(this.emp.flipX).setDepth(this.emp.depth - 1).setAlpha(0.45).setTint(0x9fc4ff);
+    this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
   }
 
   // ================= weapon =================

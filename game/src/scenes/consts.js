@@ -8,7 +8,7 @@ export const SFX = ["ui_click", "work_start", "pe_success", "pe_fail", "result_g
 export const inRect = (p, r) => p.x > r.x1 && p.x < r.x2 && p.y > r.y1 && p.y < r.y2;
 export const ROMAN = ["", "I", "II", "III", "IV", "V"];
 // PixelFX sprite sheets (assets/fx/impacts/*.js rendered with vendor/pixelfx): frames, frame size, pivot
-export const FXDEF = { telegraph: [19, 40, 24, 20, 12], slam: [16, 48, 32, 24, 18], calm: [16, 24, 28, 12, 20], suppress: [28, 44, 64, 22, 40], hit: [9, 24, 22, 11, 10], run: [15, 22, 20, 14, 17], fear: [19, 18, 16, 9, 15], lift: [16, 22, 34, 11, 30], radio_burst: [8, 32, 32, 16, 16], soda_wave: [15, 48, 30, 24, 28], soda_can: [10, 12, 18, 6, 17], faith: [10, 36, 36, 18, 18] };
+export const FXDEF = { telegraph: [19, 40, 24, 20, 12], slam: [16, 48, 32, 24, 18], calm: [16, 24, 28, 12, 20], suppress: [28, 44, 64, 22, 40], hit: [9, 24, 22, 11, 10], run: [15, 22, 20, 14, 17], fear: [19, 18, 16, 9, 15], lift: [16, 22, 34, 11, 30], radio_burst: [8, 32, 32, 16, 16], soda_wave: [15, 48, 30, 24, 28], soda_can: [10, 12, 18, 6, 17], faith: [10, 36, 36, 18, 18], shot: [8, 18, 12, 3, 7], dash: [11, 34, 18, 26, 15], daze: [37, 26, 14, 13, 12] };
 // effects with several coloured variants: sheet key fx_<name>_<variant>
 export const FX_VARIANTS = { hit: ["RED", "WHITE", "BLACK", "PALE"], fear: ["1", "2", "3", "4"], soda_can: ["cherry", "regular", "grape"], faith: ["gold", "black"] };
 // looping panic aura per panic type (status/lc-panic): [frames, w, h, ox, oy]

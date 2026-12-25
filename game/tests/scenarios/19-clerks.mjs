@@ -5,6 +5,7 @@ export default async function ({ browser, url }) {
   const g = await openGame(browser, { url }); await newGame(g);
   await setUnits(g, ["one_sin", "murderer"]);
   expect(await g.ev(`${S}.clerksOf(0).length === 5 && ${S}.clerkTier(0) === 3`), "5 clerks in 지휘팀, benefit III");
+  expect(await g.ev(`${S}.clerks.every(c => c.m.pistol && !c.m.gunUp)`), "clerks carry the basic pistol from day 1 (fan rule)");
   const mv = () => g.ev(`(${S}.G.employee.effects || []).filter(x => x.src === 'clerk' && x.sub === 'move').reduce((s, x) => s + x.v, 0)`);
   expect(await mv() === 5, "지휘팀 clerks III: every agent moves +5");
   await g.ev(`(() => { const s=${S}; const [a,b]=s.clerksOf(0); a.sp=0; a.startPanic(); b.hp=0; b.die(); })()`); await g.page.waitForTimeout(150);
@@ -22,7 +23,7 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`${S}.clerksOf(1).every(c => !c.alive) && ${S}.units.filter(u => u.slot.floor===1).every(u => u.wiped)`), "정보팀 wiped: its clerks die, its units at ×0.5");
   // 직무 교육 강화: armed clerks next spawn
   await g.ev(`(() => { const s=${S}; s.G.floors[3].unlocked=true; s.G.floors[3].up.clerkEdu=1; s.spawnClerks(); })()`);
-  expect(await g.ev(`${S}.clerks.every(c => c.m.pistol && c.m.stats.fortitude >= 15)`), "직무 교육 강화: pistols, HP/SP 15~21");
+  expect(await g.ev(`${S}.clerks.every(c => c.m.pistol && c.m.gunUp && c.m.stats.fortitude >= 15)`), "직무 교육 강화: upgraded pistols, HP/SP 15~21");
   // 환상체 대응 매뉴얼 (original): clerks hold up to WAW; agents' fear is unchanged
   const before = await g.ev(`${S}.clerkFearPanics({ risk: 'TETH' })`);
   await g.ev(`(() => { const s=${S}; s.G.lob=30; s.upgradeFloor(1,'manual'); })()`);

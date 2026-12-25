@@ -80,6 +80,7 @@ export function setupTouch(scene) {
     const up = () => { b.classList.remove("on"); onUp?.(); };
     b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
   };
+  $("tDash")?.addEventListener("pointerdown", (e) => { e.preventDefault(); scene.startDash(); });
   hold("tAtk", () => { scene.touch.atk = true; scene.atkHeld = true; }, () => { scene.touch.atk = false; scene.atkHeld = false; });
   hold("tAct", () => scene.interact());
   const run = $("tRun");

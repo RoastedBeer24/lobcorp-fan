@@ -2,7 +2,7 @@
 // The scene owns the shared work/meltdown logic; an Agent only moves, decides and holds its HP/SP.
 import Phaser from "phaser";
 import { buildEmpTextures, empFrame, drawEmployee } from "../game/sprites.js";
-import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS } from "../game/rules.js";
+import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS, RISK_LV, DASH, dodgeChance } from "../game/rules.js";
 
 import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS } from "./layout.js";
 export { T, IDLE_SPOTS, areaOf, pathTo };
@@ -136,8 +136,15 @@ export class Agent {
     if (this.state === "gone") return;
     if (this.state === "dead") { this.draw(time, false); return; }
     let moving = false;
+    if (this.sidestep) {   // dodge dash: overrides everything for a moment
+      const d = this.sidestep, nx = this.x + d.vx * dt, ny = this.y + d.vy * dt;
+      if (areaOf({ x: nx, y: ny }) === d.area) { this.x = nx; this.y = ny; }
+      if (time > d.until) this.sidestep = null;
+      this.draw(time, true); return;
+    }
     if (this.panic) this.updatePanic(time, dt);
     else if (this.state === "idle") this.think(time);
+    if (!this.panic && this.alive && (this.task?.kind === "fight" || this.task?.kind === "flee" || this.isClerk)) this.tryDodge(time);
 
     // follow path
     if (this.path.length) {
@@ -153,29 +160,74 @@ export class Agent {
   // idle: suppress a panicking colleague in the same area, otherwise wait
   think(time) {
     if (this.task?.kind === "fight") return this.doFight(time);
+    if (this.task?.kind === "flee") return this.doFlee(time);
     if (time < this.nextThink || time < (this.s.recallUntil || 0)) return;   // 소집 호출: heading home, no new tasks
     this.nextThink = time + 400;
     // original: agents go after hostile panickers with whatever they hold; others only if their weapon restores SP (WHITE/BLACK)
     const target = this.s.panickedNear(this);
     if (target && (this.s.healsSp(this.m) || this.s.hostilePanic(target))) this.task = { kind: "suppress", target };
-    else if (this.m.auto !== false && this.hp > maxHp(this.m) * 0.4) { const br = this.s.breacherFor?.(this); if (br) this.task = { kind: "fight", target: br, repath: 0 }; }
+    else if (this.m.auto !== false && this.hp > maxHp(this.m) * (this.healing ? 0.75 : 0.4)) { const br = this.s.breacherFor?.(this); if (br) { this.healing = false; this.task = { kind: "fight", target: br, repath: 0, since: time }; } }
     if (!this.task && this.m.auto !== false) { const c = this.s.corpseFor?.(this); if (c) return this.takeCorpse(c); }
     // worn out: back to the main room (regenerator) to recover
     if (!this.task && (this.sp < maxSp(this.m) * 0.5 || this.hp < maxHp(this.m) * 0.5) && !this.area().startsWith("main") && !this.path.length) this.goHome();
     if (this.task?.kind === "suppress") this.doSuppress(time);
   }
-  // suppress a breaching abnormality: close in and swing; back off to the main room when badly hurt
+  // suppress a breaching abnormality (fan combat AI): hold back while weak and alone, close in on a free side (behind
+  // it if possible, spread out from the others), swing at the weapon's reach, dodge telegraphs (tryDodge), retreat to
+  // the regenerator when badly hurt and come back once healed
   doFight(time) {
-    const br = this.task.target;
+    const br = this.task.target, s = this.s;
     if (!br.alive) { this.task = null; this.goHome(); return; }
-    if (this.hp < maxHp(this.m) * 0.3) { this.task = null; this.s.ui.log(`${this.name} 직원이 부상으로 후퇴했다.`, "dim"); this.goHome(); return; }
-    const d = Math.hypot(br.x - this.x, br.y - this.y);
-    if (d <= 13 && this.s.sameArea(this, br)) { this.path = []; if (this.canSwing(time)) { this.swing(time, br.x); this.s.npcHitBreacher(this, br); } return; }
-    if (time > this.task.repath) {
-      this.task.repath = time + 600;
-      const spot = { x: br.x - Math.sign(br.x - this.x || 1) * 10, y: br.y };
-      this.path = this.s.sameArea(this, br) ? [spot] : pathTo(this, spot);
+    if (this.hp < maxHp(this.m) * 0.3) { this.task = { kind: "flee", target: br, repath: 0 }; this.healing = true; s.ui.log(`${this.name} 직원이 부상으로 후퇴했다.`, "dim"); return; }
+    const mates = s.fightersOn(br).filter((a) => a !== this);
+    const weak = lvOf(this.m) <= (RISK_LV[br.data.risk] || 1), playerNear = s.playerFighting?.(br);
+    if (weak && !mates.length && !playerNear && time - this.task.since < 6000) {   // wait for help (a few seconds) at a distance
+      const d = Math.hypot(br.x - this.x, br.y - this.y);
+      if (d < 60 && s.sameArea(this, br) && time > this.task.repath) { this.task.repath = time + 600; this.path = [{ x: this.x + Math.sign(this.x - br.x || 1) * 24, y: this.y }].filter((p) => areaOf(p) === this.area()); }
+      return;
     }
+    const w = WEAPONS[this.m.weapon || "baton"], reach = Math.max(11, (w.reach || 16) - 3);
+    const dx = br.x - this.x, dy = br.y - this.y;
+    if (s.sameArea(this, br) && Math.abs(dx) <= reach && Math.abs(dy) <= 7 && br.phase !== "lunge") {
+      this.path = [];
+      if (this.canSwing(time)) { this.swing(time, br.x); s.npcHitBreacher(this, br); }
+      return;
+    }
+    if (time > this.task.repath) {
+      this.task.repath = time + 450;
+      // a slot around it: behind it first (its strike goes forward), then the front; rows spread up/down
+      const idx = [this, ...mates].sort((a, b) => String(a.id).localeCompare(String(b.id))).indexOf(this);
+      const side = (idx % 2 === 0 ? -br.facing : br.facing) || 1, row = [0, -5, 5][Math.floor(idx / 2) % 3];
+      const spot = { x: br.x + side * (reach - 2), y: br.y + row };
+      this.path = s.sameArea(this, br) ? [spot].filter((p) => areaOf(p) === areaOf(br)) : pathTo(this, spot);
+      if (!this.path.length) this.path = [{ x: br.x - Math.sign(dx || 1) * (reach - 2), y: br.y }];
+    }
+  }
+  // badly hurt: get away from it (another part of the floor), still dodging; back to the regenerator once it is clear
+  doFlee(time) {
+    const br = this.task.target, s = this.s;
+    const clear = !br.alive || !s.sameArea(this, br) && Math.hypot(br.x - this.x, br.y - this.y) > 60;
+    if (clear) { this.task = null; if (!br.alive || areaOf(br) !== `main@${floorOf(this)}`) this.goHome(); return; }
+    if (time < this.task.repath) return;
+    this.task.repath = time + 700;
+    const f = floorOf(this), far = [`corridor@${f}`, `ctrl@${f}`, `main@${f}`].filter((a) => a !== areaOf(br))
+      .map((a) => s.randomPointIn(a)).filter(Boolean).sort((p, q) => Math.hypot(q.x - br.x, q.y - br.y) - Math.hypot(p.x - br.x, p.y - br.y))[0];
+    if (far) { this.path = pathTo(this, far); this.onArrive = null; }
+  }
+  // sees a telegraphed attack it stands in: after a short reaction, maybe sidesteps out (chance by Justice)
+  tryDodge(time) {
+    const th = this.s.threatTo?.(this); if (!th || th.id === this._dodgeId) return;
+    const full = th.lunge ? th.br.b.lunge.windup : th.br.b.attack.windup;
+    if (full - th.left < 0.15) return;   // reaction time
+    this._dodgeId = th.id;
+    if (Math.random() >= dodgeChance(this.m, !!this.isClerk)) return;
+    const b = th.box; let vx, vy;
+    if (th.lunge) { vx = -th.lunge.y; vy = th.lunge.x; if ((this.y - b.y) * vy < 0) { vx = -vx; vy = -vy; } if (!vx && !vy) vy = 1; }
+    else { vx = 0; vy = this.y >= b.y ? 1 : -1; if (areaOf({ x: this.x, y: this.y + vy * 16 }) !== this.area()) { vy = 0; vx = Math.sign(this.x - th.br.x) || 1; } }
+    const n = Math.hypot(vx, vy) || 1;
+    this.sidestep = { vx: (vx / n) * DASH.speed, vy: (vy / n) * DASH.speed, until: time + DASH.ms, area: this.area() };
+    this.dodgeUntil = this.s.time.now + DASH.iframes; this.path = [];
+    this.s.playFx("dash", this.x, this.y, { flip: vx < 0, depth: this.y - 1 });
   }
   // carry a colleague's body to the nearest elevator and send it down (fan rule)
   takeCorpse(c) {

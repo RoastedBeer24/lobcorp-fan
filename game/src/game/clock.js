@@ -30,6 +30,8 @@ export function installClock(game) {
   // note: the first frame after attaching starts from the raw time, so game time never jumps backwards
   game.events.on("pause", () => { if (keep) startBackground(game); });
   game.__bgTick = (t) => tick(game, t, 0, true);   // tests: one late background wake (as a throttled browser would)
+  // tests: run `ms` of game time right now in 50 ms steps (balance simulations), keeping the clock continuous
+  game.__sim = (ms) => { if (vt === null) return; let rem = ms; while (rem > 0) { const st = Math.min(SUB, rem); vt += st; rem -= st; game.headlessStep(vt, st); } };
   game.events.on("resume", () => { stopBackground(); last = performance.now(); if (!keep) skipNext = true; });
 }
 

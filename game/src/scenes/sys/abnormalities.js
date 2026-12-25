@@ -77,6 +77,12 @@ export class Abnormalities {
     this.refreshAlarm(); this.ui.renderHud();
   }
   // an NPC notices a breaching abnormality it can see (once engaged it keeps chasing it)
+  // who is fighting this breacher: NPCs on it, guests close to it (for spacing and "wait for help")
+  fightersOn(br) {
+    return this.agents.filter((a) => a.alive && !a.panic && !a.isClerk && (a.task?.kind === "fight" && a.task.target === br && !a.healing
+      || (a.peer && this.sameArea(a, br) && Math.hypot(a.x - br.x, a.y - br.y) < 40)));
+  }
+  playerFighting(br) { return !this.state.dead && !this.state.panic && this.sameArea(this.player, br) && Math.hypot(this.player.x - br.x, this.player.y - br.y) < 40; }
   breacherFor(ag) { return this.breachers.find((b) => b.alive && (!ag || (floorOf(b) === floorOf(ag) && this.sees(ag, b)))) || null; }
   breacherStrike(br, box) {
     const a = br.b.attack;
@@ -85,8 +91,38 @@ export class Abnormalities {
       if (!o.alive || Math.abs(o.x - box.x) > box.w / 2 + 4 || Math.abs(o.y - box.y) > box.h / 2 + 6) continue;
       const amt = Phaser.Math.Between(a.min, a.max);
       if (o.isPlayer && this.state.working === "entering") continue;
+      if (this.dodged(o)) continue;
       this.hitEmployee(o, a.type, amt, br.data.risk, false);
     }
+  }
+  // the lunge hurts everyone it passes through, once each
+  breacherLungeHits(br, hitSet) {
+    const L = br.b.lunge;
+    for (const o of this.everyone()) {
+      if (!o.alive || hitSet.has(o) || Math.abs(o.x - br.x) > 8 || Math.abs(o.y - br.y) > 8) continue;
+      if (o.isPlayer && this.state.working === "entering") continue;
+      hitSet.add(o);
+      if (this.dodged(o)) continue;
+      this.playFx("slam", o.x, o.y + 2);
+      this.hitEmployee(o, br.b.attack.type, Phaser.Math.Between(...L.dmg), br.data.risk, false);
+    }
+  }
+  // dodge dash invulnerability (player: ALT; guests: their dash message; NPCs: their own sidestep)
+  isDodging(o) { return this.time.now < (o.isPlayer ? this.dodgeUntil || 0 : o.dodgeUntil || 0); }
+  dodged(o) {
+    if (!this.isDodging(o)) return false;
+    this.floatTextAt(o.x, o.y - 22, "회피!", "#a0d8ff");
+    return true;
+  }
+  // the telegraphed attack this person stands in, if any (for NPC dodging)
+  threatTo(o, margin = 3) {
+    for (const br of this.breachers) {
+      if (!br.alive || !br.threat) continue;
+      const th = br.threat(); if (!th) continue;
+      const b = th.box;
+      if (Math.abs(o.x - b.x) <= b.w / 2 + margin && Math.abs(o.y - b.y) <= b.h / 2 + margin + 2) return { ...th, br };
+    }
+    return null;
   }
   npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...weaponDmg(ag.m)), w.type, ag); this.attackPerks(ag); }
   // a suppressed abnormality collapses (sheet) and fades before it is back in its unit; guests play it locally

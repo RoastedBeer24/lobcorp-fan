@@ -48,10 +48,20 @@ export class Clerks {
   // clerk fear (original): they panic almost at once when meeting a TETH or higher abnormality; 환상체 대응 매뉴얼 lets
   // them stand up to WAW (then the normal fear table applies)
   clerkFearPanics(D) { const lv = RISK_LV[D.risk] || 1; return this.infoLevel("manual") > 0 ? lv >= 5 : lv >= 2; }
-  clerkShoot(c, br) {
+  // one pistol shot (fan rule: may miss): muzzle flash, a tracer, a hit spark
+  clerkShoot(c, br, G) {
     this.sfx("swing", "sfx", 0.25);
-    this.playFx("hit", br.x - Math.sign(br.x - c.x) * 4, br.y - 10, { v: "RED", flip: br.x < c.x });
-    br.hit(2 + Math.floor(Math.random() * 2), "RED", c);   // 권총 RED 2~3 (Korean wiki)
+    const f = br.x >= c.x ? 1 : -1, mx = c.x + f * 6, my = c.y - 8, hit = Math.random() < G.acc;
+    this.playFx("shot", mx, my, { flip: f < 0, depth: c.y + 1 });
+    const tx = br.x - f * 3 + (hit ? 0 : (Math.random() - 0.5) * 10), ty = br.y - (hit ? 10 : 14 + Math.random() * 6);
+    if (this.visibleToMe(c) || this.visibleToMe(br)) {
+      const g = this.add.graphics().setDepth(Math.max(c.y, br.y) + 3);
+      g.lineStyle(1, 0xffe08a, 0.9).lineBetween(mx + f * 3, my, tx, ty);
+      this.tweens.add({ targets: g, alpha: 0, duration: 90, onComplete: () => g.destroy() });
+    }
+    if (!hit) return;
+    this.playFx("hit", tx, ty, { v: "RED", flip: f < 0 });
+    br.hit(G.dmg[0] + Math.floor(Math.random() * (G.dmg[1] - G.dmg[0] + 1)), "RED", c);
   }
   onClerkPanic(c) {
     this.tally("panic", c.m, "clerk"); this.hint("clerk");

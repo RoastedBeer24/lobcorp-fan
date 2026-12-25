@@ -186,6 +186,7 @@ export const clientMethods = {
       const bob = !p.an && p.mv ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
       p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (!p.an && p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
       p.bar.clear();
+      if (p.ph === "lwind" && p.box) p.tele.setPosition(p.box.x, p.box.y).setSize(p.box.w, p.box.h).setOrigin(0.5).setAlpha(0.18 + 0.14 * Math.sin(time / 50)); else p.tele.setAlpha(0);
 
     }
     if (!rc && time - (this._posT || 0) > 50) {

@@ -151,7 +151,7 @@ export const SAFETY_UP = {   // 안전팀 research (original)
 };
 export const TRAIN_UP = {   // 교육팀 research (original)
   manuals: { ko: "교육 매뉴얼 보급", cost: cost(1, 5), val: [0, 50], show: (v) => (v ? `작업으로 얻는 능력치 +${v}% (전 직원)` : "작업 성장 그대로") },
-  clerkEdu: { ko: "직무 교육 강화", cost: cost(1, 5), val: [0, 1], show: (v) => (v ? "사무직 체력·정신력 15~21, 권총(RED 2~3)으로 탈출한 환상체에 대응" : "사무직은 비무장 (보이면 도망)") },
+  clerkEdu: { ko: "직무 교육 강화", cost: cost(1, 5), val: [0, 1], show: (v) => (v ? "사무직 체력·정신력 15~21, 권총 강화 (RED 3~4 · 8발 · 빠른 장전 · 명중률↑)" : "사무직 기본 권총 (RED 2~3 · 6발 · 장전 2.5초)") },
   hiring: { ko: "고용 절차 강화", cost: cost(1, 5), val: [0, 5], show: (v) => (v ? `새로 고용한 직원 기본 능력치 +${v}` : "고용 직원 능력치 그대로") },
 };
 export const CMD_UP = {   // 지휘팀

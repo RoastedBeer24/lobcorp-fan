@@ -50,6 +50,7 @@ export const hostMethods = {
           this.time.delayedCall(90, () => ga.alive && this.hitsFrom({ x: ga.x, y: ga.y, facing: ga.facing, wp: WEAPONS[ga.m.weapon], dmg: weaponDmg(ga.m), murder: false, self: ga, name: ga.name }));
         }
         return;
+      case "dash": if (ga && ga.alive) { ga.dodgeUntil = this.time.now + 260; this.playFx("dash", ga.x, ga.y, { flip: d.f < 0, depth: ga.y - 1, local: true }); } return;
       case "roundRes": {
         const r = this.pendingRounds.get(d.id);
         if (r && r.peer === peer) { this.pendingRounds.delete(d.id); r.resolve({ cleared: !!d.ok, acc: Math.max(0, Math.min(1, +d.acc || 0)) }); }
@@ -227,7 +228,7 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, sp: b.data.breach_sprite || b.data.sprite, an: b.anim, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, sp: b.data.breach_sprite || b.data.sprite, an: b.anim, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;

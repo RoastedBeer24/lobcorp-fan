@@ -1,11 +1,11 @@
 // Clerks (사무직, original): not hired and not controllable. Five per open department, refilled every morning; those who
-// die stay dead for the day. They wander their own department, run from abnormalities they see (or shoot them once
-// 교육팀 '직무 교육 강화' is researched), and panic easily: always the wandering panic first (harmless), with a 10%
+// die stay dead for the day. They wander their own department and shoot abnormalities they see with a pistol (fan rule:
+// 6 rounds, reload, keep their distance; 교육팀 '직무 교육 강화' upgrades the pistol), and panic easily: always the wandering panic first (harmless), with a 10%
 // chance every 30 s to turn suicidal (almost at once). Their department's clerk benefit depends on how many are
 // alive and sane (sys/clerks.js).
 import { Agent } from "./staff.js";
-import { maxSp } from "../game/rules.js";
-import { floorOf } from "./layout.js";
+import { maxSp, CLERK_GUN } from "../game/rules.js";
+import { floorOf, areaOf } from "./layout.js";
 
 const GREEK = ["알파", "베타", "감마", "델타", "엡실론", "제타", "에타", "세타", "이오타", "카파", "람다", "뮤", "뉴", "크시", "오미크론", "파이", "로", "시그마", "타우", "입실론", "피", "카이", "프시", "오메가"];
 const rnd = (a, b) => a + Math.random() * (b - a), irnd = (a, b) => Math.floor(rnd(a, b + 1));
@@ -15,7 +15,7 @@ export const CLERK_LOOKS = 8;
 export function clerkData(f, n, look, edu) {
   const hs = edu ? () => irnd(15, 21) : () => irnd(10, 14);   // 직무 교육 강화: HP·SP 15~21 (Korean wiki); fan base 10~14
   return { id: `c${f}_${n}`, clerk: true, dept: f, lookIdx: (f * 5 + n * 3 + Math.floor(Math.random() * CLERK_LOOKS)) % CLERK_LOOKS, name: `${GREEK[irnd(0, GREEK.length - 1)]}-${irnd(1, 99)}`, look, suit: "clerk",
-    weapon: edu ? "pistol" : "baton", pistol: !!edu, auto: false, stats: { fortitude: hs(), prudence: hs(), temperance: 15, justice: 15 }, effects: [] };
+    weapon: "pistol", pistol: true, gunUp: !!edu, auto: false, stats: { fortitude: hs(), prudence: hs(), temperance: 15, justice: 15 }, effects: [] };
 }
 
 export class ClerkAgent extends Agent {
@@ -27,17 +27,40 @@ export class ClerkAgent extends Agent {
   texKey() { return `clerk_look${this.m.lookIdx}${this.m.pistol ? "p" : ""}`; }
   buildTextures() { if (!this.s.textures.exists(`${this.key}_normal`)) super.buildTextures(); }   // shared: built once per look
   get busy() { return this.state === "panic" || this.state === "dead"; }
-  think(time) {
-    if (time < this.nextThink) return;
-    this.nextThink = time + 600;
-    const s = this.s, br = s.breachers.find((b) => b.alive && floorOf(b) === floorOf(this) && s.sees(this, b));
-    if (br) {
-      const d = Math.hypot(br.x - this.x, br.y - this.y);
-      if (this.m.pistol && d < 80) { this.path = []; if (this.canSwing(time)) { this.swing(time, br.x); s.clerkShoot(this, br); } return; }
-      if (!this.area().startsWith("main") && !this.path.length) this.goHome();   // run back to the main room
-      return;
+  gun() { return this.m.gunUp ? CLERK_GUN.up : CLERK_GUN.base; }
+  update(time, dt) {
+    if (this.alive && !this.panic && this.state !== "gone" && !this.sidestep) this.combat(time);
+    super.update(time, dt);
+  }
+  // a breaching abnormality in sight on this floor: keep 40~85 px away, shoot, reload when empty
+  combat(time) {
+    const s = this.s;
+    if (time > (this._seeT || 0)) { this._seeT = time + 300; this._br = s.breachers.find((b) => b.alive && floorOf(b) === floorOf(this) && s.sees(this, b)) || null; }
+    const br = this._br; if (!br || !br.alive) { this.fighting = false; return; }
+    this.fighting = true; this.state = "idle";
+    const G = this.gun(); if (this.ammo == null) this.ammo = G.mag;
+    if (this.reloadEnd && time > this.reloadEnd) { this.reloadEnd = 0; this.ammo = G.mag; }
+    const dx = br.x - this.x, dy = br.y - this.y, d = Math.hypot(dx, dy), same = areaOf(this) === areaOf(br);
+    if (d < 40) {   // too close: back off
+      if (time > (this._moveT || 0)) {
+        this._moveT = time + 300;
+        const away = { x: this.x - Math.sign(dx || 1) * 28, y: this.y - Math.sign(dy) * 6 };
+        this.path = areaOf(away) === areaOf(this) ? [away] : [];
+        if (!this.path.length && !this.area().startsWith("main")) this.goHome();
+      }
+    } else if (d > 85 || !same) {
+      if (time > (this._moveT || 0)) { this._moveT = time + 500; this.go({ x: br.x - Math.sign(dx || 1) * 64, y: br.y }); }
+    } else this.path = [];
+    if (d <= 90 && !this.reloadEnd && this.canSwing(time)) {
+      this.swing(time, br.x);
+      s.clerkShoot(this, br, G);
+      if (--this.ammo <= 0) { this.reloadEnd = time + G.reload; if (s.visibleToMe?.(this)) s.floatTextAt(this.x, this.y - 20, "장전", "#c8c4b8"); }
     }
-    if (!this.path.length && Math.random() < 0.3) this.go(s.clerkSpot(this));
+  }
+  think(time) {
+    if (time < this.nextThink || this.fighting) return;
+    this.nextThink = time + 600;
+    if (!this.path.length && Math.random() < 0.3) this.go(this.s.clerkSpot(this));
   }
   startPanic() {
     if (this.panic || !this.alive) return;

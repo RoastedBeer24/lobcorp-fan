@@ -27,7 +27,7 @@ const netError = (e) => {
   if (t === "browser-incompatible") return "이 브라우저(또는 이 페이지 환경)에서는 WebRTC를 쓸 수 없습니다.";
   return m === "timeout" ? "연결 시간이 초과되었습니다." : m || "연결하지 못했습니다.";
 };
-const keyName = (k) => ({ ESC: "Esc", SPACE: "Space", SHIFT: "Shift", CTRL: "Ctrl", TAB: "Tab", ENTER: "Enter" }[k] || k);
+const keyName = (k) => ({ ESC: "Esc", SPACE: "Space", SHIFT: "Shift", CTRL: "Ctrl", ALT: "Alt", TAB: "Tab", ENTER: "Enter" }[k] || k);
 
 export default class UI {
   constructor(scene) {
@@ -73,7 +73,7 @@ export default class UI {
         <span class="dim">폭주${m.level}</span>${alerts ? `<span class="bad">경보 ${alerts}</span>` : ""}${this.s.isDeployment?.() ? '<span class="amber">배치</span>' : ""}`;
     }
     const k = this.s.settings.keys;
-    $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${keyName(k.run)}</b> 달리기 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 (누르고 있으면 연속)<br><b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보 · <b>${keyName(k.menu)}</b> 메뉴<br>작업 미니게임: 클릭 / Space`;
+    $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${keyName(k.run)}</b> 달리기 · <b>${keyName(k.dash)}</b> 회피 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 (누르고 있으면 연속)<br><b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보 · <b>${keyName(k.menu)}</b> 메뉴<br>작업 미니게임: 클릭 / Space`;
     this.renderWork(this.s.workInfo);
   }
 
@@ -702,10 +702,10 @@ export default class UI {
   onKeyCapture(e) {
     if (!this.capturing) return;
     e.preventDefault(); e.stopPropagation();
-    let k = e.key.length === 1 ? e.key.toUpperCase() : { Escape: "ESC", " ": "SPACE", Shift: "SHIFT", Control: "CTRL", Tab: "TAB", Enter: "ENTER" }[e.key];
+    let k = e.key.length === 1 ? e.key.toUpperCase() : { Escape: "ESC", " ": "SPACE", Shift: "SHIFT", Control: "CTRL", Alt: "ALT", Tab: "TAB", Enter: "ENTER" }[e.key];
     if (e.code && /^Key[A-Z]$/.test(e.code)) k = e.code.slice(3);
     if (e.code && /^Digit\d$/.test(e.code)) k = e.code.slice(5);
-    if (!k || !/^([A-Z0-9]|ESC|SPACE|SHIFT|CTRL|TAB|ENTER)$/.test(k)) return;
+    if (!k || !/^([A-Z0-9]|ESC|SPACE|SHIFT|CTRL|ALT|TAB|ENTER)$/.test(k)) return;
     const st = this.s.settings, key = this.capturing;
     for (const other of Object.keys(st.keys)) if (other !== key && st.keys[other] === k) st.keys[other] = st.keys[key]; // swap on conflict
     st.keys[key] = k; this.capturing = null;

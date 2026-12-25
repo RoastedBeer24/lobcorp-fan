@@ -414,6 +414,11 @@ export default class FacilityScene extends Phaser.Scene {
     for (const a of ["UP", "DOWN", "LEFT", "RIGHT"]) this.keyObjs["arrow" + a] = add(a);
     const typing = () => /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "");
     this.keyObjs.interact.on("down", () => !typing() && this.interact());
+    this.keyObjs.dash?.on("down", () => !typing() && this.startDash());
+    if (!this._altGuard) {   // a lone Alt focuses the browser menu on Windows: keep it for the game while playing
+      this._altGuard = true;
+      for (const ev of ["keydown", "keyup"]) window.addEventListener(ev, (e) => { if (e.key === "Alt" && this.started && !typing()) e.preventDefault(); });
+    }
     this.keyObjs.run.on("down", () => { if (!typing() && this.settings.runMode === "toggle") this.runOn = !this.runOn; });
     this.keyObjs.equip.on("down", () => { if (!typing() && this.canAct()) { this.sfx("ui_click", "ui"); this.ui.openEquip(); } });
     this.keyObjs.info.on("down", () => { if (!typing() && this.canAct()) { this.sfx("ui_click", "ui"); this.ui.openEmployee(); } });
@@ -515,7 +520,10 @@ export default class FacilityScene extends Phaser.Scene {
     if (this.isCarrying()) mul *= 0.6;   // dragging a body
     this._running = !!running && !remote && body.enable;
     if (this._running) this.runDust(this, this.player.x, this.player.y, this.facing);
-    if (body.enable) {
+    if (!remote && (vx || vy)) this.moveDir = { x: vx, y: vy };
+    if (body.enable && this.dash && time < this.dash.until) { body.setVelocity(this.dash.vx, this.dash.vy); this.dashGhost(time); }
+    else if (body.enable) {
+      this.dash = null;
       const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e, this.suppressing()) * mul);
       body.setVelocity(v.x, v.y);
     }
