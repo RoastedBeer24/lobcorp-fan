@@ -7,11 +7,12 @@ import { HINTS } from "../../data/hints.js";
 
 export class Report {
   newDayStats() {
-    return { works: 0, results: { good: 0, normal: 0, bad: 0 }, deaths: [], panics: [], fear: 0, breaches: 0, disposed: 0 };
+    return { works: 0, results: { good: 0, normal: 0, bad: 0 }, deaths: [], panics: [], fear: 0, breaches: 0, disposed: 0, clerkDeaths: 0, clerkPanics: 0 };
   }
   // m: the person's data (dept, name) where it matters
   tally(kind, m, extra) {
     const d = this.dayStats; if (!d || this.isClient) return;
+    if (m?.clerk) { if (kind === "death") d.clerkDeaths++; else if (kind === "panic") d.clerkPanics++; return; }   // clerks are counted apart
     if (kind === "death") d.deaths.push({ name: m?.name || "?", dept: m?.dept ?? null });
     else if (kind === "panic") d.panics.push({ name: m?.name || "?", dept: m?.dept ?? null, type: extra || null });
     else if (kind in d && typeof d[kind] === "number") d[kind]++;
@@ -21,9 +22,9 @@ export class Report {
     for (let f = 0; f < FLOORS; f++) {
       if (!this.floorUnlocked(f)) continue;
       depts.push({ name: DEPTS[f].name, count: this.deptMembers(f).filter((x) => !x.m.dead).length, cap: this.deptCap(f), leader: this.leaderName(f),
-        deaths: d.deaths.filter((x) => x.dept === f).length, panics: d.panics.filter((x) => x.dept === f).length });
+        deaths: d.deaths.filter((x) => x.dept === f).length, panics: d.panics.filter((x) => x.dept === f).length, clerks: this.clerkCount(f), tier: this.clerkTier(f) });
     }
-    return { deaths: d.deaths.map((x) => x.name), panics: d.panics.length, fear: d.fear, breaches: d.breaches, disposed: d.disposed, depts };
+    return { deaths: d.deaths.map((x) => x.name), panics: d.panics.length, fear: d.fear, breaches: d.breaches, disposed: d.disposed, clerkDeaths: d.clerkDeaths, clerkPanics: d.clerkPanics, depts };
   }
 
   // ---- spectating (co-op): a dead player watches a living one; the interact key / button switches ----

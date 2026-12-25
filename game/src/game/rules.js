@@ -24,6 +24,9 @@ export const WEAPONS = {
   redeyes:   { name: "적안", sprite: "w_redeyes", risk: "TETH", type: "RED", dmg: [7, 9], speed: "보통", range: "보통", kind: "둔기", baseCd: 1100, reach: 17, req: {},
                special: "용기 II 이상이면 진압 중 이동 속도 +2.5", perk: { req: { fortitude: 2 }, suppressMove: 2.5 } },
   regret:    { name: "후회", sprite: "w_regret", risk: "TETH", type: "RED", dmg: [12, 18], speed: "느림", range: "김", kind: "망치", baseCd: 1700, reach: 21, req: {} },
+  wingbeat:  { name: "날갯짓", sprite: "w_wingbeat", risk: "ZAYIN", type: "RED", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
+  soda:      { name: "소다", sprite: "w_soda", risk: "ZAYIN", type: "RED", dmg: [1, 2], speed: "빠름", range: "김", kind: "권총", baseCd: 600, reach: 80, req: {} },
+  pistol:    { name: "권총", sprite: "w_pistol", risk: "ZAYIN", type: "RED", dmg: [2, 3], speed: "보통", range: "김", kind: "권총", baseCd: 1200, reach: 80, req: {}, clerkOnly: true },
   daredevil: { name: "필사즉생", sprite: "w_daredevil", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 export const SUITS = {
@@ -34,9 +37,18 @@ export const SUITS = {
                special: "용기 II 이상이면 진압 중 이동 속도 +2.5", perk: { req: { fortitude: 2 }, suppressMove: 2.5 } },
   regret:    { name: "후회", risk: "TETH", resist: { RED: 0.7, WHITE: 1.2, BLACK: 0.8, PALE: 2.0 }, req: {} },
   daredevil: { name: "필사즉생", risk: "TETH", resist: { RED: 0.6, WHITE: 0.9, BLACK: 0.9, PALE: 2.0 }, req: { temperance: 2 } },
+  wingbeat:  { name: "날갯짓", risk: "ZAYIN", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.0, PALE: 2.0 }, req: {} },
+  soda:      { name: "소다", risk: "ZAYIN", resist: { RED: 0.8, WHITE: 1.0, BLACK: 1.0, PALE: 2.0 }, req: {} },
+  clerk:     { name: "사무직 정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {}, clerkOnly: true },
   noise:     { name: "노이즈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.7, BLACK: 0.6, PALE: 2.0 }, req: { prudence: 2 } },
 };
 export const GIFTS = GIFT_DEFS;
+// weapon damage with the day's 오래전의 믿음과 약속 boost (×1.2 / 1.4 / 1.7 / 2.0, original)
+export const FAITH_BOOST = [1, 1.2, 1.4, 1.7, 2.0];
+export function weaponDmg(emp) {
+  const w = WEAPONS[emp?.weapon || "baton"], b = emp?.weaponBoost, k = b && b.weapon === emp.weapon ? FAITH_BOOST[b.lv] || 1 : 1;
+  return k === 1 ? w.dmg : [Math.round(w.dmg[0] * k), Math.round(w.dmg[1] * k)];
+}
 // the active definition of a worn gift (Crumbling Armor's piece changes with its stage)
 export function giftDef(emp, id) {
   const g = GIFT_DEFS[id]; if (!g) return null;

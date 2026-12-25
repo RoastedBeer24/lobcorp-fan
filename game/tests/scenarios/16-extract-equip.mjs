@@ -4,9 +4,9 @@ export default async function ({ browser, url }) {
   const g = await openGame(browser, { url }); await newGame(g);
   // day 4 is a tool day, day 5 has no selection, day 2 a normal one
   const r = await g.ev(`(() => { const s=${S}; return { d2: s.rollSelection(2), d4: s.rollSelection(4), d5: s.rollSelection(5), d21: s.rollSelection(21) }; })()`);
-  // day 2 (original): Spider Bud, Forsaken Murderer and Crumbling Armor are excluded — only 1.76 MHz is left
-  expect(r.d2.length === 1 && r.d2[0].kind === "normal" && JSON.stringify(r.d2[0].cands) === '["mhz176"]', `day 2: exclusions respected (${JSON.stringify(r.d2)})`);
-  expect(r.d4.length === 1 && r.d4[0].kind === "tool" && r.d4[0].cands.every((id) => id === "heart"), `day 4: tool selection (${JSON.stringify(r.d4)})`);
+  // day 2 (original): Spider Bud, Forsaken Murderer and Crumbling Armor are excluded
+  expect(r.d2.length === 1 && r.d2[0].kind === "normal" && r.d2[0].cands.length === 3 && !r.d2[0].cands.some((id) => ["spider_bud", "murderer", "armor"].includes(id)), `day 2: exclusions respected (${JSON.stringify(r.d2)})`);
+  expect(r.d4.length === 1 && r.d4[0].kind === "tool" && r.d4[0].cands.every((id) => ["heart", "old_faith"].includes(id)), `day 4: tool selection (${JSON.stringify(r.d4)})`);
   expect(r.d5.length === 0, "day 5: nothing to select (original)");
   expect(r.d21.length >= 1 && r.d21.every((x) => x.kind === "normal"), "day 21: two normal selections when room allows");
   // unknown → only the subject number and line on the card
@@ -31,5 +31,8 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`document.querySelectorAll('#modal .whoTabs button').length === 2 && document.querySelectorAll('#modal td img.ico').length >= 3`), "equip window: person tabs and item icons");
   await g.page.click('#modal [data-act="equip"][data-slot="weapon"][data-id="penitence"]'); await g.page.waitForTimeout(200);
   expect(await g.ev(`${S}.G.staff[0].weapon === 'penitence' && ${S}.agentOf(${id}).wpn.texture.key === 'w_penitence'`), "NPC weapon equipped from the window and drawn");
+  // original: E.G.O is lost with the employee who dies wearing it
+  await g.ev(`(() => { const s=${S}; s.agentOf(${id}).takeDamage('hp', 999, 'RED'); })()`); await g.page.waitForTimeout(200);
+  expect(await g.ev(`${S}.G.stock.weapons.penitence === 0 && ${S}.G.stock.suits.penitence === 0`), "the dead NPC's E.G.O is gone from stock");
   await g.ctx.close(); return g.errors;
 }

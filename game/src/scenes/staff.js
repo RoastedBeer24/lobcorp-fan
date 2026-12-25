@@ -21,7 +21,7 @@ export class Agent {
     this.path = []; this.onArrive = null;
     this.panic = null; this.lastSwing = 0; this.nextThink = 0; this.lastWork = 0;
     this.key = this.texKey();
-    buildEmpTextures(scene.textures, this.key, m);   // ids can repeat after a day retry: rebuilt each time
+    this.buildTextures();
     this.img = scene.add.image(this.x, this.y, `${this.key}_normal`).setOrigin(0.5, 1);
     this.wpn = scene.add.image(this.x, this.y, WEAPONS[m.weapon].sprite).setOrigin(0.5, m.weapon === "penitence" ? 0.9 : 0.85);
     this.mark = scene.add.text(0, 0, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#e8574a", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5, 1).setDepth(10002);
@@ -29,6 +29,7 @@ export class Agent {
     this.swingT = -1;
   }
   texKey() { return `npc_${this.m.id}`; }
+  buildTextures() { buildEmpTextures(this.s.textures, this.key, this.m); }   // ids can repeat after a day retry: rebuilt each time
   relook() {
     if (this.state === "gone") return;
     buildEmpTextures(this.s.textures, this.key, this.m);
@@ -237,7 +238,7 @@ export class Agent {
   isPanicking() { return !!this.panic; }
 
   draw(time, moving, shake = 0) {
-    if (this.disposed) { this.img.setVisible(false); this.wpn.setVisible(false); this.mark.setText(""); this.bars.clear(); this.aura?.setVisible(false); this.panicFx?.setVisible(false); return; }
+    if (this.disposed) { this.img.setVisible(false); this.wpn.setVisible(false); this.mark.setText(""); this.bars.clear(); this.aura?.setVisible(false); this.panicFx?.setVisible(false); this.fairyFx?.setVisible(false); return; }
     const bob = moving ? (Math.floor(time / 170) % 2 ? -1 : 0) : 0;
     const px = Math.round(this.x + shake), py = Math.round(this.y + 3 + bob);
     const tk = empFrame(this.key, { dead: this.state === "dead", panicType: this.panic?.type, moving, time });
@@ -245,6 +246,7 @@ export class Agent {
     this.img.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.y + 2);
     this.s.syncAura?.(this, this.m, px, py, this.y + 1, this.state !== "dead");
     this.s.syncPanicFx?.(this, this.state !== "dead" && this.alive !== false ? this.panic?.type : null, px, py, this.y + 3);
+    this.s.syncFairyFx?.(this, this.state !== "dead" && !!this.s.fairyOn?.(this), px, py, this.y + 4);
     if (this.state === "dead") return;
     // floating baton, quick arc when swinging
     const sp = this.swingT >= 0 ? (time - this.swingT) / 240 : 1;

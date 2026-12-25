@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -61,7 +61,7 @@ export class Work {
       : (who.gjob === job && who.state === "work" && !who.panic && who.alive && this.guestMap?.has(who.peer));
     const melt = !!u.melt;
     const { rate: baseRate, pref } = successRate(e, a, D, workId);
-    const rate = Math.max(0, baseRate - (melt ? MELTDOWN_RATE : 0) - u.penalty);
+    const rate = Math.max(0, (baseRate - (melt ? MELTDOWN_RATE : 0) - u.penalty) * (u.wiped ? 0.5 : 1));   // department wiped: ×0.5
     const gap = Math.round(tickMs(e, a, D) * 0.35);
     const diff = workDifficulty(pref, eff(e).temperance, melt, RISK_LV[D.risk], this.G.day);
     const w = WORKS.find((x) => x.id === workId);
@@ -277,7 +277,7 @@ export class Work {
       else if (u.melt) { txt = `폭주 ${Math.ceil(u.melt.left / 1000)}초`; col = Math.floor(time / 400) % 2 ? "#e8574a" : "#ffb0a0"; }
       else if (u.lock > time) { txt = `봉쇄 ${Math.ceil((u.lock - time) / 1000)}초`; col = "#e8574a"; }
       else if (u.workInfo) { const s = Math.ceil((u.workEnd - time) / 1000); txt = s > 0 ? `작업 중 ${s}초` : "작업 중"; col = "#4fd17a"; }
-      else if (u.data.tool && this.heartHeld) { txt = "사용 중"; col = "#4fc8d0"; }
+      else if (u.data.special === "heart" && this.heartHeld) { txt = "사용 중"; col = "#4fc8d0"; }
       else if (this.cooldownLeft(u) > 0) txt = `작업 불가 ${Math.ceil(this.cooldownLeft(u) / 1000)}초`;
       if (u.v.sign.text !== txt) u.v.sign.setText(txt);
       u.v.sign.setColor(col);

@@ -3,7 +3,7 @@
 import { Net } from "./net.js";
 import { GuestAgent } from "../scenes/staff.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
-import { maxHp, maxSp, WEAPONS } from "../game/rules.js";
+import { maxHp, maxSp, WEAPONS, weaponDmg } from "../game/rules.js";
 import { getSpeed } from "../game/clock.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -47,7 +47,7 @@ export const hostMethods = {
       case "swing":
         if (ga && ga.alive && !ga.hostDriven()) {
           ga.swing(this.time.now, +d.x);
-          this.time.delayedCall(90, () => ga.alive && this.hitsFrom({ x: ga.x, y: ga.y, facing: ga.facing, wp: WEAPONS[ga.m.weapon], murder: false, self: ga, name: ga.name }));
+          this.time.delayedCall(90, () => ga.alive && this.hitsFrom({ x: ga.x, y: ga.y, facing: ga.facing, wp: WEAPONS[ga.m.weapon], dmg: weaponDmg(ga.m), murder: false, self: ga, name: ga.name }));
         }
         return;
       case "roundRes": {
@@ -128,7 +128,7 @@ export const hostMethods = {
       case "carry": { const c = this.corpses.find((x) => x.id === +a.id); return c && Math.hypot(c.x - ga.x, c.y - ga.y) < 20 && this.pickCorpse(c, ga); }
       case "drop": return this.dropCorpse(ga);
       case "dispose": return this.disposeCorpse(ga);
-      case "tool": return a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
+      case "tool": return a.op === "faith" ? this.useFaith(ga) : a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
       case "vote": return this.castVote(key, +a.r || 0, a.id);
       case "upg": return this.upgradeStat(key, a.statId);
       case "look": if (a.look && typeof a.look === "object") this.setLook(key, a.look, a.name); return;
@@ -242,7 +242,7 @@ export const hostMethods = {
   rosterList() {
     const e = this.G.employee;
     const pick = (i, kind, m) => ({ i, kind, name: m.name, look: m.look, suit: m.suit || "standard", gifts: m.gifts || {}, armorStage: m.armorStage || 0, weapon: m.weapon || "baton", stats: m.stats, effects: m.effects || [] });
-    return [pick("h", "host", e), ...(this.npcs || []).filter((a) => a.state !== "gone").map((a) => pick(`n${a.id}`, "npc", a.m)), ...[...this.guestMap.values()].map((g) => pick(`g${g.m.id}`, "guest", g.m))];
+    return [pick("h", "host", e), ...(this.npcs || []).filter((a) => a.state !== "gone").map((a) => pick(`n${a.id}`, "npc", a.m)), ...(this.clerks || []).filter((a) => a.state !== "gone").map((a) => pick(`n${a.id}`, "clerk", a.m)), ...[...this.guestMap.values()].map((g) => pick(`g${g.m.id}`, "guest", g.m))];
   },
   sendState(peer) {
     const ga = this.guestMap?.get(peer); if (!ga) return;
@@ -255,7 +255,7 @@ export const hostMethods = {
     const h = this.heartHeld;
     this.net.send(peer, {
       t: "state",
-      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals, units: G.units, floors: G.floors.map((fl, i) => ({ ...fl, leaderName: this.leaderName(i), count: this.deptCount(i) })),
+      G: { day: G.day, lob: G.lob, stock: G.stock, abno: G.abno, totals: G.totals, units: G.units, floors: G.floors.map((fl, i) => ({ ...fl, leaderName: this.leaderName(i), count: this.deptCount(i), clerks: this.clerkCount(i), clerkTier: this.clerkTier(i) })),
         staff: G.staff.map((m) => ({ id: m.id, dept: m.dept || 0, name: m.name, look: m.look, stats: m.stats, hiredDay: m.hiredDay, auto: m.auto, dead: m.dead, gifts: m.gifts, armorStage: m.armorStage, effects: m.effects })),
         employee: { ...ga.m, hp: ga.hp, sp: ga.sp }, pendingGains: ga.m.pending || {}, guests: {} },
       energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level },

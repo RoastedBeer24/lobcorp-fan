@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -51,6 +51,16 @@ export class Personnel {
 
   // extracted E.G.O is a limited stock shared by the facility: one piece per wearer
   inUse(slot, id) { return [this.G.employee, ...Object.values(this.G.guests || {}), ...this.G.staff.filter((m) => !m.dead)].filter((x) => x[slot] === id).length; }
+  // original: an employee's E.G.O is lost with them (a retry restores the day, equipment included)
+  loseEgoOnDeath(m) {
+    if (!m || this.isClient) return;
+    const lost = [];
+    for (const [slot, base, key, table] of [["weapon", "baton", "weapons", WEAPONS], ["suit", "standard", "suits", SUITS]]) {
+      const id = m[slot]; if (!id || id === base) continue;
+      this.G.stock[key][id] = Math.max(0, (this.G.stock[key][id] || 0) - 1); lost.push(table[id]?.name || id); m[slot] = base;
+    }
+    if (lost.length) this.ui.log(`${m.name}의 E.G.O(${lost.join(", ")})도 함께 사라졌다.`, "bad");
+  }
   // who: "me", a guest key ("g:<id>", from host.guestCmd) or an NPC id (host only)
   equip(slot, id, who = "me") {
     if (this.isClient) return this.cmd("equip", { slot, id });

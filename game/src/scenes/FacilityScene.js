@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import UI from "../ui/ui.js";
 import { Minigame, pickPhrase, START_PHRASE } from "../ui/minigame.js";
-import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../game/save.js";
+import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName, getSlot, setSlot, slotInfo, SLOTS } from "../game/save.js";
 import { drawEmployee, previewURL, randomLook, buildEmpTextures, empFrame } from "../game/sprites.js";
 import { Agent } from "./staff.js";
 import { Breacher } from "./breach.js";
@@ -25,12 +25,14 @@ import { Npc } from "./sys/npc.js";
 import { Report } from "./sys/report.js";
 import { Extraction } from "./sys/extraction.js";
 import { Radio } from "./sys/radio.js";
+import { Clerks } from "./sys/clerks.js";
+import { ToolsFx } from "./sys/toolsfx.js";
 
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../game/rules.js";
 
 
@@ -41,9 +43,11 @@ export default class FacilityScene extends Phaser.Scene {
   constructor() { super("facility"); }
 
   preload() {
-    for (const w of ["baton", "penitence", "redeyes", "regret", "daredevil"]) this.load.image(`w_${w}`, `assets/${w === "baton" ? "baton" : w === "penitence" ? "penitence_weapon" : `w_${w}`}.png`);
-    for (const a of ["one_sin", "spider_bud", "murderer", "murderer_breach", "armor", "heart", "case_back"]) this.load.image(a, `assets/${a}.png`);
+    // every weapon's sprite (the clerks' pistol is drawn in code) and every still containment sprite, straight from the data
+    for (const w of Object.keys(WEAPONS)) if (w !== "pistol") this.load.image(`w_${w}`, `assets/${w === "baton" ? "baton" : w === "penitence" ? "penitence_weapon" : `w_${w}`}.png`);
+    for (const a of new Set(["murderer_breach", "case_back", ...Object.values(ABNOS).filter((D) => !D.anim).map((D) => D.sprite)])) this.load.image(a, `assets/${a}.png`);
     // animated containment sprites (data.anim: frames of w×h in one row)
+    this.load.spritesheet("fx_fairies", "assets/fx/fx_fairies.png", { frameWidth: 26, frameHeight: 22 });   // Fairy Festival's care
     this.load.spritesheet("fx_radio_tile", "assets/fx/fx_radio_tile.png", { frameWidth: 16, frameHeight: 16 });   // 1.76 MHz corrupted zones
     for (const D of Object.values(ABNOS)) if (D.anim) this.load.spritesheet(D.sprite, `assets/${D.sprite}.png`, { frameWidth: D.anim.w, frameHeight: D.anim.h });
     this.load.spritesheet("murderer_br", "assets/murderer_br.png", { frameWidth: 36, frameHeight: 33 });   // Forsaken Murderer breach motion (PixelLab)
@@ -81,10 +85,16 @@ export default class FacilityScene extends Phaser.Scene {
   // ================= session / save =================
   showTitle() {
     this.started = false; setSpeed(1);
-    this.ui.showTitle(!!loadGame(), () => this.startSession(loadGame()), () => {
-      this.ui.hideTitle();
-      this.ui.openCreate((name, look, stats) => { clearGame(); const g = newGame(name, look, stats); saveGame(g); this.startSession(g); });
-    }, () => this.ui.openJoin());
+    this.ui.showTitle(!!loadGame(), () => this.startSession(loadGame()), () => this.newInSlot(), () => this.ui.openJoin());
+  }
+  // a new employee goes into the current slot if it is empty, else the first empty one; all full → the save window
+  newInSlot(n) {
+    if (n == null) {
+      if (slotInfo(getSlot())) { const free = [...Array(SLOTS)].map((_, i) => i + 1).find((i) => !slotInfo(i)); if (!free) return this.ui.openSaves(true); n = free; }
+      else n = getSlot();
+    }
+    setSlot(n); this.ui.forceClose(); this.ui.hideTitle();
+    this.ui.openCreate((name, look, stats) => { clearGame(); const g = newGame(name, look, stats); saveGame(g); this.startSession(g); });
   }
 
   startSession(g) { this.G = g; this.ui.hideTitle(); this.beginDay(); }
@@ -92,6 +102,7 @@ export default class FacilityScene extends Phaser.Scene {
   beginDay() {
     const e = this.G.employee;
     e.effects = (e.effects || []).filter((fx) => !fx.day);   // day-long effects end
+    this.clearDayBoosts();   // 오래전의 믿음과 약속 boosts last one day
     e.hp = maxHp(e); e.sp = maxSp(e);
     this.G.pendingGains = {};
     this.daySnapshot = JSON.stringify(this.G);
@@ -111,6 +122,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.player.body.reset(SPAWN.x, SPAWN.y);
     this.refreshLook();
     this.refreshStaff();
+    this.wiped = new Set(); this.spawnClerks();   // 사무직: 5 per open department, every morning
     this.resetGuestsForDay?.();
     this.memoRanks();
     this.started = true;
@@ -193,6 +205,7 @@ export default class FacilityScene extends Phaser.Scene {
   makeTextures() {
     const g = this.add.graphics();
     const tile = (key, draw, w = T, h = T) => { g.clear(); draw(g); g.generateTexture(key, w, h); };
+    tile("w_pistol", (g) => { g.fillStyle(0x1e1c28).fillRect(0, 0, 6, 3).fillRect(1, 3, 2, 3); g.fillStyle(0x5a5a68).fillRect(1, 1, 4, 1); }, 6, 6);   // clerks' pistol (직무 교육 강화)
     tile("floor", (g) => { g.fillStyle(0x24252e).fillRect(0, 0, T, T); g.fillStyle(0x2c2d38).fillRect(0, 0, T, 1).fillRect(0, 0, 1, T); });
     tile("floor_c", (g) => { g.fillStyle(0x30323d).fillRect(0, 0, T, T); g.fillStyle(0x3a3c49).fillRect(0, 0, T, 1).fillRect(0, 0, 1, T); g.fillStyle(0x2a2c36).fillRect(7, 7, 2, 2); });
     tile("floor_b", (g) => { g.fillStyle(0x2a2622).fillRect(0, 0, T, T); g.fillStyle(0x34302a).fillRect(0, 0, T, 1).fillRect(0, 0, 1, T); });
@@ -275,6 +288,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.anims.create({ key: "halo", frames: this.anims.generateFrameNumbers("halo", { start: 0, end: 179 }), frameRate: 30, repeat: -1 });
     for (const [n, [frames]] of Object.entries(FXDEF)) for (const key of fxKeys(n))
       this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }), frameRate: 30, repeat: 0 });
+    this.anims.create({ key: "fx_fairies", frames: this.anims.generateFrameNumbers("fx_fairies", { start: 0, end: 17 }), frameRate: 12, repeat: -1 });
     for (const D of Object.values(ABNOS)) if (D.anim) this.anims.create({ key: D.sprite, frames: this.anims.generateFrameNumbers(D.sprite, { start: 0, end: D.anim.frames - 1 }), frameRate: D.anim.fps, repeat: -1 });
     for (const t of PANIC_FX.types) this.anims.create({ key: `fx_panic_${t}`, frames: this.anims.generateFrameNumbers(`fx_panic_${t}`, { start: 0, end: PANIC_FX.frames - 1 }), frameRate: 15, repeat: -1 });
     for (const a of AURAS) this.anims.create({ key: `fx_aura_${a}`, frames: this.anims.generateFrameNumbers(`fx_aura_${a}`, { start: 0, end: 17 }), frameRate: 15, repeat: -1 });
@@ -464,7 +478,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   get workInfo() { const u = this.state.unit && this.state.unit.workInfo ? this.state.unit : this.units.find((x) => x.workInfo); return u ? u.workInfo : null; }
-  get agents() { return this.guestMap ? [...(this.npcs || []), ...this.guestMap.values()] : (this.npcs || []); }
+  get agents() { return [...(this.npcs || []), ...(this.clerks || []), ...(this.guestMap ? this.guestMap.values() : [])]; }
   // ================= loop =================
   update(time, delta) {
     // background keep-alive (setting): solo and host keep simulating while the app is hidden; a guest follows the host
@@ -518,6 +532,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.emp.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.player.y + 2).setAngle(this.state.dead ? 90 : 0);
     this.syncAura(this, e, px, py, this.player.y + 1, !this.state.dead);
     this.syncPanicFx(this, this.state.dead ? null : this.state.panic?.type, px, py, this.player.y + 3, true);
+    this.syncFairyFx(this, !this.state.dead && this.fairyOn(this), px, py, this.player.y + 4);
     this.updateWeapon(time);
     this.overhead.setPosition(px, py - 16).setText(this.state.panic ? "!" : this.heartHeld?.who === "me" ? "♥" : "");
     return { px, py, moving };
@@ -526,7 +541,7 @@ export default class FacilityScene extends Phaser.Scene {
   updateWorld(time, delta, px, py) {
     const sim = this.started && !this.isClient;   // guests only draw what the host simulates
     const dt = Math.min(0.05, delta / 1000);
-    if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); this.updateRadio(time); }
+    if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); this.updateRadio(time); this.updateFairies(time); }
     this.animRadioZones(time);
     for (const u of this.units) {
       if (!u.data) continue;
@@ -546,7 +561,7 @@ export default class FacilityScene extends Phaser.Scene {
         if (this.regen[f] < this.regenMs(f)) continue;
         this.regen[f] = 0;
         const M = MAIN_F(f);
-        const [hh, hs] = this.regenHeal();
+        const [hh0, hs0] = this.regenHeal(), rk = this.recoveryMul(), hh = Math.round(hh0 * rk), hs = Math.round(hs0 * rk);   // 안전팀 clerks: recovery efficiency
         if (inRect(this.player, M) && !this.state.dead) { this.heal(hh, hs); this.ui.log(`재생로 작동 — HP ${hh} · SP ${hs} 회복`, "good"); }
         this.agents.forEach((ag) => { if (inRect(ag, M)) ag.heal(hh, hs); });
       }
@@ -588,5 +603,5 @@ export default class FacilityScene extends Phaser.Scene {
   }
 }
 
-mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio);
+mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio, Clerks, ToolsFx);
 Object.assign(FacilityScene.prototype, hostMethods, clientMethods);

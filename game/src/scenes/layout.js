@@ -151,7 +151,7 @@ export const SAFETY_UP = {   // 안전팀 research (original)
 };
 export const TRAIN_UP = {   // 교육팀 research (original)
   manuals: { ko: "교육 매뉴얼 보급", cost: cost(1, 5), val: [0, 50], show: (v) => (v ? `작업으로 얻는 능력치 +${v}% (전 직원)` : "작업 성장 그대로") },
-  clerkEdu: { ko: "직무 교육 강화", cost: [], val: [0], soon: true, show: () => "사무직 강화 — 준비 중 (사무직 추가 후)" },
+  clerkEdu: { ko: "직무 교육 강화", cost: cost(1, 5), val: [0, 1], show: (v) => (v ? "사무직 체력·정신력 15~21, 권총(RED 2~3)으로 탈출한 환상체에 대응" : "사무직은 비무장 (보이면 도망)") },
   hiring: { ko: "고용 절차 강화", cost: cost(1, 5), val: [0, 5], show: (v) => (v ? `새로 고용한 직원 기본 능력치 +${v}` : "고용 직원 능력치 그대로") },
 };
 export const CMD_UP = {   // 지휘팀
@@ -191,3 +191,12 @@ export function canSee(a, b, range = SIGHT) {
   for (let i = 1; i < n; i++) { const t = i / n; if (opaque(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
   return true;
 }
+
+// clerks (original): 5 per open department; benefit by how many are alive and sane (I / II / III), Korean wiki values
+export const CLERKS_PER_DEPT = 5;
+export const CLERK_BENEFIT = [
+  { ko: "전 직원 이동 속도", vals: [1, 3, 5], unit: "", fx: (v) => [{ sub: "move", v }] },          // 지휘팀
+  { ko: "전 직원 작업 성공률", vals: [1, 3, 5], unit: "%", fx: (v) => [{ sub: "rate", v }] },       // 정보팀
+  { ko: "전 직원 회복 효율", vals: [10, 30, 50], unit: "%", recovery: true },                         // 안전팀 (regenerator)
+  { ko: "전 직원 능력치 상승", vals: [1, 3, 5], unit: "%", fx: (v) => [{ growth: v }] },            // 교육팀
+];

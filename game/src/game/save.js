@@ -67,11 +67,34 @@ export function randomName(taken = []) {
   return (free.length ? free : NAMES)[Math.floor(Math.random() * (free.length || NAMES.length))];
 }
 
-export function loadGame() {
-  try { const s = localStorage.getItem(KEY); const g = s ? JSON.parse(s) : null; return g && g.v === 2 ? migrate(g) : null; } catch { return null; }
+// save slots: slot 1 keeps the original key (older saves keep working); the chosen slot is remembered
+export const SLOTS = 3;
+const slotKey = (n) => (n === 1 ? KEY : `${KEY}.s${n}`);
+let slot = (() => { try { return Math.min(SLOTS, Math.max(1, +localStorage.getItem("lcfan.slot") || 1)); } catch { return 1; } })();
+export const getSlot = () => slot;
+export function setSlot(n) { slot = Math.min(SLOTS, Math.max(1, n | 0)); try { localStorage.setItem("lcfan.slot", String(slot)); } catch { /* ignore */ } }
+const parse = (s) => { try { const g = s ? JSON.parse(s) : null; return g && g.v === 2 ? migrate(g) : null; } catch { return null; } };
+export function loadGame(n = slot) { try { return parse(localStorage.getItem(slotKey(n))); } catch { return null; } }
+export function saveGame(g, n = slot) { try { g.savedAt = Date.now(); localStorage.setItem(slotKey(n), JSON.stringify(g)); } catch { /* unavailable */ } }
+export function clearGame(n = slot) { try { localStorage.removeItem(slotKey(n)); } catch { /* ignore */ } }
+// what the slot list shows
+export function slotInfo(n) {
+  const g = loadGame(n); if (!g) return null;
+  return { day: g.day, name: g.employee?.name, lob: g.lob, units: (g.units || []).filter(Boolean).length, staff: (g.staff || []).length, savedAt: g.savedAt || null };
 }
-export function saveGame(g) { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* unavailable */ } }
-export function clearGame() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+// export / import as a file (the whole save, JSON)
+export function exportSlot(n = slot) {
+  const g = loadGame(n); if (!g) return false;
+  const a = document.createElement("a"), d = new Date();
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(g, null, 1)], { type: "application/json" }));
+  a.download = `격리근무_${g.employee?.name || "save"}_${g.day}일차_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return true;
+}
+export function importText(text, n = slot) {
+  const g = parse(text); if (!g) return null;
+  saveGame(g, n); return g;
+}
 
 export const DEFAULT_KEYS = { up: "W", down: "S", left: "A", right: "D", run: "SHIFT", interact: "E", equip: "I", info: "C", menu: "ESC" };
 export const KEY_LABELS = { up: "위로 이동", down: "아래로 이동", left: "왼쪽 이동", right: "오른쪽 이동", run: "달리기", interact: "상호작용", equip: "장비 창", info: "직원 정보", menu: "메뉴" };

@@ -1,7 +1,9 @@
 // Peer-to-peer transport (PeerJS / WebRTC). The host's browser runs the game; guests send input
 // and receive snapshots. No game server: PeerJS's public signalling server only introduces peers.
 // For local tests, ?peer=host:port points at a self-hosted PeerJS server.
-import Peer from "peerjs";
+// PeerJS is loaded only when multiplayer is used (keeps it out of the first download)
+let Peer = null;
+const loadPeer = async () => (Peer ||= (await import("peerjs")).default);
 
 const PREFIX = "lcfan-room-";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -20,7 +22,8 @@ export class Net {
   emit(ev, ...a) { this.handlers[ev]?.(...a); }
 
   // ---- host ----
-  host(tries = 4) {
+  async host(tries = 4) {
+    await loadPeer();
     return new Promise((resolve, reject) => {
       const code = randomCode();
       const peer = new Peer(PREFIX + code, peerOptions());
@@ -42,7 +45,8 @@ export class Net {
   }
 
   // ---- guest ----
-  join(code) {
+  async join(code) {
+    await loadPeer();
     return new Promise((resolve, reject) => {
       const peer = new Peer(peerOptions());
       let done = false;

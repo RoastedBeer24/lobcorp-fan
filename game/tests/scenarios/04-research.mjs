@@ -9,7 +9,7 @@ export default async function ({ browser, url }) {
   expect(JSON.stringify(await g.ev(`${S}.regenHeal()`)) === "[6,6]", "regen 6/6");
   await g.ev(`${S}.upgradeFloor(2,'regenHp'); ${S}.upgradeFloor(2,'regenSp')`);
   expect(JSON.stringify(await g.ev(`${S}.regenHeal()`)) === "[12,12]", "regen MK2 + gas 12/12");
-  expect(!(await g.ev(`${S}.upgradeFloor(3,'clerkEdu')`)), "직무 교육 강화 not buyable yet");
+  expect(await g.ev(`${S}.upgradeFloor(3,'clerkEdu') !== false && ${S}.G.floors[3].up.clerkEdu === 1`), "직무 교육 강화 buyable (clerks are in)");
   await g.ev(`${S}.upgradeFloor(3,'hiring')`); await g.ev(`${S}.deployDone=false; ${S}.hire({dept:3})`);
   expect(Object.values(await g.ev(`${S}.G.staff[0].stats`)).every((v) => v >= 20), "hiring +5 → stats ≥ 20");
   // invaded main room stops the regenerator until 판별식 수정

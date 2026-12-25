@@ -11,11 +11,12 @@ import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLO
 import { setSpeed, getSpeed, setBackgroundKeep } from "../../game/clock.js";
 import { employeeSight, abnoSight } from "../../game/sight.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../../data/abnos.js";
+import { behaviorOf, allBehaviors } from "../../abnos/index.js";
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -93,7 +94,7 @@ export class Npc {
     ag.state = "work"; ag.task = null; ag.facing = 1;
     const D = u.data, a = u.st, max = D.pe_box_max, melt = !!u.melt;
     const { rate: r0 } = successRate(ag.m, a, D, workId);
-    const rate = Math.max(0, r0 - (melt ? MELTDOWN_RATE : 0) - u.penalty);
+    const rate = Math.max(0, (r0 - (melt ? MELTDOWN_RATE : 0) - u.penalty) * (u.wiped ? 0.5 : 1));
     const tick = tickMs(ag.m, a, D);
     const w = WORKS.find((x) => x.id === workId);
     const job = ag.work = { u, workId, pe: 0, i: 0, melt, cells: new Array(max).fill(0) };
@@ -147,11 +148,10 @@ export class Npc {
   }
   // ---- NPC decision rules (one place each, so new abnormalities/research can extend them) ----
   // works an abnormality's rules make lethal for this employee (null = the whole unit is off-limits)
-  npcBannedWorks(e, u) {
+  npcBannedWorks(e, u, ag = null) {
     const banned = new Set(), D = u.data;
-    if (D.special === "spider") { banned.add("insight"); if (rankIndex(eff(e).prudence) === 0) return null; }
-    if (D.special === "armor" && rankIndex(eff(e).fortitude) === 0) return null;
-    if (e.gifts?.hat === "armor") banned.add("attachment");
+    for (const b of allBehaviors()) if (b.anyNpcRules && b.anyNpcRules(this, e, u, banned, ag) === false) return null;
+    const b = behaviorOf(D); if (b?.npcRules && b.npcRules(this, e, u, banned) === false) return null;
     for (const w of D.npcAvoid || []) banned.add(w);   // data hook: abnormalities can list works NPCs should never pick
     return banned;
   }
@@ -167,7 +167,7 @@ export class Npc {
     return all.reduce((a, b) => a + b, 0) / all.length;
   }
   npcPlanWork(ag, u) {
-    const e = ag.m, banned = this.npcBannedWorks(e, u); if (!banned) return null;
+    const e = ag.m, banned = this.npcBannedWorks(e, u, ag); if (!banned) return null;
     if (ag.sp - this.expectedFear(e, u.data) * maxSp(e) < maxSp(e) * 0.35 && !u.melt) return null;   // too frightening right now
     let best = null, br = -1;
     for (const w of WORKS) { if (banned.has(w.id)) continue; const r = this.npcEstimate(e, u, w.id) + Math.random() * 0.03; if (r > br) { br = r; best = w.id; } }
@@ -180,19 +180,19 @@ export class Npc {
   // a murderous attacker hurts colleagues too
   playerHits() {
     const e = this.G.employee;
-    this.hitsFrom({ x: this.player.x, y: this.player.y, facing: this.facing, wp: WEAPONS[e.weapon], murder: this.state.panic?.type === "fortitude", self: this.playerTarget(), name: e.name, who: "me" });
+    this.hitsFrom({ x: this.player.x, y: this.player.y, facing: this.facing, wp: WEAPONS[e.weapon], dmg: weaponDmg(e), murder: this.state.panic?.type === "fortitude", self: this.playerTarget(), name: e.name, who: "me" });
   }
   hitsFrom(src) {
     const reach = src.wp.reach || 16;
     const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
     let landed = false;
-    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...src.wp.dmg), src.wp.type, src.self); this.markAttack(src.who || src.self); landed = true; }
+    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self); this.markAttack(src.who || src.self); landed = true; }
     // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;
       const panicking = o.isPlayer ? !!this.state.panic : !!o.panic;
       if (!panicking && !src.murder) continue;
-      this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...src.wp.dmg), src.wp.risk, !src.murder, src.name);
+      this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.risk, !src.murder, src.name);
       this.markAttack(src.who || src.self); landed = true;
     }
     if (landed) this.attackPerks(src.self);   // one roll per swing

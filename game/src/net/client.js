@@ -118,7 +118,8 @@ export const clientMethods = {
         p._sig = sigOf(r); p.tx = p.x; p.ty = p.y; p.kind = r.kind;
         p.isHost = r.kind === "host"; p.isRemote = r.kind === "guest";
         if (r.kind === "npc") p.id = +r.i.slice(1);
-        if (r.kind !== "npc") p.mark.setColor("#4fc8d0");
+        if (r.kind === "clerk") { p.isClerk = true; p.id = r.i.slice(1); }
+        if (r.kind !== "npc" && r.kind !== "clerk") p.mark.setColor("#4fc8d0");
         this.puppets.set(r.i, p);
       }
       p.m.name = r.name; p.m.stats = r.stats; p.m.effects = r.effects;

@@ -1,13 +1,14 @@
 // DOM UI layer: HUD, creation, console menus, abnormality info, E.G.O, equipment, settings, day end.
 import { ABNOS, GIFT_DEFS, SLOT_KO } from "../data/abnos.js";
 import {
-  STATS, WORKS, PREF_KO, RESULT_KO, WEAPONS, SUITS, GIFTS, RANKS, rankOf, rankNum, employeeLevel, maxHp, maxSp,
+  STATS, WORKS, PREF_KO, RESULT_KO, WEAPONS, SUITS, GIFTS, RANKS, FAITH_BOOST, rankOf, rankNum, employeeLevel, maxHp, maxSp,
   successRate, tickMs, obsLevel, infoSections, PANIC, reqText, meetsReq, moveSpeed, attackCd,
   rankIndex, levelUpCost, eff, lvOf, statMods, subs, wornGifts, DEPT_MAX, moveSpeed as moveSpd, egoUnlockLevel, HIRE_COST, CUSTOM_COST, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, lobBase,
 } from "../game/rules.js";
+import { FAITH as FAITH_TABLE } from "../abnos/faith.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
-import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar } from "../game/save.js";
-import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, upTable } from "../scenes/layout.js";
+import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar, SLOTS, getSlot, setSlot, slotInfo, loadGame, clearGame, exportSlot, importText } from "../game/save.js";
+import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, upTable, CLERK_BENEFIT } from "../scenes/layout.js";
 import { getSpeed, primeKeepAlive, primeOnGesture } from "../game/clock.js";
 import { screenInfo } from "./touch.js";
 
@@ -15,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // sprites as icons: weapons (their own sprite), suits/gifts (the wearer drawn with it), employees (their look)
 export const weaponImg = (id) => `assets/${id === "baton" ? "baton" : id === "penitence" ? "penitence_weapon" : `w_${id}`}.png`;
-const GIFT_ICON = { penitence: "gift_penitence", noise: "gift_noise" };   // gifts that have their own item sprite
+const GIFT_ICON = { penitence: "gift_penitence", noise: "gift_noise", wingbeat: "gift_wingbeat", soda: "gift_soda" };   // gifts that have their own item sprite
 const wIcon = (id) => `<img class="ico" src="${weaponImg(id)}" alt="">`;
 const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
 const WORK_ICON = { instinct: "w_instinct", insight: "w_insight", attachment: "w_attachment", repression: "w_repression" };
@@ -166,6 +167,7 @@ export default class UI {
       case "ride": this.forceClose(); s.rideElevator(+d.f, +d.side); return;
       case "moveDept": s.moveStaff(+d.who, +d.f); return this.openStaff();
       case "heartUse": this.forceClose(); return s.useHeart("me");
+      case "faithUse": this.forceClose(); return s.useFaith("me");
       case "heartReturn": this.forceClose(); return s.returnHeart("me");
       case "vote": { const r = +d.r || 0; s.isClient ? s.cmd("vote", { r, id: d.id }) : s.castVote("me", r, d.id); (this._myVote ||= {})[r] = d.id; return this.renderVote(); }
       case "autoT": if (s.isClient) return s.hostOnly(); { const m = s.memberOf(d.who); if (m) { m.auto = m.auto === false; s.save(); } return this.openStaff(); }
@@ -178,6 +180,13 @@ export default class UI {
       case "equip": s.equip(d.slot, d.id, this._eqWho || "me"); return this.openEquip();
       case "console": return this.openConsole(this.u);
       case "settings": return this.openSettings(d.tab || "sound");
+      case "saves": return this.openSaves();
+      case "slotLoad": { const g = loadGame(+d.n); if (!g) return; setSlot(+d.n); this.forceClose(); return s.startSession(g); }
+      case "slotNew": return s.newInSlot(+d.n);
+      case "slotExport": if (!s.isClient && s.G && +d.n === getSlot()) s.save(); exportSlot(+d.n); return;
+      case "slotImport": return this.importSlot(+d.n);
+      case "slotDel": this._delAsk = +d.n; return this.openSaves();
+      case "slotDelOk": clearGame(+d.n); this._delAsk = null; return this.openSaves();
       case "pause": return this.openPause();
       case "emp": return this.openEmployee();
       case "title": this.forceClose(); return s.toTitle();
@@ -229,8 +238,22 @@ export default class UI {
       </div>`);
   }
 
-  // tool abnormality (The Heart of Aspiration): equip / return, its rules are always visible
+  // tool abnormalities: the rules are always visible; each tool has its own controls
   openTool(u) {
+    if (u.data.special === "faith") return this.openFaith(u);
+    return this.openHeart(u);
+  }
+  openFaith(u) {
+    const s = this.s, D = u.data, e = s.G.employee, w = WEAPONS[e.weapon || "baton"], st = s.faithState(e), base = e.weapon === "baton";
+    this.open(`<h2>격리실 단말기 — 도구</h2>${this.abnoHead(u)}
+      <h3>관리 방법</h3>${D.guidelines.map((g, i) => `<div class="tip"><b>${i + 1}</b> ${g}</div>`).join("")}
+      <table class="t" style="margin-top:6px"><tr><th>강화</th><th>공격력</th><th>성공 확률</th><th>에너지</th></tr>${[0, 1, 2, 3, 4].map((lv) => `<tr class="${lv === st.lv ? "amber" : "dim"}"><td>${lv}</td><td>×${FAITH_BOOST[lv]}</td><td>${Math.round(FAITH_TABLE[lv].chance * 100)}%</td><td>${Math.round(FAITH_TABLE[lv].cost * 100)}%</td></tr>`).join("")}</table>
+      <div class="small9" style="margin-top:6px">내 무기: ${wIcon(e.weapon || "baton")}<b>${w.name}</b> ${base ? '<span class="dim">— 제압봉은 맡길 수 없습니다</span>' : `· 오늘 강화 ${st.lv}/4 (×${st.mul})`}</div>
+      <div class="col" style="margin-top:8px">
+        <button class="btn wide" data-act="faithUse" ${base || st.max || s.faithBusy ? "disabled" : ""}>맡기기 (에너지 −${st.cost}, 성공 ${Math.round(st.row.chance * 100)}%)</button>
+        <button class="btn wide" data-act="close">닫기</button></div>`);
+  }
+  openHeart(u) {
     const s = this.s, D = u.data, h = s.heartHeld, mine = h && (h.who === "me" || (s.isClient && h.mine));
     const held = h ? (h.who === "me" ? "나" : esc(h.who?.name || h.name || "다른 직원")) : null;
     const left = h ? Math.max(0, Math.ceil((30000 - (s.time.now - h.since)) / 1000)) : 0;
@@ -505,6 +528,11 @@ export default class UI {
   }
 
   // ---------- departments (floors): unlock + upgrades with LOB ----------
+  // 사무직 effect line: count alive, level (I/II/III or X) and what it gives
+  clerkLine(f) {
+    const s = this.s, B = CLERK_BENEFIT[f], t = s.clerkTier(f), n = s.clerkCount(f);
+    return `사무직 ${n}/5 · 효과 ${t ? `<b class="good">${["", "I", "II", "III"][t]}</b>` : '<b class="bad">X</b>'} — ${B.ko} ${B.vals.map((v, i) => `<span class="${t === i + 1 ? "good" : "dim"}">+${v}${B.unit}</span>`).join(" / ")}`;
+  }
   openDepts() {
     const s = this.s, G = s.G;
     const rows = DEPTS.map((d, f) => {
@@ -520,6 +548,7 @@ export default class UI {
           ${cost == null ? '<span class="small9 dim">최대</span>' : `<button class="btn small" data-act="upF" data-f="${f}" data-key="${k}" ${G.lob >= cost ? "" : "disabled"}>강화 (${cost} LOB)</button>`}`;
       }).join("");
       return `<div style="margin-top:8px"><div style="color:${d.color}">${f + 1}층 ${d.name} <span class="small9 dim">인원 ${s.deptCount(f)}/${s.deptCap(f)} · ${units}</span></div>
+        <div class="small9" style="margin:2px 0">${this.clerkLine(f)}</div>
         <div class="row small9" style="gap:6px;margin:2px 0"><span>팀장: <b class="amber">${esc(s.leaderName(f) || "없음")}</b></span><span class="dim">(부서 버프 ×1.5, 내림)</span><span class="sp"></span>${s.isClient ? "" : `<button class="btn small" data-act="leader" data-f="${f}">지명</button>`}</div>
         <div class="lvGrid" style="grid-template-columns:auto 1fr auto">${ups}</div></div>`;
     }).join("");
@@ -593,10 +622,44 @@ export default class UI {
       <button class="btn wide" data-act="emp">직원 정보</button>
       <button class="btn wide" data-act="equipOpen">장비</button>
       <button class="btn wide" data-act="settings">설정</button>
+      ${this.s.isClient ? "" : '<button class="btn wide" data-act="saves">저장 관리</button>'}
       ${this.speedRow("pause")}
       ${this.s.isClient ? "" : `<button class="btn wide" data-act="multi">멀티플레이${this.s.net ? ` (방 ${this.s.net.code} · ${this.s.players()}명)` : ""}</button>`}
       <button class="btn wide" data-act="title">${this.s.isClient ? "방 나가기" : this.s.net ? "타이틀로 (방이 닫힙니다)" : "타이틀로 (진행은 자동 저장)"}</button></div>
       <div class="small9 dim" style="margin-top:6px">버전 ${__BUILD__}${this.s.isMobile ? ` · 화면 정보: ${screenInfo()}` : ""}</div>`);
+  }
+
+  // save slots (title: load / start new / export / import / delete; in game: export, import into another slot)
+  openSaves(full = false) {
+    const s = this.s, inGame = !!(s.started && s.G), cur = getSlot(), when = (t) => (t ? new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+    const rows = [...Array(SLOTS)].map((_, i) => {
+      const n = i + 1, inf = slotInfo(n), playing = inGame && n === cur;
+      const head = inf ? `<b>${esc(inf.name || "?")}</b> · ${inf.day}일차 · <span class="lobTag">${inf.lob} LOB</span> · 환상체 ${inf.units} · 직원 ${inf.staff}<br><span class="small9 dim">${when(inf.savedAt)}</span>` : '<span class="dim">비어 있음</span>';
+      const ask = this._delAsk === n;
+      const btns = [
+        !inGame && inf ? `<button class="btn small" data-act="slotLoad" data-n="${n}">불러오기</button>` : "",
+        !inGame ? `<button class="btn small" data-act="slotNew" data-n="${n}">${inf ? "새로 시작(덮어쓰기)" : "새로 시작"}</button>` : "",
+        inf ? `<button class="btn small" data-act="slotExport" data-n="${n}">내보내기</button>` : "",
+        !playing ? `<button class="btn small" data-act="slotImport" data-n="${n}">가져오기</button>` : "",
+        inf && !playing ? (ask ? `<button class="btn small bad" data-act="slotDelOk" data-n="${n}">정말 삭제</button>` : `<button class="btn small" data-act="slotDel" data-n="${n}">삭제</button>`) : "",
+      ].join("");
+      return `<div class="staffRow" style="grid-template-columns:auto 1fr auto"><b class="amber">${n}</b><div class="small9">${head}${playing ? ' <span class="small9 good">· 진행 중</span>' : n === cur ? ' <span class="small9 dim">· 최근</span>' : ""}</div><div class="col">${btns}</div></div>`;
+    }).join("");
+    this.open(`<h2>저장 관리</h2>
+      ${full ? '<div class="small9 amber">저장 칸이 모두 찼습니다. 덮어쓸 칸을 고르세요.</div>' : ""}
+      <div class="small9 dim">저장은 이 브라우저에만 남습니다. 다른 기기로 옮기거나 백업하려면 '내보내기'로 파일을 받아 두세요.</div>
+      <div class="staffList" style="margin-top:6px">${rows}</div><div id="saveMsg" class="small9"></div>
+      <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="${inGame ? "pause" : "close"}">${inGame ? "뒤로" : "닫기"}</button></div>`);
+  }
+  importSlot(n) {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      const ok = importText(await f.text(), n);
+      this.openSaves();
+      const m = $("saveMsg"); if (m) { m.className = `small9 ${ok ? "good" : "bad"}`; m.textContent = ok ? `${n}번 칸에 가져왔습니다 — ${ok.employee?.name} · ${ok.day}일차` : "이 게임의 저장 파일이 아닙니다."; }
+    };
+    inp.click();
   }
 
   openSettings(tab) {
@@ -671,10 +734,10 @@ export default class UI {
   // day report: today's losses and per-department headcount (sys/report.js)
   dayReportHtml(r) {
     if (!r) return "";
-    const rows = r.depts.map((d) => `<tr><td>${esc(d.name)}</td><td>${d.count}/${d.cap}</td><td>${d.leader ? esc(d.leader) : '<span class="dim">없음</span>'}</td><td class="${d.deaths ? "bad" : "dim"}">${d.deaths}</td><td class="${d.panics ? "amber" : "dim"}">${d.panics}</td></tr>`).join("");
+    const rows = r.depts.map((d) => `<tr><td>${esc(d.name)}</td><td>${d.count}/${d.cap}</td><td>${d.leader ? esc(d.leader) : '<span class="dim">없음</span>'}</td><td class="${d.deaths ? "bad" : "dim"}">${d.deaths}</td><td class="${d.panics ? "amber" : "dim"}">${d.panics}</td><td>${d.clerks ?? "-"}/5 ${d.tier ? `<span class="good">${["", "I", "II", "III"][d.tier]}</span>` : '<span class="bad">X</span>'}</td></tr>`).join("");
     return `<h3>인원 보고</h3><table class="t"><tr><th>사망</th><td class="${r.deaths.length ? "bad" : ""}">${r.deaths.length}명</td><th>패닉</th><td>${r.panics}회</td></tr>
-      <tr><th>공포·목격</th><td>${r.fear}회</td><th>환상체 탈출</th><td>${r.breaches}회</td></tr><tr><th>시체 처리</th><td>${r.disposed}구</td><th></th><td></td></tr></table>
-      <table class="t" style="margin-top:4px"><tr><th>부서</th><th>인원</th><th>팀장</th><th>사망</th><th>패닉</th></tr>${rows}</table>`;
+      <tr><th>공포·목격</th><td>${r.fear}회</td><th>환상체 탈출</th><td>${r.breaches}회</td></tr><tr><th>시체 처리</th><td>${r.disposed}구</td><th>사무직 사망·패닉</th><td>${r.clerkDeaths ?? 0}명 · ${r.clerkPanics ?? 0}회</td></tr></table>
+      <table class="t" style="margin-top:4px"><tr><th>부서</th><th>인원</th><th>팀장</th><th>사망</th><th>패닉</th><th>사무직</th></tr>${rows}</table>`;
   }
 
   // extraction vote (original selection): unknown abnormalities show only their subject number and a short line;
@@ -706,7 +769,7 @@ export default class UI {
   showTitle(hasSave, onContinue, onNew, onJoin) {
     $("title").classList.remove("hidden"); document.body.classList.remove("ingame");
     const b = $("titleBtns");
-    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button><button class="btn wide" id="tJoin">친구 시설에 참가</button><button class="btn wide" id="tSet">설정</button><button class="btn wide installBtn" id="tInstall">앱으로 설치 (홈 화면에 추가)</button>`;
+    b.innerHTML = `${hasSave ? '<button class="btn wide" id="tCont">이어하기</button>' : ""}<button class="btn wide" id="tNew">${hasSave ? "새 직원으로 시작" : "출근하기"}</button><button class="btn wide" id="tJoin">친구 시설에 참가</button><button class="btn wide" id="tSaves">저장 관리</button><button class="btn wide" id="tSet">설정</button><button class="btn wide installBtn" id="tInstall">앱으로 설치 (홈 화면에 추가)</button>`;
     $("tInstall").onclick = async () => {
       this.click(); const p = window.__installPrompt; if (!p) return;
       p.prompt(); try { await p.userChoice; } catch { /* dismissed */ }
@@ -716,6 +779,7 @@ export default class UI {
     $("tNew").onclick = () => { this.click(); onNew(); };
     $("tJoin").onclick = () => { this.click(); onJoin?.(); };
     $("tSet").onclick = () => { this.click(); this.openSettings("sound"); };
+    $("tSaves").onclick = () => { this.click(); this.openSaves(); };
   }
 
   // ---------- multiplayer ----------

@@ -60,6 +60,18 @@ const BODY = {
     rows: ["..OJjWWWjJO..", ".OSJAJJJAJSO.", ".OSAAAAAAASO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
     pal: { J: "#d8c8a0", j: "#eadcb8", W: "#c8b890", A: "#2a2a30", P: "#5a5040" },
   },
+  wingbeat: {  // 날갯짓 (요정의 축제): pale teal coat with little wings at the shoulders (placeholder until the Gemini art)
+    rows: ["..OJjWWWjJO..", "GOSJJWJWJJSOG", ".OSJJJJJJJSO.", "..OJJJJJJJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#5aa8a0", j: "#7ac8c0", W: "#d8f4f0", G: "#b8f0e8", P: "#2e4a48" },
+  },
+  soda: {      // 소다 (뚜껑 따인 웰치어스): aluminium-grey armour with a purple band (placeholder)
+    rows: ["..OJjJJJjJO..", ".OSJJJJJJJSO.", ".OSVVVVVVVSO.", "..OJJJJJJJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#a8aab8", j: "#c8cad8", V: "#9a5ac8", P: "#4a4c5a" },
+  },
+  clerk: {     // 사무직: grey jacket over a light shirt
+    rows: ["..OJjWWWjJO..", ".OSJJWNWJJSO.", ".OSJJJNJJJSO.", "..OJJJJJJJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
+    pal: { J: "#6a6878", j: "#8a8898", W: "#dcdae4", N: "#3a3a48", P: "#3a3846" },
+  },
   noise: {     // 1.76 MHz 잡음: a coat of frozen static (Gemini-drawn, converted to rows)
     rows: ["..OABCBDBAO..", ".OSOOAOOAOSO.", ".OSBACBADESO.", "..OACBACBAO..", "..OFAOBOABO..", "..OOOO.OOOO.."],
     pal: { A: "#3a3a48", B: "#6a6a78", C: "#a8a6b8", D: "#e8e6f0", E: "#e8574a", F: "#4fc8d0" },
@@ -152,6 +164,8 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
   if (g.hat === "armor") { const f = FLAME[Math.min(3, armorStage)]; px(6, 0, f); px(5, 1, f); px(6, 1, "#fff6c8"); px(7, 1, f); }
   if (g.eye === "redeyes" && state !== "dead") { px(4, 6, "#e8302a"); px(8, 6, "#e8302a"); }
   if (g.brooch === "noise") [["#1e1c28", "#6a6a78", "#1e1c28"], ["#6a6a78", "#4fc8d0", "#a8a6b8"], ["#1e1c28", "#a8a6b8", "#1e1c28"]].forEach((r, i) => r.forEach((c, j) => px(7 + j, 10 + i, c)));   // 노이즈 brooch on the chest
+  if (g.hand === "wingbeat") { px(0, 11, "#b8f0e8"); px(0, 10, "#7ac8c0"); px(12, 11, "#b8f0e8"); px(12, 10, "#7ac8c0"); }   // 날갯짓: tiny wings at the hands
+  if (g.mouth2 === "soda") { px(10, 7, "#9a5ac8"); px(10, 8, "#c8cad8"); }   // 소다: a can held up
   if (g.mouth === "regret") { px(5, 7, "#2a2a30"); px(6, 7, "#d8c8a0"); px(7, 7, "#2a2a30"); }
   return c;
 }

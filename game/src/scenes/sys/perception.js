@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { pickLine } from "../../data/lines.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS, FX_VARIANTS, PANIC_FX } from "../consts.js";
@@ -46,9 +46,13 @@ export class Perception {
     if (!D || D.tool || !this.started) return;
     const me = who === "me", m = me ? this.G.employee : who.m, key = me ? "me" : who.isGuest ? `g:${who.m.id}` : String(who.id);
     const id = `${key}|${tag}`; if (this.feared?.has(id)) return; this.feared?.add(id);
+    if (who.isClerk && this.clerkFearPanics(D)) {   // clerks: panic almost at once (sys/clerks.js)
+      if (who.alive && !who.panic) { who.sp = 0; who.startPanic(); this.tally("fear"); }
+      return;
+    }
     const diff = (RISK_LV[D.risk] || 1) - lvOf(m); if (diff < 1) return;
     let pct = [0, 0.1, 0.3, 0.6, 1][Math.min(4, diff)];
-    const manual = this.infoLevel("manual") > 0; if (manual) pct /= 2;   // 환상체 대응 매뉴얼
+    const manual = this.infoLevel("manual") > 0 && !who.isClerk; if (manual) pct /= 2;   // 환상체 대응 매뉴얼
     const word = ["", "긴장", "공포", "절망", "압도"][Math.min(4, diff)], dmg = maxSp(m) * pct;
     if (me) { if (this.state.panic || this.state.dead) return; m.sp = Math.max(0, m.sp - dmg); if (m.sp <= 0) this.startPanic(); this.ui.renderHud(); }
     else { if (!who.alive || who.panic) return; who.sp = Math.max(0, who.sp - dmg); if (who.sp <= 0) who.startPanic(); }
@@ -129,7 +133,7 @@ export class Perception {
   updateWitness(time) {
     if (time < (this._witT || 0)) return; this._witT = time + 200;
     const obs = this.everyone().filter((o) => o.alive && !(o.isPlayer ? this.state.panic : o.panic));
-    for (const c of this.corpses) for (const o of obs) {
+    for (const c of this.corpses || []) for (const o of obs) {
       const k = this.personKey(o); if (c.seen.has(k) || !this.sees(o, c)) continue;
       c.seen.add(k); this.personFear(o, c.lv, c.dept, "death", c.name);
     }
@@ -139,7 +143,7 @@ export class Perception {
       for (const o of obs) { const k = this.personKey(o); if (o === v || seen.has(k) || !this.sees(o, v)) continue; seen.add(k); this.personFear(o, lvOf(vm), vm.dept ?? null, "panic", vm.name); }
     }
     // carried corpses follow their carrier
-    for (const c of this.corpses) if (c.carrier) { const p = c.carrier === "me" ? this.player : c.carrier, f = c.carrier === "me" ? this.facing : c.carrier.facing || 1; c.who.x = p.x - f * 7; c.who.y = p.y + 1; }
+    for (const c of this.corpses || []) if (c.carrier) { const p = c.carrier === "me" ? this.player : c.carrier, f = c.carrier === "me" ? this.facing : c.carrier.facing || 1; c.who.x = p.x - f * 7; c.who.y = p.y + 1; }
   }
   // ---- sight (game/sight.js): every entity has its own range; canSee adds the wall test ----
   sightOf(o) {

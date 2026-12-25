@@ -1,10 +1,12 @@
 // Abnormality data. Numbers follow the original (Lobotomy Corporation wiki.gg); descriptions, tips and work lines
 // are short fan-written paraphrases (2차 창작), not translations of the official text.
 // extract_line: the selection card line, as given by the user (official Korean wording).
-import ONE_SIN from "./one_sin.json";
+import ONE_SIN from "./one_sin.json" with { type: "json" };
 
 const P = (labels, rates) => labels.map((l, i) => [l, Math.max(0, rates[i] / 100)]);
 const H = "high", C = "common", L = "low";
+// work preference straight from the original success rates (%): labels follow the original chart (≥55 high, ≥35 common)
+const W = (rates) => P(rates.map((r) => (r >= 55 ? H : r >= 35 ? C : L)), rates);
 
 export const ABNOS = {
   one_sin: { ...ONE_SIN, sprite: "one_sin", halo: true, gift_unlock: 1 },
@@ -115,6 +117,72 @@ export const ABNOS = {
     flavor: { 0: ["격리실 전체에 불길한 압박감이 감돈다."], 2: ["슬픔과 분노가 뒤섞인 기운이 방 안을 짓누른다."], 4: ["어디선가 비릿한 냄새가 난다."], 6: ["멀리서 누군가 울부짖는 소리가 들린 것 같다."], 8: ["잡음 사이로 폭발음이 섞여 든다."] },
   },
 
+  fairy_festival: {
+    id: "fairy_festival", code: "F-04-83", name_ko: "요정의 축제", name_en: "Fairy Festival", risk: "ZAYIN", escape: false, qliphoth_max: null,
+    sprite: "fairy_festival", placeholder: true,
+    work_damage: { type: "RED", min: 1, max: 2 }, pe_box_max: 10, box_speed: 0.3, work_cooldown_ms: 10000,
+    outcome: { good: [6, 10], normal: [3, 5], bad: [0, 2] },
+    work_preference: { instinct: W([70, 70, 70, 70, 70]), insight: W([50, 40, 30, 30, 30]), attachment: W([70, 60, 50, 50, 50]), repression: W([50, 40, 30, 30, 30]) },
+    extract_line: "요정들이 돌봐 주는 동안에는 모든 것이 평온할 거예요.",
+    special: "fairy", info_cost: { basic: 8, pref_each: 2, tips_each: 3, escape: 8 },
+    observation_bonus: [{ level: 1, success_rate: 0.05, unlock: "gift" }, { level: 2, work_speed: 5, unlock: "suit" }, { level: 3, success_rate: 0.05, unlock: "weapon" }, { level: 4, work_speed: 5 }],
+    gift_unlock: 1,
+    guidelines: ["작업 결과가 '보통' 이상이면 작은 요정들이 직원 주위에 나타났다.",
+      "작은 요정들은 잠시 동안 직원의 체력을 치료해 주었다.",
+      "요정의 보살핌을 받는 직원을 다른 격리실로 보내면, 그 직원은 그 자리에서 요정들에게 잡아먹힌다."],
+    story: [{ obs: 0, text: "날개 두 쌍에 작은 몸집을 한 요정 무리. 늘 한데 모여 다닌다." },
+      { obs: 1, text: "알아들을 수 없는 말로 서로 속삭이며, 격리실에 들어온 직원을 따라다니며 상처를 낫게 한다. 직원들은 이것을 '요정의 보살핌'이라 부른다." },
+      { obs: 2, text: "보살핌의 이유는 친절이 아니었다. 요정들은 고기가 상하지 않게 지키고 있었을 뿐이다. 사고율이 크게 줄었기에, 그 사실은 직원들에게 알리지 않기로 했다." }],
+    art: "a swarm of glowing tiny fairies around one larger fairy queen: aquamarine skin, round belly, four thin arms, two pairs of insect wings, a tail; soft cyan glow",
+    ego: {
+      weapon: { id: "wingbeat", name: "날갯짓", risk: "ZAYIN", type: "RED", damage: [5, 7], speed: "보통", range: "짧음", kind: "둔기", cost: 15, stock: 5, req: {} },
+      suit: { id: "wingbeat", name: "날갯짓", risk: "ZAYIN", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.0, PALE: 2.0 }, cost: 20, stock: 5, req: {} },
+      gift: { id: "wingbeat", name: "날갯짓", slot: "손", chance: 0.05, bonus: { rate: 2, work: 2 } },
+    },
+    flavor: { 0: ["작은 날갯짓 소리가 귓가를 간질인다."], 2: ["요정들이 알 수 없는 말로 킥킥거린다."], 4: ["요정 하나가 직원의 어깨에 내려앉았다."], 6: ["요정들이 당신을 유심히 바라본다."], 8: ["요정 여왕이 미소 짓는다."] },
+  },
+
+  wellcheers: {
+    id: "wellcheers", code: "F-05-52", name_ko: "뚜껑 따인 웰치어스", name_en: "Opened Can of WellCheers", risk: "ZAYIN", escape: false, qliphoth_max: null,
+    sprite: "wellcheers", placeholder: true,
+    work_damage: { type: "RED", min: 1, max: 2 }, pe_box_max: 10, box_speed: 0.3, work_cooldown_ms: 10000,
+    outcome: { good: [8, 10], normal: [5, 7], bad: [0, 4] },
+    work_preference: { instinct: W([70, 70, 60, 60, 60]), insight: W([70, 70, 60, 60, 60]), attachment: W([50, 50, 40, 40, 40]), repression: W([50, 50, 40, 40, 40]) },
+    extract_line: "어디선가 갈매기 우는 소리가 들려온다.",
+    special: "soda", info_cost: { basic: 8, pref_each: 2, tips_each: 2, escape: 8 },
+    observation_bonus: [{ level: 1, success_rate: 0.05, unlock: "gift" }, { level: 2, work_speed: 5, unlock: "suit" }, { level: 3, success_rate: 0.05, unlock: "weapon" }, { level: 4, work_speed: 5 }],
+    gift_unlock: 1,
+    guidelines: ["작업이 끝나면 자판기에서 음료 캔이 나온다. 작업 종류에 따라 나오는 음료가 다르다.",
+      "본능 작업 뒤에는 빨간 캔이 나왔다. 마신 직원의 체력이 회복되었다.",
+      "통찰 작업 뒤에는 파란 캔이 나왔다. 정신력 회복에 효과가 있었다.",
+      "애착·억압 작업 뒤에는 보라색 캔이 나왔다. 체력과 정신력이 함께 회복되었다.",
+      "<주의> 작업 결과가 '나쁨'이면 자판기가 주는 음료를 절대 마시지 말 것."],
+    story: [{ obs: 0, text: "반짝이는 회색 음료 자판기와, 작업복에 노란 장화를 신은 새우 두 마리." },
+      { obs: 1, text: "자판기는 비면 저절로 채워진다. 새우들은 늘 그 곁에서 무언가를 기다린다." },
+      { obs: 2, text: "나쁜 날에 음료를 마신 직원은 그 자리에서 잠들었고, 밀려든 파도와 함께 사라졌다. 어디선가 고깃배 소리가 들렸다고 한다." }],
+    art: "a flashy grey soda vending machine with a can slot, and two humanoid shrimp fishermen in grey overalls and yellow rubber boots standing beside it",
+    ego: {
+      weapon: { id: "soda", name: "소다", risk: "ZAYIN", type: "RED", damage: [1, 2], speed: "빠름", range: "김", kind: "권총", cost: 15, stock: 2, req: {} },
+      suit: { id: "soda", name: "소다", risk: "ZAYIN", resist: { RED: 0.8, WHITE: 1.0, BLACK: 1.0, PALE: 2.0 }, cost: 10, stock: 5, req: {} },
+      gift: { id: "soda", name: "소다", slot: "입2", chance: 0.05, bonus: { fortitude: 2 } },
+    },
+    flavor: { 0: ["어디선가 갈매기 소리가 들린다."], 2: ["자판기가 낮게 웅웅거린다."], 4: ["새우들이 팔을 천천히 흔든다."], 6: ["희미한 바다 냄새가 난다."], 8: ["캔 하나가 덜컥 떨어지는 소리가 났다."] },
+  },
+
+  old_faith: {
+    id: "old_faith", code: "T-09-97", name_ko: "오래전의 믿음과 약속", name_en: "Old Faith and Promise", risk: "ZAYIN", escape: false, qliphoth_max: null, tool: true, toolType: "single",
+    sprite: "old_faith", placeholder: true, special: "faith", pe_box_max: 0, work_cooldown_ms: 0,
+    extract_line: "배신당한 마음들은 길어지는 시간의 복도 속으로 가라앉아 잊혀 갔다.",
+    info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
+    guidelines: ["E.G.O 무기를 맡기면 시설이 모은 에너지를 조금 써서 무기를 강화한다.",
+      "강화된 무기는 공격력이 오른다. 하루가 지나면 효과가 사라진다.",
+      "강화에 실패하면 맡긴 E.G.O 무기를 잃는다. 하루를 다시 시작해도 돌아오지 않는다."],
+    story: [{ obs: 0, text: "격리실에 매달린 수수께끼의 구슬. 퍼즐 조각처럼 이어 붙은 대리석 도마뱀 두 마리가 그것을 지킨다." },
+      { obs: 0, text: "욕심도 기대도 없이 맡기면, 뜻밖의 보답을 받을지도 모른다." }],
+    art: "a hanging bubble-like glass orb held between two marble chameleons made of jigsaw-puzzle pieces, each with one rhombus eye; one clings to the ceiling ropes above, one below",
+    ego: null,
+  },
+
   heart: {
     id: "heart", code: "T-09-77", name_ko: "열망하는 심장", name_en: "The Heart of Aspiration", risk: "TETH", escape: false, qliphoth_max: null, tool: true,
     extract_line: "과한 열망은 그릇된 흥분을 초래했다.",
@@ -128,13 +196,15 @@ export const ABNOS = {
   },
 };
 
-export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "heart"];
+export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith"];
 
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {
   penitence: { name: "참회", slot: "hat", abno: "one_sin", stats: { prudence: 2 }, sub: {}, abnoRate: 0.10 },
   redeyes: { name: "적안", slot: "eye", abno: "spider_bud", stats: {}, sub: { rate: 2, work: 2 } },   // Korean wiki: +2 / +2
   regret: { name: "후회", slot: "mouth", abno: "murderer", stats: { fortitude: 2, prudence: 2 }, sub: {} },
+  wingbeat: { name: "날갯짓", slot: "hand", abno: "fairy_festival", stats: {}, sub: { rate: 2, work: 2 } },
+  soda: { name: "소다", slot: "mouth2", abno: "wellcheers", stats: { fortitude: 2 }, sub: {} },
   // 1.76 MHz: with the same abnormality's suit worn as well, SP −10 and attack speed +10 more (original)
   noise: { name: "노이즈", slot: "brooch", abno: "mhz176", stats: {}, sub: { move: 2, atk: 2 }, set: { suit: "noise", stats: { prudence: -10 }, sub: { atk: 10 } } },
   // Crumbling Armor: stage grows with each Repression work while worn (original values)
@@ -145,4 +215,4 @@ export const GIFT_DEFS = {
     { name: "무모해진 용기 (빨간색 오라)", stats: { fortitude: -20 }, sub: { atk: 20, move: 20 }, color: "#e8574a", aura: "red" },
   ] },
 };
-export const SLOT_KO = { hat: "모자", eye: "눈", mouth: "입", brooch: "브로치" };
+export const SLOT_KO = { hat: "모자", eye: "눈", mouth: "입", brooch: "브로치", hand: "손", mouth2: "입 2" };

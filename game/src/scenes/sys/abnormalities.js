@@ -11,55 +11,40 @@ import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLO
 import { setSpeed, getSpeed, setBackgroundKeep } from "../../game/clock.js";
 import { employeeSight, abnoSight } from "../../game/sight.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../../data/abnos.js";
+import { behaviorOf, allBehaviors } from "../../abnos/index.js";
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
 export class Abnormalities {
   // ================= abnormality abilities =================
   // called when a worker reaches the unit; returns true if the worker died on entry (the work still counts)
+  // the abilities themselves live in src/abnos/<special>.js
   onEnterUnit(u, who, workId) {
-    const e = who === "me" ? this.G.employee : who.m, name = who === "me" ? "" : `${who.name} `;
+    const me = who === "me", e = me ? this.G.employee : who.m, name = me ? "" : `${who.name} `;
     this.applyFear(who, u.data, `u${u.i}:${Math.round(this.time.now)}`);   // every time one walks in and faces it (original)
-    const killed = (why, reason) => {
+    const kill = (why, reason) => {
       u.cd = this.time.now + (u.data.work_cooldown_ms || 10000);
       this.dayStats.works++;
       this.ui.log(`<b>${name}${why}</b>`, "bad");
-      if (who === "me") { this.state.working = false; this.state.unit = null; this.player.body.enable = true; this.die(reason); }
+      if (me) { this.state.working = false; this.state.unit = null; this.player.body.enable = true; this.die(reason); }
       else who.die();
       if (u.user === who) u.user = null;
       return true;
     };
-    if (e.gifts?.hat === "armor" && workId === "attachment") return killed("— 부서져 가는 갑옷-01을 지닌 채 애착 작업을 하려다 목이 잘렸다.", "갑옷 조각을 지닌 채 애착 작업을 하려다 목이 잘려");
-    if (u.data.special === "armor" && rankIndex(eff(e).fortitude) === 0) return killed("— 용기가 부족해 부서져 가는 갑옷에게 목이 잘렸다.", "용기가 부족해 부서져 가는 갑옷에게 목이 잘려");
-    return false;
+    const ctx = { u, who, e, me, workId, kill };
+    for (const b of allBehaviors()) if (b.anyEnter?.(this, ctx)) return true;
+    return !!behaviorOf(u.data)?.enter?.(this, ctx);
   }
-  // called when a work ends (not interrupted)
+  // called when a work ends (not interrupted); returns true if the worker died
   onWorkDone(u, who, workId, result, lines, pe = 0) {
-    if (u.data.special === "radio") this.radioWorkDone(u, result, pe);
-    const me = who === "me", e = me ? this.G.employee : who.m;
-    // Crumbling Armor: any Repression work by a holder intensifies its piece; Repression on the armor grants it
-    if (workId === "repression") {
-      if (e.gifts?.hat === "armor") { const prev = e.armorStage || 0; e.armorStage = Math.min(3, prev + 1); if (e.armorStage !== prev) lines.push(`<span class="bad">오라가 거세졌다 — ${giftDef(e, "armor").name}</span>`); this.giftChanged(who); }
-      else if (u.data.special === "armor") { e.gifts = { ...(e.gifts || {}), hat: "armor" }; e.armorStage = 0; lines.push('<span class="amber">E.G.O GIFT \'북돋아진 용기\' — 파란 오라가 피어오른다. 갑옷이 지켜 주는 느낌이 든다.</span>'); this.giftChanged(who); }
-    }
-    // Spider Bud: Prudence I or Insight work → cocooned
-    if (u.data.special === "spider") {
-      if (u.cocoons) { this.dayEnergy = Math.min(this.quota(), this.dayEnergy + u.cocoons); lines.push(`고치 ${u.cocoons}개가 PE-박스 ${u.cocoons}개를 더 만들었다.`); }
-      if (workId === "insight" || rankIndex(eff(e).prudence) === 0) {
-        if (u.cocoons < 5) { u.cocoons++; this.addCocoon(u); }   // at most 5 cocoons (Korean wiki)
-        const why = workId === "insight" ? "통찰 작업 중 거미봉오리의 고치가 되었다." : "지혜가 낮아 새끼 거미를 밟았고, 거미봉오리의 고치가 되었다.";
-        this.time.delayedCall(250, () => { this.ui.log(`<b>${me ? "" : `${who.name} `}— ${why}</b>`, "bad"); if (me) this.die("거미봉오리의 고치가 되어"); else who.die(); });
-        return true;
-      }
-    }
-    // Forsaken Murderer: Bad result lowers the Qliphoth counter; at 0 he escapes
-    if (u.data.special === "murderer" && result === "bad") this.lowerQliphoth(u, 1, "작업 결과 나쁨");
-    return false;
+    const me = who === "me", ctx = { u, who, me, e: me ? this.G.employee : who.m, workId, result, lines, pe };
+    for (const b of allBehaviors()) if (b.anyWorkDone?.(this, ctx)) return true;
+    return !!behaviorOf(u.data)?.workDone?.(this, ctx);
   }
   addCocoon(u) {
     const n = u.v.extras.filter((o) => o.texture?.key === "cocoon").length, sl = u.slot;
@@ -71,10 +56,10 @@ export class Abnormalities {
     u.qli = Math.max(0, u.qli - n);
     this.ui.log(`${u.data.name_ko} 클리포트 카운터 ${u.qli}/${u.data.qliphoth_max}${why ? ` (${why})` : ""}`, u.qli ? "dim" : "bad");
     this.hint("qli");
-    if (u.qli <= 0) { if (u.data.special === "radio") this.radioStart(u); else this.startBreach(u); }
+    if (u.qli <= 0 && !behaviorOf(u.data)?.qliZero?.(this, u)) this.startBreach(u);
   }
   // a worker panicked mid-work (1.76 MHz: the counter drops — per its tip; the original has a bug that skips it)
-  onWorkerPanic(u) { if (u?.data?.special === "radio") this.lowerQliphoth(u, 1, "작업 중 패닉"); }
+  onWorkerPanic(u) { if (u?.data) behaviorOf(u.data)?.workerPanic?.(this, u); }
   giftChanged(who) { if (who === "me") this.refreshLook(); else who.relook?.(); this.statsChanged(who); this._rosterSig = null; }
 
   // ================= breach / suppression =================
@@ -103,7 +88,7 @@ export class Abnormalities {
       this.hitEmployee(o, a.type, amt, br.data.risk, false);
     }
   }
-  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...w.dmg), w.type, ag); this.attackPerks(ag); }
+  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...weaponDmg(ag.m)), w.type, ag); this.attackPerks(ag); }
   // a suppressed abnormality collapses (sheet) and fades before it is back in its unit; guests play it locally
   breachCorpse(key, x, y, flip) {
     if (!key || !this.anims.exists(`${key}_defeat`)) return;

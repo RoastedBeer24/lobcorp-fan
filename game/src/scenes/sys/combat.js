@@ -15,7 +15,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, SKILL_BONUS, MELTDOWN_RATE, MELTDOWN_DMG, MELTDOWN_BONUS_PE, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -79,6 +79,7 @@ export class Combat {
     if (this.state.dead) return;
     if (this.heartHeld?.who === "me") this.returnHeart("me", true);
     this.addCorpse(this.playerTarget()); this.tally("death", this.G.employee);
+    if (this.guestMap?.size) { this.loseEgoOnDeath(this.G.employee); this.time.delayedCall(0, () => this.checkDeptWipe(this.G.employee.dept)); }   // solo: the day restarts anyway (retry restores it)
     if (this.guestMap?.size) return this.dieInRoom(reason);
     this.state.dead = true; this.started = false;
     this.mini.abort(); this.mini.hide();
@@ -175,7 +176,7 @@ export class Combat {
     return r <= 0 ? "면역" : r < 0.6 ? "내성" : r < 1 ? "견딤" : r === 1 ? "보통" : r < 2 ? "약점" : "취약";
   }
   healsSp(m) { const t = WEAPONS[m?.weapon || "baton"].type; return t === "WHITE" || t === "BLACK"; }
-  hostilePanic(t) { const p = t.isPlayer ? this.state.panic : t.panic; return !!p && p.type !== "prudence"; }
+  hostilePanic(t) { const p = t.isPlayer ? this.state.panic : t.panic; return !!p && p.type !== "prudence" && !t.isClerk; }   // a wandering clerk harms no one
   // one hit on an employee. A sane attacker hitting a panicking employee: WHITE restores SP, BLACK restores SP and hurts HP,
   // RED/PALE just hurt HP. Otherwise RED→HP, WHITE→SP, BLACK→both, PALE→% of max HP.
   hitEmployee(o, type, amt, risk = "ZAYIN", suppress = false, byName = "") {
@@ -220,12 +221,12 @@ export class Combat {
     for (const p of perksOf(this.personM(o))) if (p.onHurt?.types.includes(type) && Math.random() < p.onHurt.chance) this.perkSp(o, p.onHurt.sp);
   }
   npcSuppress(ag, tg) {
-    const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...w.dmg);
+    const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...weaponDmg(ag.m));
     this.sfx("swing", "sfx", 0.35); this.markAttack(ag);
     this.hitEmployee(tg, w.type, amt, w.risk, true, ag.name); this.attackPerks(ag);
   }
   npcMurderHit(ag, tg) {
-    const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...w.dmg);
+    const w = WEAPONS[ag.m.weapon || "baton"], amt = Phaser.Math.Between(...weaponDmg(ag.m));
     this.sfx("swing", "sfx", 0.5); this.markAttack(ag);
     this.hitEmployee(tg, w.type, amt, w.risk, false); this.attackPerks(ag);
   }
@@ -242,8 +243,14 @@ export class Combat {
   }
   onNpcRecover(ag, bySuppress) { this.ui.log(`${ag.name} 직원이 ${bySuppress ? "제압되어 " : ""}정신을 차렸다.`, "good"); }
   onNpcDeath(ag) {
+    if (ag.isClerk) {   // clerks: a body (witness fear) and a line, nothing else
+      this.addCorpse(ag); this.tally("death", ag.m); if (this.carrierOf(ag)) this.dropCorpse(ag);
+      if (this.visibleToMe(ag)) this.ui.log(`사무직 ${ag.name} 사망.`, "bad");
+      this.clerkDied(ag); return;
+    }
+    this.time.delayedCall(0, () => this.checkDeptWipe(ag.m.dept));
     if (this.heartHeld?.who === ag) this.returnHeart(ag, true);
-    this.addCorpse(ag); this.tally("death", ag.m);
+    this.addCorpse(ag); this.tally("death", ag.m); this.loseEgoOnDeath(ag.m);
     if (this.carrierOf(ag)) this.dropCorpse(ag);
     for (const u of this.units) if (u.user === ag) { u.user = null; u.workInfo = null; this.drawGauge(u, null); }
     this.sfx("result_bad", "sfx", 0.7);
