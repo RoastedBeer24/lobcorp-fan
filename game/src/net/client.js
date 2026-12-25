@@ -52,6 +52,8 @@ export const clientMethods = {
       case "dead": this.sfx("result_bad"); this.ui.openDeathMP(); return;
       case "retry": this.ui.forceClose(); return;
       case "tally": return this.ui.renderVote(d.tally);
+      case "say": return this.onSayMsg(d);
+      case "talkReply": return this.ui.onTalkReply?.(d.k, d.text);
       case "fx": this.playFx(d.n, d.x, d.y, { v: d.v, flip: d.f, depth: d.d, sight: !!d.sg, local: true }); return;
       case "dayEnd": {
         Object.assign(this.G.employee, d.me);

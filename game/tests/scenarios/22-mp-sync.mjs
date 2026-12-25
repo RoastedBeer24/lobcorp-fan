@@ -21,6 +21,14 @@ export default async function ({ browser, mpUrl }) {
   await H.ev(`(() => { const s=${S}; s.raiseQliphoth(s.units[1], 4, 't'); })()`);
   await C.page.waitForFunction(() => (window.__game.scene.keys.facility.radioFx?.size || 0) === 0, null, { timeout: 6000 }).catch(() => {});
   expect((await C.ev(`${S}.radioFx?.size || 0`)) === 0, "zones clear on the guest too");
+  // speech reaches the guest only within hearing range
+  const say = async (far) => {
+    await H.ev(`(() => { const s=${S}; const g=[...s.guestMap.values()][0]; const c=s.clerksOf(0)[0]; c.x=g.x + (${far} ? 400 : 12); c.y=g.y; s.say(c, "들려요?"); })()`);
+    await C.page.waitForTimeout(500);
+    return C.ev(`[...document.querySelectorAll('#log .flavor')].some(e => e.textContent.includes("들려요?"))`);
+  };
+  expect(!(await say(true)), "a far line is not heard by the guest");
+  expect(await say(false), "a near line is heard by the guest");
   // selection vote from the guest
   await H.ev(`(() => { const s=${S}; s.dayEnergy=s.quota(); s.endDay(); })()`);
   await C.page.waitForSelector('#voteBox .extractCard', { timeout: 6000 });

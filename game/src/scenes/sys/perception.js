@@ -90,10 +90,11 @@ export class Perception {
     this.remark(obs, kind, Math.min(4, diff), { name });
   }
   // an employee's remark in the log (data/lines.js), only for people the local player can see
+  // an employee's remark (data/lines.js): said aloud — a bubble and a log line for whoever hears it (sys/dialogue.js)
   remark(o, kind, key, vars) {
-    if (!o || (!o.isPlayer && !this.visibleToMe(o))) return;
+    if (!o) return;
     const line = pickLine(kind, key, vars); if (!line) return;
-    this.ui.log(`<span class="flavor">${o.isPlayer ? this.G.employee.name : o.name}: “${line}”</span>`);
+    this.say(o, line, { clerk: !!o.isClerk });
   }
   onSuicide(v) {
     const m = this.personM(v), lv = lvOf(m), risk = ["ZAYIN", "TETH", "HE", "WAW", "ALEPH"][lv - 1];
@@ -135,12 +136,12 @@ export class Perception {
     const obs = this.everyone().filter((o) => o.alive && !(o.isPlayer ? this.state.panic : o.panic));
     for (const c of this.corpses || []) for (const o of obs) {
       const k = this.personKey(o); if (c.seen.has(k) || !this.sees(o, c)) continue;
-      c.seen.add(k); this.personFear(o, c.lv, c.dept, "death", c.name);
+      c.seen.add(k); this.remember(o, "death", { name: c.name }); this.personFear(o, c.lv, c.dept, "death", c.name);
     }
     const panicked = [this.state.panic && !this.state.dead ? this.playerTarget() : null, ...this.agents.filter((a) => a.alive && a.panic)].filter(Boolean);
     for (const v of panicked) {
       const seen = v.isPlayer ? (this.state.panic.seen ||= new Set()) : (v.panicSeen ||= new Set()), vm = this.personM(v);
-      for (const o of obs) { const k = this.personKey(o); if (o === v || seen.has(k) || !this.sees(o, v)) continue; seen.add(k); this.personFear(o, lvOf(vm), vm.dept ?? null, "panic", vm.name); }
+      for (const o of obs) { const k = this.personKey(o); if (o === v || seen.has(k) || !this.sees(o, v)) continue; seen.add(k); this.remember(o, "panic", { name: vm.name }); this.personFear(o, lvOf(vm), vm.dept ?? null, "panic", vm.name); }
     }
     // carried corpses follow their carrier
     for (const c of this.corpses || []) if (c.carrier) { const p = c.carrier === "me" ? this.player : c.carrier, f = c.carrier === "me" ? this.facing : c.carrier.facing || 1; c.who.x = p.x - f * 7; c.who.y = p.y + 1; }

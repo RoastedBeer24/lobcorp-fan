@@ -6,6 +6,7 @@ import {
   rankIndex, levelUpCost, eff, lvOf, statMods, subs, wornGifts, DEPT_MAX, moveSpeed as moveSpd, egoUnlockLevel, HIRE_COST, CUSTOM_COST, overloadPenalty, lobBase,
 } from "../game/rules.js";
 import { FAITH as FAITH_TABLE } from "../abnos/faith.js";
+import { TOPICS } from "../data/dialogue.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, BROWS, BEARDS, FACE_ACC, HEAD_ACC, ACC_COLORS, TIE_COLORS, defaultLook, randomLook, previewURL, sanitizeLook } from "../game/sprites.js";
 
 // ---- appearance editor shared by 신입 등록, 고용 (직접 정하기) and 외형 변경 ----
@@ -635,6 +636,39 @@ export default class UI {
       if (s.isClient && who === "me") { Object.assign(m, { look: { ...look }, name: name || m.name }); if (s.myChar) { s.myChar.look = { ...look }; if (name) s.myChar.name = name; saveGuestChar(s.myChar); } s.refreshLook(); }
       this._look = null; this.openStaff();
     };
+  }
+
+  // ---------- talking to a colleague (sys/dialogue.js) ----------
+  openTalk(ag) {
+    const s = this.s; if (!ag) return;
+    const key = s.isClient ? ag.m.id : null, name = `${ag.isClerk || ag.kind === "clerk" ? "사무직 " : ""}${esc(ag.name)}`;
+    this._talk = { ag, key, lines: this._talk?.ag === ag ? this._talk.lines : [] };
+    const free = s.aiTalkEnabled?.();
+    const render = () => {
+      this.open(`<h2>대화 — ${name}</h2>
+        <div class="talkLog" id="talkLog">${this._talk.lines.map((l) => `<div class="${l.me ? "me" : ""}"><b>${esc(l.who)}</b> ${esc(l.text)}</div>`).join("") || '<div class="small9 dim">무엇에 대해 이야기할까요?</div>'}</div>
+        <div class="choices" style="margin-top:6px">${TOPICS.map((t) => `<button class="btn small" data-tp="${t.id}">${t.ko}</button>`).join("")}</div>
+        ${free ? '<form id="talkForm" class="row" style="margin-top:6px"><input id="talkText" type="text" maxlength="120" placeholder="직접 말하기 (Claude)" autocomplete="off" style="flex:1"><button class="btn small">말하기</button></form>' : ""}
+        <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="close">닫기</button></div>`);
+      const lg = $("talkLog"); if (lg) lg.scrollTop = lg.scrollHeight;
+      $("modalBox").querySelectorAll("[data-tp]").forEach((b) => b.onclick = () => { this.click(); ask(b.dataset.tp, null, b.textContent); });
+      const f = $("talkForm"); if (f) f.onsubmit = (e) => { e.preventDefault(); const t = $("talkText").value.trim(); if (t) ask("free", t, t); };
+    };
+    const ask = async (topic, text, shown) => {
+      const meName = s.G.employee.name;
+      this._talk.lines.push({ who: meName, text: text || ({ greet: "요즘 어때요?", abno: "환상체 얘기 좀 해 줄래요?", recent: "최근에 무슨 일 있었어요?", cheer: "힘내요. 같이 버텨요.", advice: "조언 하나만 해 줄래요?" }[topic] || shown), me: true });
+      this._talk.lines.push({ who: ag.name, text: "…", wait: true }); render();
+      if (s.isClient) { s.cmd("talk", { k: key, topic, text }); return; }
+      const reply = await s.talkTo(ag, topic, "me", text);
+      this.onTalkReply(null, reply || "……");
+    };
+    this.onTalkReply = (k, text) => {
+      if (!this._talk || (k && k !== this._talk.key)) return;
+      const w = this._talk.lines.findIndex((l) => l.wait); if (w >= 0) this._talk.lines.splice(w, 1);
+      this._talk.lines.push({ who: ag.name, text }); while (this._talk.lines.length > 16) this._talk.lines.shift();
+      if (this.modalOpen && $("talkLog")) render();
+    };
+    render();
   }
 
   // ---------- pause / settings ----------

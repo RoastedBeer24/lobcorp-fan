@@ -128,6 +128,13 @@ export const hostMethods = {
       case "order": return u && this.orderNpc(u, a.id, a.workId);
       case "takeover": return u?.data && this.takeOver(u, ga);
       case "autoM": return u?.data && this.toggleAutoManage(u);
+      case "talk": {   // a guest talks to an NPC or clerk next to them
+        const ag = this.agents.find((x) => !x.peer && `n${x.id}` === a.k);
+        if (!ag || Math.hypot(ag.x - ga.x, ag.y - ga.y) > 24) return;
+        const text = typeof a.text === "string" ? a.text.replace(/[<>&]/g, "").slice(0, 120) : null;
+        this.talkTo(ag, String(a.topic || "greet"), ga, text && this.aiAllowGuests?.() !== false ? text : null).then((reply) => reply && this.net.send(ga.peer, { t: "talkReply", k: a.k, text: reply }));
+        return;
+      }
       case "carry": { const c = this.corpses.find((x) => x.id === +a.id); return c && Math.hypot(c.x - ga.x, c.y - ga.y) < 20 && this.pickCorpse(c, ga); }
       case "drop": return this.dropCorpse(ga);
       case "dispose": return this.disposeCorpse(ga);

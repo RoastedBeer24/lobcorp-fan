@@ -143,6 +143,7 @@ export class Work {
     this.G.totals.energy += pe; this.G.totals.works++;
     a.uniquePE += pe; a.works++;
     if (!interrupted && (D.risk === "WAW" || D.risk === "ALEPH")) u.overload = (u.overload || 0) + 1;   // Qliphoth overload (original)
+    this.remember(me ? this.playerTarget() : who, result === "bad" ? "work_bad" : "work_good", { abno: D.name_ko });
     this.dayStats.works++; this.dayStats.results[result]++;
     u.cd = this.time.now + D.work_cooldown_ms;
 

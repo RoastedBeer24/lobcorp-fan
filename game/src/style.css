@@ -334,3 +334,7 @@ body.mobile .side { top: calc(30px + env(safe-area-inset-top)); }
 .lookEd .choices { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 4px; }
 .lookEd .pick { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--dim); cursor: pointer; }
 .lookEd .pick input { width: 26px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+
+/* talk window */
+.talkLog { max-height: 220px; min-height: 90px; overflow: auto; background: #121218; border: 1px solid var(--line); padding: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.talkLog b { color: var(--amber); font-weight: normal; margin-right: 4px; } .talkLog .me b { color: var(--dim); }

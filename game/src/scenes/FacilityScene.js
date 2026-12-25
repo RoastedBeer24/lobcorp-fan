@@ -14,6 +14,7 @@ import { hostMethods } from "../net/host.js";
 import { setupTouch } from "../ui/touch.js";
 import { clientMethods } from "../net/client.js";
 import { mixin } from "./mixin.js";
+import { Dialogue } from "./sys/dialogue.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS, PANIC_FX, fxKeys } from "./consts.js";
 import { Departments } from "./sys/departments.js";
 import { Abnormalities } from "./sys/abnormalities.js";
@@ -101,6 +102,7 @@ export default class FacilityScene extends Phaser.Scene {
 
   beginDay() {
     const e = this.G.employee;
+    this.dayBegunAt = this.time.now;
     e.effects = (e.effects || []).filter((fx) => !fx.day);   // day-long effects end
     this.clearDayBoosts();   // 오래전의 믿음과 약속 boosts last one day
     e.hp = maxHp(e); e.sp = maxSp(e);
@@ -449,7 +451,9 @@ export default class FacilityScene extends Phaser.Scene {
   nearest() {
     const cs = (this.isClient ? this.netCorpses || [] : (this.corpses || []).filter((c) => this.canCarry(c))).filter((c) => !c.carrier && !c.carried)
       .map((c) => ({ id: "corpse", c, x: c.x, y: c.y, r: 14, label: `${c.name}의 시체 — 들기 (엘리베이터로 옮겨 처리)` }));
-    return cs.find((o) => this.near(o)) || this.interactables.find((o) => this.near(o));
+    const ts = this.talkTargets().filter((a) => a.state !== "work" && !a.panic && Math.hypot(a.x - this.player.x, a.y - this.player.y) < 15)
+      .map((a) => ({ id: "talk", ag: a, x: a.x, y: a.y, r: 15, label: `${a.isClerk || a.kind === "clerk" ? "사무직 " : ""}${a.name}에게 말 걸기` }));
+    return cs.find((o) => this.near(o)) || this.interactables.find((o) => this.near(o)) || ts[0];
   }
   isCarrying() { return this.isClient ? !!this.netCarry : !!this.corpses?.some((c) => c.carrier === "me"); }
   cooldownLeft(u) { return u ? Math.max(0, Math.max(u.cd, u.lock) - this.time.now) : 0; }
@@ -477,6 +481,7 @@ export default class FacilityScene extends Phaser.Scene {
     if (!o) return;
     this.sfx("ui_click", "ui");
     if (o.id === "corpse") { this.pickCorpse(o.c, "me"); return; }
+    if (o.id === "talk") { this.ui.openTalk(o.ag); return; }
     if (o.id === "console") { if (o.unit.data) this.ui.openConsole(o.unit); else this.ui.log("비어 있는 격리실입니다. 퇴근할 때 다음 환상체를 추출합니다.", "dim"); }
     if (o.id === "endday") this.ui.openControl();
     if (o.id === "elevator") this.ui.openElevator(o.el);
@@ -547,6 +552,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   updateWorld(time, delta, px, py) {
+    this.placeBubbles();
     const sim = this.started && !this.isClient;   // guests only draw what the host simulates
     const dt = Math.min(0.05, delta / 1000);
     if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); this.updateRadio(time); this.updateFairies(time); }
@@ -611,5 +617,5 @@ export default class FacilityScene extends Phaser.Scene {
   }
 }
 
-mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio, Clerks, ToolsFx);
+mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio, Clerks, ToolsFx, Dialogue);
 Object.assign(FacilityScene.prototype, hostMethods, clientMethods);

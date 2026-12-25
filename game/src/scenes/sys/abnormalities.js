@@ -68,6 +68,7 @@ export class Abnormalities {
     if (u.user && u.user !== "me") { if (u.user.state === "work") this.npcWorkInterrupted?.(u.user); }
     const br = new Breacher(this, u, u.data);
     u.breach = br; this.breachers.push(br); this.tally("breaches"); this.hint("breach");
+    for (const o of this.everyone()) if (floorOf(o) === u.slot.floor) this.remember(o, "breach", { abno: u.data.name_ko });
     u.v.sprite.setVisible(false);
     if (u.melt) this.clearMeltdown(u, false);
     this.sfx("panic", "sfx", 0.9);
