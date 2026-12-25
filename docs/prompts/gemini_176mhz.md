@@ -1,7 +1,7 @@
 # Gemini 요청용 — 1.76 MHz (T-06-27) 에셋
 
 첨부: `docs/prompts/gemini_style_reference.png` (지금 게임 스프라이트를 8배로 키운 것: 직원, 거미봉오리, 버려진 살인마, 부서져 가는 갑옷, 열망하는 심장)
-받은 이미지는 크기 맞춤·배경 제거·색 정리를 거쳐 게임에 넣습니다. 칸 수가 조금 어긋나도 괜찮습니다.
+받은 이미지는 크기 맞춤·색 정리를 거쳐 게임에 넣습니다. 칸 수가 조금 어긋나도 괜찮습니다.
 
 ---
 
@@ -19,7 +19,8 @@ explosions and screaming from a forgotten day of war. It fills people with sadne
 STRICT OUTPUT RULES (for every image):
 - True pixel art on an exact pixel grid. Draw each game pixel as a 10×10 block of one solid color.
 - No anti-aliasing, no blur, no gradients, no glow, no dithering noise outside the grid, no text, no labels, no borders.
-- Solid flat #FF00FF magenta background (it will be removed). Never use #FF00FF inside the art.
+- Transparent background: export PNG with a real alpha channel; every pixel outside the art is fully transparent (alpha 0).
+  Pixels inside the art are fully opaque (alpha 255) — no semi-transparent pixels, no shadows on the background.
 - Animation frames: one row, left to right, equal size, no gaps, each frame aligned to the same grid.
 - Palette for the static: #1e1c28, #3a3a48, #6a6a78, #a8a6b8, #e8e6f0, plus a few accent pixels of cyan #4fc8d0 and red #e8574a.
 - Make one separate image per asset below.
