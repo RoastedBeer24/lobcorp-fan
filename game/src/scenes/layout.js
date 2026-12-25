@@ -162,7 +162,7 @@ export const CMD_UP = {   // 지휘팀
 export const INFO_UP = {   // 정보팀 research (original)
   govis: { ko: "G.O 시각화", cost: cost(1, 4), val: [0, 1], show: (v) => (v ? "직원 체력·정신력, 탈출한 환상체 체력이 원형 게이지로 보임" : "다른 직원·환상체의 체력이 보이지 않음") },
   dmgnorm: { ko: "피해 정규화", cost: cost(1, 4), val: [0, 1], show: (v) => (v ? "피해·회복 수치가 숫자로 정확히 보임" : "피해 숫자가 보이지 않음") },
-  manual: { ko: "환상체 대응 매뉴얼", cost: cost(1, 4), val: [0, 1], show: (v) => (v ? "환상체 첫 대면 공포 피해 절반" : "공포 피해 그대로") },
+  manual: { ko: "환상체 대응 매뉴얼", cost: cost(1, 4), val: [0, 1], show: (v) => (v ? "사무직이 WAW 등급까지는 환상체를 보고도 바로 패닉하지 않음" : "사무직은 TETH 이상 환상체를 보면 거의 즉시 패닉") },
 };
 const DEPT_UPS = [CMD_UP, INFO_UP, SAFETY_UP, TRAIN_UP];
 export const upTable = (f) => ({ buff: DEPT_BUFF[f].up, ...DEPT_UPS[f] });

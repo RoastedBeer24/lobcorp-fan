@@ -52,7 +52,7 @@ export class Perception {
     }
     const diff = (RISK_LV[D.risk] || 1) - lvOf(m); if (diff < 1) return;
     let pct = [0, 0.1, 0.3, 0.6, 1][Math.min(4, diff)];
-    const manual = this.infoLevel("manual") > 0 && !who.isClerk; if (manual) pct /= 2;   // 환상체 대응 매뉴얼
+    // (환상체 대응 매뉴얼 only steadies clerks — original; see clerkFearPanics)
     const word = ["", "긴장", "공포", "절망", "압도"][Math.min(4, diff)], dmg = maxSp(m) * pct;
     if (me) { if (this.state.panic || this.state.dead) return; m.sp = Math.max(0, m.sp - dmg); if (m.sp <= 0) this.startPanic(); this.ui.renderHud(); }
     else { if (!who.alive || who.panic) return; who.sp = Math.max(0, who.sp - dmg); if (who.sp <= 0) who.startPanic(); }
@@ -60,7 +60,7 @@ export class Perception {
     this.tally("fear"); if (me) this.hint("fear");
     this.playFx("fear", x, y - 14, { v: Math.min(4, diff), sight: true, depth: y + 20 });
     this.floatTextAt(x, y - 22, word, diff >= 3 ? "#e8574a" : diff === 2 ? "#fcc93a" : "#ffffa1");
-    this.ui.log(`${me ? "" : `${who.name} `}— ${D.name_ko}: ${word} (정신력 −${Math.round(pct * 100)}%${manual ? ", 대응 매뉴얼" : ""})`, diff >= 3 ? "bad" : "dim");
+    this.ui.log(`${me ? "" : `${who.name} `}— ${D.name_ko}: ${word} (정신력 −${Math.round(pct * 100)}%)`, diff >= 3 ? "bad" : "dim");
     this.remark(me ? this.playerTarget() : who, "abno", Math.min(4, diff));
   }
   updateFear() {

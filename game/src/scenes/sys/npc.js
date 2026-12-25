@@ -155,10 +155,10 @@ export class Npc {
     for (const w of D.npcAvoid || []) banned.add(w);   // data hook: abnormalities can list works NPCs should never pick
     return banned;
   }
-  // share of max SP the entry fear would cost (original table, 대응 매뉴얼 halves it)
+  // share of max SP the entry fear would cost (original table)
   expectedFear(e, D) {
     const diff = (RISK_LV[D.risk] || 1) - lvOf(e); if (diff < 1) return 0;
-    return [0, 0.1, 0.3, 0.6, 1][Math.min(4, diff)] * (this.infoLevel("manual") ? 0.5 : 1);
+    return [0, 0.1, 0.3, 0.6, 1][Math.min(4, diff)];
   }
   // success estimate from what the facility knows: a known preference gives the real rate, unknown works look average
   npcEstimate(e, u, workId) {

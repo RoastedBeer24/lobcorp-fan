@@ -22,5 +22,10 @@ export default async function ({ browser, url }) {
   // 직무 교육 강화: armed clerks next spawn
   await g.ev(`(() => { const s=${S}; s.G.floors[3].unlocked=true; s.G.floors[3].up.clerkEdu=1; s.spawnClerks(); })()`);
   expect(await g.ev(`${S}.clerks.every(c => c.m.pistol && c.m.stats.fortitude >= 15)`), "직무 교육 강화: pistols, HP/SP 15~21");
+  // 환상체 대응 매뉴얼 (original): clerks hold up to WAW; agents' fear is unchanged
+  const before = await g.ev(`${S}.clerkFearPanics({ risk: 'TETH' })`);
+  await g.ev(`(() => { const s=${S}; s.G.lob=30; s.upgradeFloor(1,'manual'); })()`);
+  expect(before && await g.ev(`!${S}.clerkFearPanics({ risk: 'WAW' }) && ${S}.clerkFearPanics({ risk: 'ALEPH' })`), "manual: clerks stand up to WAW, not ALEPH");
+  expect(await g.ev(`(() => { const s=${S}; const e=s.G.employee; e.sp=e.stats.prudence; const sp=e.sp; s.feared=new Set(); s.applyFear('me', { risk: 'HE', name_ko: 't' }, 'x'); return (sp - e.sp) / sp; })()`) > 0.25, "agents still take full fear (HE vs level I: 30%)");
   await g.ctx.close(); return g.errors;
 }
