@@ -271,7 +271,7 @@ export const hostMethods = {
       energy: this.dayEnergy, meltdown: { gauge: this.meltdown.gauge, max: this.meltdown.max, level: this.meltdown.level },
       units, radio: this.radioZoneIds(), heart: h ? { name: h.who === "me" ? G.employee.name : h.who.name, mine: h.who === ga, since: now - h.since, attacked: h.attacked } : null,
       deployDone: this.deployDone, regen: this.regen, speed: getSpeed(),
-      corpses: (this.corpses || []).filter((c) => this.canCarry(c)).map((c) => ({ id: c.id, x: Math.round(c.x), y: Math.round(c.y), name: c.name, carried: !!c.carrier })), started: this.started, hostName: G.employee.name, players: this.players(), code: this.net.code,
+      corpses: (this.corpses || []).filter((c) => this.canCarry(c)).map((c) => ({ id: c.id, x: Math.round(c.x), y: Math.round(c.y), name: c.name, carried: !!c.carrier })), started: this.started, hostName: G.employee.name, ai: this.aiGuestTalkOn(), players: this.players(), code: this.net.code,
     });
   },
 };

@@ -15,6 +15,7 @@ import { setupTouch } from "../ui/touch.js";
 import { clientMethods } from "../net/client.js";
 import { mixin } from "./mixin.js";
 import { Dialogue } from "./sys/dialogue.js";
+import { AiDialogue } from "./sys/ai-dialogue.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS, PANIC_FX, fxKeys } from "./consts.js";
 import { Departments } from "./sys/departments.js";
 import { Abnormalities } from "./sys/abnormalities.js";
@@ -617,5 +618,5 @@ export default class FacilityScene extends Phaser.Scene {
   }
 }
 
-mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio, Clerks, ToolsFx, Dialogue);
+mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio, Clerks, ToolsFx, Dialogue, AiDialogue);
 Object.assign(FacilityScene.prototype, hostMethods, clientMethods);

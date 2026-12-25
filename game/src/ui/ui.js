@@ -7,6 +7,7 @@ import {
 } from "../game/rules.js";
 import { FAITH as FAITH_TABLE } from "../abnos/faith.js";
 import { TOPICS } from "../data/dialogue.js";
+import { AI_MODELS, AI_DEFAULT_MODEL, getAiKey, setAiKey, askJson } from "../game/ai.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, BROWS, BEARDS, FACE_ACC, HEAD_ACC, ACC_COLORS, TIE_COLORS, defaultLook, randomLook, previewURL, sanitizeLook } from "../game/sprites.js";
 
 // ---- appearance editor shared by 신입 등록, 고용 (직접 정하기) and 외형 변경 ----
@@ -720,7 +721,7 @@ export default class UI {
 
   openSettings(tab) {
     const st = this.s.settings;
-    const tabs = [["sound", "소리"], ["screen", "화면"], ["keys", "조작"], ["game", "게임"]];
+    const tabs = [["sound", "소리"], ["screen", "화면"], ["keys", "조작"], ["game", "게임"], ["ai", "AI 대화"]];
     const slider = (id, label, v) => `<div class="slider"><span>${label}</span><input id="${id}" type="range" min="0" max="100" value="${Math.round(v * 100)}"><span id="${id}V">${Math.round(v * 100)}</span></div>`;
     const check = (id, label, v, hint = "") => `<label class="check"><input id="${id}" type="checkbox" ${v ? "checked" : ""}><span>${label}${hint ? `<br><span class="small9 dim">${hint}</span>` : ""}</span></label>`;
     let body = "";
@@ -735,6 +736,17 @@ export default class UI {
     if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.")
       + check("sHints", "초반 도움말 표시", st.hints !== false, "처음 며칠 동안 상황에 맞는 도움말을 기록창에 한 번씩 띄웁니다.")
       + check("sBg", "백그라운드 유지", st.bgKeep, "혼자 할 때와 방을 연 호스트일 때, 앱을 내리거나 화면을 꺼도 시설이 계속 돌아갑니다. 그동안 폭주·탈출·패닉도 그대로 일어나고, 진행 중인 내 작업 미니게임은 돌아올 때까지 멈춰 기다립니다. 안드로이드는 '시설 가동 중' 재생 알림이 뜨며, 배터리 설정에서 이 앱(크롬)의 백그라운드 사용을 '제한 없음'으로 두면 오래 유지됩니다. iPhone은 지원되지 않습니다. 끄면 앱을 내렸을 때 자동으로 일시정지합니다. (참가자로 들어간 방은 호스트 시설을 따라갑니다)");
+    if (tab === "ai") {
+      const has = !!getAiKey();
+      body = `<div class="small9 dim">자기 Anthropic API 키를 넣으면 직원들이 Claude로 대화합니다. 키가 없으면 기본 대사로 대화합니다.<br>
+          키는 <b>이 브라우저에만</b> 저장되고(저장 파일·내보내기에 들어가지 않음), 요청은 이 브라우저에서 Anthropic으로 바로 갑니다. 사용 요금은 키 주인의 계정에 청구됩니다.<br>
+          멀티플레이에서는 <b>호스트의 키</b>로만 대화를 만들고, 게스트는 결과만 받습니다.</div>
+        <label>API 키 <input id="aiKey" type="password" autocomplete="off" placeholder="${has ? "저장됨 — 바꾸려면 새로 입력" : "sk-ant-…"}" style="width:100%"></label>
+        <div class="row"><button class="btn small" id="aiSave">키 저장</button><button class="btn small" id="aiDel" ${has ? "" : "disabled"}>키 지우기</button><button class="btn small" id="aiTest" ${has ? "" : "disabled"}>연결 확인</button><span id="aiMsg" class="small9 dim"></span></div>
+        <div class="slider"><span>모델</span><select id="aiModel">${AI_MODELS.map((m) => `<option value="${m.id}" ${(st.aiModel || AI_DEFAULT_MODEL) === m.id ? "selected" : ""}>${m.ko}</option>`).join("")}</select><span></span></div>`
+        + check("aiOn", "Claude 대화 사용", st.aiOn !== false, "끄면 키가 있어도 기본 대사만 씁니다.")
+        + check("aiGuests", "게스트의 자유 입력 대화 허용 (호스트)", st.aiGuests !== false, "게스트가 직접 입력한 말도 호스트의 키로 답합니다. 게스트당 1분에 8번까지.");
+    }
     this.open(`<h2>설정</h2><div class="tabs">${tabs.map(([k, n]) => `<button class="btn small ${k === tab ? "on" : ""}" data-act="settings" data-tab="${k}">${n}</button>`).join("")}</div>
       <div class="col">${body}</div>
       <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn small" data-act="${this.s.started || this.s.isClient ? "pause" : "close"}">${this.s.started || this.s.isClient ? "뒤로" : "닫기"}</button></div>`);
@@ -751,6 +763,17 @@ export default class UI {
     bind("sRun", (el) => { st.runMode = el.value; this.s.runOn = false; this.s.touch && (this.s.touch.run = false); document.getElementById("tRun")?.classList.remove("on"); }, "change");
     bind("sHints", (el) => { st.hints = el.checked; }, "change");
     bind("sBg", (el) => { st.bgKeep = el.checked; if (el.checked) primeKeepAlive(); }, "change");
+    bind("aiModel", (el) => { st.aiModel = el.value; }, "change");
+    bind("aiOn", (el) => { st.aiOn = el.checked; }, "change");
+    bind("aiGuests", (el) => { st.aiGuests = el.checked; }, "change");
+    const aiS = $("aiSave"); if (aiS) aiS.onclick = () => { const v = $("aiKey").value.trim(); if (!v) return; setAiKey(v); this.s._aiPauseUntil = 0; this.openSettings("ai"); $("aiMsg").textContent = "저장했습니다."; };
+    const aiD = $("aiDel"); if (aiD) aiD.onclick = () => { setAiKey(""); this.openSettings("ai"); };
+    const aiT = $("aiTest"); if (aiT) aiT.onclick = async () => {
+      $("aiMsg").textContent = "확인 중…";
+      const r = await askJson({ model: st.aiModel || AI_DEFAULT_MODEL, system: "짧게 답하라.", user: "한국어로 '연결 확인'이라고만 답하라.", schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false }, maxTokens: 50 });
+      const m = $("aiMsg"); if (!m) return;
+      m.textContent = r?.text ? `연결됨 — "${String(r.text).slice(0, 20)}"` : { auth: "키가 올바르지 않습니다.", rate: "요청 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요.", model: "이 모델을 쓸 수 없습니다.", nokey: "키가 없습니다." }[r?.error] || "연결하지 못했습니다.";
+    };
     const f = $("sFull"); if (f) f.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* refused */ } };
   }
 

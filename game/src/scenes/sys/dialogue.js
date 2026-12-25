@@ -93,6 +93,10 @@ export class Dialogue {
   onIdleChat(a, b) {
     if (this.isClient || a.isClerk || b.isClerk) return;   // clerks keep to themselves
     if (this.aiChat?.(a, b)) return;                       // Claude writes the scene when a key is set
+    this.builtinScene(a, b);
+  }
+  builtinScene(a, b) {
+    if (![a, b].every((x) => x.alive && !x.panic)) return;
     const { tag, ev } = this.sceneMood(a, b), now = this.time.now;
     (this._sceneUsed ||= new Map());
     let pool = SCENES.filter((s) => s.when.includes(tag) && now - (this._sceneUsed.get(s.id) || -1e12) > SCENE_CD);

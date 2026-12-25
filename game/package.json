@@ -11,6 +11,7 @@
     "test:mp": "node tests/run.mjs --mp"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "galmuri": "^2.40.3",
     "peerjs": "^1.5.5",
     "phaser": "^3.90.0"

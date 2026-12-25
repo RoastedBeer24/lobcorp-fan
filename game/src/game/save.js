@@ -103,7 +103,7 @@ export const KEY_LABELS = { up: "위로 이동", down: "아래로 이동", left:
 export const DEFAULT_SETTINGS = {
   master: 0.8, sfx: 0.8, ui: 0.7, zoom: "auto",
   keys: { ...DEFAULT_KEYS }, arrows: true,
-  shake: true, damageNumbers: true, soloPanicRecover: true, attackButton: "left", runMode: "hold",
+  shake: true, damageNumbers: true, soloPanicRecover: true, attackButton: "left", runMode: "hold", aiOn: true, aiModel: "claude-haiku-5-5", aiGuests: true,
 };
 export function loadSettings() {
   try {

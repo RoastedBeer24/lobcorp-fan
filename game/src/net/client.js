@@ -80,7 +80,7 @@ export const clientMethods = {
     this.G = d.G;
     this.dayEnergy = d.energy;
     this.meltdown = d.meltdown;
-    this.deployDone = d.deployDone; this.regen = d.regen; this.netCorpses = d.corpses || [];
+    this.deployDone = d.deployDone; this.regen = d.regen; this.netCorpses = d.corpses || []; this.hostAi = !!d.ai;
     if (this.netSpeed !== d.speed) { this.netSpeed = d.speed || 1; this.applySpeed(); } this.hostName = d.hostName; this.playerCount = d.players;
     if (first || JSON.stringify(this.G.units) !== prevUnits || !this.units.length) this.buildUnits();
     if (first || JSON.stringify(this.G.floors) !== prevFloors) this.refreshFloors();
