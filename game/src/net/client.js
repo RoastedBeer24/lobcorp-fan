@@ -2,6 +2,7 @@
 // position), plays its own work minigames, and sends every other action to the host as a command.
 import { Net } from "./net.js";
 import { Agent } from "../scenes/staff.js";
+import { ClerkAgent } from "../scenes/clerk.js";
 import { animBreacher } from "../scenes/breach.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
 import { saveGuestChar } from "../game/save.js";
@@ -114,7 +115,9 @@ export const clientMethods = {
       if (p && p._sig !== sigOf(r)) { p.destroy(); p = null; }
       if (!p) {
         const m = { id: r.i, name: r.name, look: r.look, suit: r.suit, gifts: r.gifts, armorStage: r.armorStage, weapon: r.weapon, stats: r.stats, effects: r.effects };
-        p = new Agent(this, m, { x: LAYOUT.SPAWN.x, y: LAYOUT.SPAWN.y });
+        // clerks share their look textures (built once per look, as on the host)
+        if (r.kind === "clerk") Object.assign(m, { clerk: true, lookIdx: r.lk ?? 0, pistol: !!r.pi });
+        p = r.kind === "clerk" ? new ClerkAgent(this, m, { x: LAYOUT.SPAWN.x, y: LAYOUT.SPAWN.y }) : new Agent(this, m, { x: LAYOUT.SPAWN.x, y: LAYOUT.SPAWN.y });
         p._sig = sigOf(r); p.tx = p.x; p.ty = p.y; p.kind = r.kind;
         p.isHost = r.kind === "host"; p.isRemote = r.kind === "guest";
         if (r.kind === "npc") p.id = +r.i.slice(1);

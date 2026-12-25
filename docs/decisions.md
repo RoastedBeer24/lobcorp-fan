@@ -249,6 +249,8 @@
 - 기프트 칸 추가: 손, 입 2
 - Gemini 요청 자동 생성: game/tools/gemini-prompt.mjs <id> → docs/prompts/gemini_<id>.md (데이터의 art 설명과 E.G.O 구성으로)
 - 환상체 대응 매뉴얼(정보팀): 원작대로 사무직 전용 — 사무직이 WAW 등급까지는 환상체를 보고도 바로 패닉하지 않음. 정규 직원의 공포 피해는 줄지 않음(이전의 '공포 피해 절반'은 폐지)
+- 성능: 격리실 문 표시의 글자 색을 바뀔 때만 다시 그림(매 프레임 텍스트 텍스처를 다시 만들던 것 — 프레임당 0.69ms→0.01ms), 문·내부 시야 확인은 초당 10번, 시야 반경은 프레임마다 한 번만 계산. 게스트도 사무직 그림을 외형별로 공유
+- Gemini 에셋 가져오기: game/tools/import-gemini.py (마젠타·반투명 정리, 자르기, 방어구를 몸통 줄 데이터로 변환)
 
 ## 원칙: 확장성
 - 수치·규칙은 데이터 표(layout의 DEPT_BUFF/연구 표, data/abnos.js, rules.js)와 효과 시스템(emp.effects: stat/sub/growth/sightMul …)으로 두고, 판정은 한 함수(hitEmployee, sightOf, deptBuffFx, applyFear …)에 모아 새 환상체·연구·버프가 표 한 줄과 효과 한 개로 붙도록 한다

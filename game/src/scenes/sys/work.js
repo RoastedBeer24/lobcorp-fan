@@ -270,6 +270,7 @@ export class Work {
   }
 
   updateDoorSigns(time) {
+    const visCheck = time >= (this._signVisT || 0); if (visCheck) this._signVisT = time + 100;   // sight check 10×/s is plenty
     for (const u of this.units) {
       let txt = "", col = "#f0b429";
       if (!u.data) txt = "";
@@ -279,12 +280,15 @@ export class Work {
       else if (u.workInfo) { const s = Math.ceil((u.workEnd - time) / 1000); txt = s > 0 ? `작업 중 ${s}초` : "작업 중"; col = "#4fd17a"; }
       else if (u.data.special === "heart" && this.heartHeld) { txt = "사용 중"; col = "#4fc8d0"; }
       else if (this.cooldownLeft(u) > 0) txt = `작업 불가 ${Math.ceil(this.cooldownLeft(u) / 1000)}초`;
+      // text and colour only when they change: every Phaser setText/setColor redraws the text texture
       if (u.v.sign.text !== txt) u.v.sign.setText(txt);
-      u.v.sign.setColor(col);
+      if (u.v._signCol !== col) { u.v._signCol = col; u.v.sign.setColor(col); }
       // signs, lamps and the PE gauge sit above the dark layer: show them only when the door / the inside is in sight
-      const doorVis = this.visibleToMe(u.slot.door), inVis = this.visibleToMe(u.slot.abno);
-      u.v.sign.setAlpha(doorVis ? 1 : 0); u.v.lamps.forEach((l) => l.setAlpha(doorVis ? 1 : 0)); u.v.lampGlow.setVisible(doorVis);
-      u.v.gauge.setAlpha(inVis ? 1 : 0);
+      if (visCheck) {
+        const doorVis = this.visibleToMe(u.slot.door), inVis = this.visibleToMe(u.slot.abno);
+        if (u.v._doorVis !== doorVis) { u.v._doorVis = doorVis; u.v.sign.setAlpha(doorVis ? 1 : 0); u.v.lamps.forEach((l) => l.setAlpha(doorVis ? 1 : 0)); u.v.lampGlow.setVisible(doorVis); }
+        if (u.v._inVis !== inVis) { u.v._inVis = inVis; u.v.gauge.setAlpha(inVis ? 1 : 0); }
+      }
     }
   }
 

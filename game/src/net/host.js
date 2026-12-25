@@ -242,7 +242,7 @@ export const hostMethods = {
   rosterList() {
     const e = this.G.employee;
     const pick = (i, kind, m) => ({ i, kind, name: m.name, look: m.look, suit: m.suit || "standard", gifts: m.gifts || {}, armorStage: m.armorStage || 0, weapon: m.weapon || "baton", stats: m.stats, effects: m.effects || [] });
-    return [pick("h", "host", e), ...(this.npcs || []).filter((a) => a.state !== "gone").map((a) => pick(`n${a.id}`, "npc", a.m)), ...(this.clerks || []).filter((a) => a.state !== "gone").map((a) => pick(`n${a.id}`, "clerk", a.m)), ...[...this.guestMap.values()].map((g) => pick(`g${g.m.id}`, "guest", g.m))];
+    return [pick("h", "host", e), ...(this.npcs || []).filter((a) => a.state !== "gone").map((a) => pick(`n${a.id}`, "npc", a.m)), ...(this.clerks || []).filter((a) => a.state !== "gone").map((a) => ({ ...pick(`n${a.id}`, "clerk", a.m), lk: a.m.lookIdx, pi: !!a.m.pistol })), ...[...this.guestMap.values()].map((g) => pick(`g${g.m.id}`, "guest", g.m))];
   },
   sendState(peer) {
     const ga = this.guestMap?.get(peer); if (!ga) return;

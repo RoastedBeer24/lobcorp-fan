@@ -146,8 +146,14 @@ export class Perception {
     for (const c of this.corpses || []) if (c.carrier) { const p = c.carrier === "me" ? this.player : c.carrier, f = c.carrier === "me" ? this.facing : c.carrier.facing || 1; c.who.x = p.x - f * 7; c.who.y = p.y + 1; }
   }
   // ---- sight (game/sight.js): every entity has its own range; canSee adds the wall test ----
+  // sight radius, cached per person for the current frame (it reads gifts/effects, and sees() asks it a lot)
   sightOf(o) {
     if (!o) return 0;
+    const now = this.game?.loop?.frame ?? -1, c = o._sightC;
+    if (c && c.t === now) return c.v;
+    const v = this.sightOfRaw(o); o._sightC = { t: now, v }; return v;
+  }
+  sightOfRaw(o) {
     if (o.isPlayer) return employeeSight(this.G?.employee);
     if (o.isBreacher) return abnoSight(o.data, o);
     return employeeSight(o.m);
