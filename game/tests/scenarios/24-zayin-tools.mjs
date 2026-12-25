@@ -1,6 +1,6 @@
 // Fairy Festival (heal over time, eaten in another unit), Opened Can of WellCheers (cans by work, Bad → taken by the
 // wave), Old Faith and Promise (weapon boost / loss that survives a retry).
-import { S, expect, near, openGame, newGame, setUnits } from "../harness.mjs";
+import { S, expect, near, openGame, newGame, setUnits, until } from "../harness.mjs";
 export default async function ({ browser, url }) {
   const g = await openGame(browser, { url }); await newGame(g);
   await setUnits(g, ["one_sin", "fairy_festival", "wellcheers", "old_faith"]);
@@ -16,7 +16,8 @@ export default async function ({ browser, url }) {
   // WellCheers: insight → 40% SP; bad → gone
   const sp = await g.ev(`(() => { const s=${S}; const b=s.npcs[1]; b.sp=1; s.finishWork(s.units[2], 'insight', 9, false, false, b); return [b.sp, ${S}.npcs[1].m.stats.prudence]; })()`);
   expect(sp[0] > 1, `insight → the blue can restores SP (${sp})`);
-  await g.ev(`(() => { const s=${S}; const b=s.npcs[1]; s.finishWork(s.units[2], 'instinct', 1, false, false, b); })()`); await g.page.waitForTimeout(3000);
+  await g.ev(`(() => { const s=${S}; const b=s.npcs[1]; s.finishWork(s.units[2], 'instinct', 1, false, false, b); })()`);
+  await until(g, `!${S}.npcs[1].alive`);
   expect(await g.ev(`!${S}.npcs[1].alive`), "Bad result: asleep, taken by the wave");
   // Old Faith and Promise
   await g.ev(`(() => { const s=${S}; s.G.stock.weapons.penitence=1; s.equip('weapon','penitence'); s.dayEnergy=50; s.useFaith('me'); })()`);

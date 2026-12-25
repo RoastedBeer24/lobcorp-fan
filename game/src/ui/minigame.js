@@ -48,7 +48,7 @@ function glyph(g, kind, x, y, s, c, rot = 0) {
 }
 
 // ---------- phrase → game ----------
-const GROUPS = {
+export const GROUPS = {
   // 본능
   vital: ["바이탈 싸인 체크", "신경계 조직 분석", "생득적 특질 확인"],
   reflex: ["생득적 유발기구 체크", "조건 자극 테스트", "신체적 고정반응 억제"],
@@ -83,7 +83,7 @@ for (const [k, list] of Object.entries(GROUPS)) for (const p of list) ARCH_OF[p]
 export const ARCHETYPES = Object.keys(GROUPS);
 const FALLBACK = { instinct: "vital", insight: "dust", attachment: "emotion", repression: "seal" };
 
-const HELP = {
+export const HELP = {
   vital: "정점(QRS)이 스캔선에 닿을 때 클릭 / Space",
   reflex: "빛나는 반응점을 빠르게 클릭",
   supply: "누르고 있으면 밸브가 열립니다. 흐름이 남으니 미리 떼서 목표 구간에 맞추세요",

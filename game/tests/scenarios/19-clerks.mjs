@@ -1,6 +1,6 @@
 // Clerks (original): 5 per open department every morning, benefit level by alive & sane count, instant panic on a TETH+
 // breach (환상체 대응 매뉴얼 holds up to WAW), wandering panic is harmless, department wipe → clerks die and ×0.5 success.
-import { S, expect, openGame, newGame, setUnits } from "../harness.mjs";
+import { S, expect, openGame, newGame, setUnits, until } from "../harness.mjs";
 export default async function ({ browser, url }) {
   const g = await openGame(browser, { url }); await newGame(g);
   await setUnits(g, ["one_sin", "murderer"]);
@@ -17,7 +17,8 @@ export default async function ({ browser, url }) {
   await g.ev(`(() => { const s=${S}; s.breachers.forEach(b => b.destroy()); s.breachers=[]; s.units[1].breach=null; })()`);
   // department wipe: the only agent (the player) dies in a room with a guest absent → solo dies restarts, so test with an NPC dept
   await g.ev(`(() => { const s=${S}; s.G.lob=30; s.G.floors[1].unlocked=true; s.refreshFloors(); s.spawnClerks(1); s.hire({dept:1}); })()`); await g.page.waitForTimeout(100);
-  await g.ev(`(() => { const s=${S}; s.refreshStaff(); const ag=s.npcs.find(a=>a.m.dept===1); ag.takeDamage('hp',999,'RED'); })()`); await g.page.waitForTimeout(2800);
+  await g.ev(`(() => { const s=${S}; s.refreshStaff(); const ag=s.npcs.find(a=>a.m.dept===1); ag.takeDamage('hp',999,'RED'); })()`);
+  await until(g, `${S}.clerksOf(1).every(c => !c.alive) && ${S}.units.filter(u => u.slot.floor===1).every(u => u.wiped)`);
   expect(await g.ev(`${S}.clerksOf(1).every(c => !c.alive) && ${S}.units.filter(u => u.slot.floor===1).every(u => u.wiped)`), "정보팀 wiped: its clerks die, its units at ×0.5");
   // 직무 교육 강화: armed clerks next spawn
   await g.ev(`(() => { const s=${S}; s.G.floors[3].unlocked=true; s.G.floors[3].up.clerkEdu=1; s.spawnClerks(); })()`);

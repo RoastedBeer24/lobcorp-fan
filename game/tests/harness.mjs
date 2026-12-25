@@ -37,3 +37,7 @@ export async function autoWork(g, unit, work) {
   for (let i = 0; i < 600; i++) { await g.page.waitForTimeout(100); if (!(await g.ev(`${S}.state.working`))) break; }
   await g.ev(`(() => { clearInterval(window.__auto); ${S}.time.timeScale = 1; })()`);
 }
+// wait until a page expression is truthy (or the timeout passes): use instead of fixed sleeps where timing depends on frame rate
+export async function until(g, expr, ms = 8000) {
+  await g.page.waitForFunction(expr, null, { timeout: ms, polling: 100 }).catch(() => {});
+}

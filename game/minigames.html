@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>작업 미니게임 체험실</title>
+  <meta name="claude:search" content="팬게임 프로토타입의 작업 미니게임 24종을 하나씩 직접 해 보는 체험 페이지. 본능·통찰·애착·억압 작업별로 묶인 목록에서 골라 선호도, 위험 등급, 일차, 절제, 클리포트 폭주를 바꿔 가며 플레이하고, 결과와 메모를 모아 피드백으로 복사한다. 어두운 산업풍 픽셀 UI." />
+  <link rel="stylesheet" href="./src/style.css" />
+  <link rel="stylesheet" href="./src/lab.css" />
+</head>
+<body class="lab">
+  <header class="labTop">
+    <h1>작업 미니게임 체험실</h1>
+    <p class="dim">24종을 한 번씩 해 보고 느낌을 메모하세요. 메모는 이 브라우저에 저장되고, 아래 「피드백 복사」로 한꺼번에 가져갈 수 있습니다.</p>
+  </header>
+  <div class="labMain">
+    <nav id="list" class="labList" aria-label="미니게임 목록"></nav>
+    <section class="labPlay">
+      <div class="frame thin labCtl">
+        <label>작업 선호 <select id="pref">
+          <option value="veryhigh">매우 높음</option><option value="high">높음</option>
+          <option value="common" selected>보통</option><option value="low">낮음</option><option value="verylow">매우 낮음</option>
+        </select></label>
+        <label>위험 등급 <select id="risk">
+          <option>ZAYIN</option><option selected>TETH</option><option>HE</option><option>WAW</option><option>ALEPH</option>
+        </select></label>
+        <label>일차 <input id="day" type="number" min="1" max="50" value="1" /></label>
+        <label>절제 <input id="temp" type="number" min="0" max="130" step="5" value="17" /></label>
+        <label class="chk"><input id="melt" type="checkbox" /> 클리포트 폭주</label>
+        <div id="tier" class="small9 dim"></div>
+      </div>
+      <div id="stageBox" class="labStage">
+        <div id="cardHead" class="labHead"></div>
+        <div id="stage"></div>
+        <div class="labBtns">
+          <button id="go" class="btn">시작 (Enter)</button>
+          <button id="prev" class="btn">이전</button>
+          <button id="next" class="btn">다음</button>
+        </div>
+        <div id="res" class="labRes small9"></div>
+        <label class="memo">메모 <textarea id="memo" rows="3" placeholder="재미, 난이도, 조작감, 문구와 어울리는지 등"></textarea></label>
+      </div>
+      <div class="labFoot">
+        <button id="copy" class="btn">피드백 복사</button>
+        <span id="copied" class="small9 dim"></span>
+      </div>
+      <pre id="out" class="labOut hidden"></pre>
+    </section>
+  </div>
+  <p class="small9 dim labNote">비공식 2차 창작 팬게임 · 미니게임 판정은 게임 본편 코드 그대로입니다.</p>
+  <script type="module" src="./src/minigame-lab.js"></script>
+</body>
+</html>

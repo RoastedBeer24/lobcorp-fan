@@ -17,7 +17,9 @@ export default async function ({ browser, url }) {
   await g.ev(`(() => { const s=${S}; s.lowerQliphoth(s.units[1], 1, 't'); const b=s.breachers[0]; b.x=15*16; b.y=4*16; b.update=()=>{}; s.regen[0]=0; })()`);
   await g.page.waitForTimeout(800);
   expect(await g.ev(`${S}.regen[0]`) === 0, "invaded regenerator stopped");
-  await g.ev(`${S}.upgradeFloor(2,'regenInvaded'); ${S}.regen[0]=0`); await g.page.waitForTimeout(1000);
+  await g.ev(`${S}.upgradeFloor(2,'regenInvaded'); ${S}.regen[0]=0`);
+  // poll instead of a fixed sleep: parallel runs lower the frame rate
+  await g.page.waitForFunction(() => window.__game.scene.keys.facility.regen[0] > 250, null, { timeout: 6000 }).catch(() => {});
   expect(await g.ev(`${S}.regen[0]`) > 250, "판별식 수정: runs at half speed");
   await g.ctx.close(); return g.errors;
 }
