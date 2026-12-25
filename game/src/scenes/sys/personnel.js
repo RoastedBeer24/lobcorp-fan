@@ -3,7 +3,7 @@
 import Phaser from "phaser";
 import { Minigame, pickPhrase, START_PHRASE } from "../../ui/minigame.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../../game/save.js";
-import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
+import { drawEmployee, previewURL, randomLook, sanitizeLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";
 import { Breacher } from "../breach.js";
 import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
@@ -161,7 +161,7 @@ export class Personnel {
     if (this.isClient) return who === "me" ? this.cmd("look", { look, name }) : this.hostOnly();
     const clean = (s) => String(s ?? "").replace(/[<>&"'`]/g, "").slice(0, 12);
     const m = this.memberOf(who); if (!m) return;
-    m.look = { ...look }; if (clean(name)) m.name = clean(name);
+    m.look = sanitizeLook(look); if (clean(name)) m.name = clean(name);
     if (who === "me") this.refreshLook();
     else if (String(who).startsWith("g:")) this.guestByChar?.(String(who).slice(2))?.relook();
     else this.agentOf(who)?.relook();

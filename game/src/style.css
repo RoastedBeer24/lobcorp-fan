@@ -327,3 +327,10 @@ body.mobile .side { top: calc(30px + env(safe-area-inset-top)); }
 .staffRow img.ico { width: auto; height: 14px; }
 .staffRow > .col { display: grid; grid-template-columns: repeat(2, auto); gap: 4px; align-content: center; }
 .staffRow > .col > select { grid-column: span 2; }
+
+/* appearance editor (ui.lookEditor) */
+.lookEd details { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+.lookEd summary { cursor: pointer; color: var(--amber); font-size: 12px; min-height: 28px; display: flex; align-items: center; }
+.lookEd .choices { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 4px; }
+.lookEd .pick { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--dim); cursor: pointer; }
+.lookEd .pick input { width: 26px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }

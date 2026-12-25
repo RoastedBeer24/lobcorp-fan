@@ -1,3 +1,4 @@
+import { sanitizeLook } from "../game/sprites.js";
 // Host side of co-op: the host's browser simulates everything. Guests are GuestAgents in the
 // facility; their own browser sends position/attacks/commands and plays their work minigames.
 import { Net } from "./net.js";
@@ -69,8 +70,8 @@ export const hostMethods = {
     let m = this.G.guests[id];
     const st = ch.stats || {};
     const stat = (v) => Math.max(15, Math.min(45, +v || 20)); // a new guest's stats follow the creation rules
-    if (!m) m = this.G.guests[id] = { id, name: clean(ch.name), look: ch.look || {}, stats: { fortitude: stat(st.fortitude), prudence: stat(st.prudence), temperance: stat(st.temperance), justice: stat(st.justice) }, weapon: "baton", suit: "standard", gift: null, pending: {} };
-    else { m.name = clean(ch.name); m.look = ch.look || m.look; }
+    if (!m) m = this.G.guests[id] = { id, name: clean(ch.name), look: sanitizeLook(ch.look), stats: { fortitude: stat(st.fortitude), prudence: stat(st.prudence), temperance: stat(st.temperance), justice: stat(st.justice) }, weapon: "baton", suit: "standard", gift: null, pending: {} };
+    else { m.name = clean(ch.name); m.look = sanitizeLook(ch.look || m.look); }
     // reconnecting the same day: back where they were, with the HP/SP they had (and still dead if they were)
     const away = this.awayGuests?.get(id); this.awayGuests?.delete(id);
     const back = away && away.day === this.G.day && away.started === this.dayToken ? away : null;

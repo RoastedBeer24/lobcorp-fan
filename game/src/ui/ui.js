@@ -6,7 +6,33 @@ import {
   rankIndex, levelUpCost, eff, lvOf, statMods, subs, wornGifts, DEPT_MAX, moveSpeed as moveSpd, egoUnlockLevel, HIRE_COST, CUSTOM_COST, overloadPenalty, lobBase,
 } from "../game/rules.js";
 import { FAITH as FAITH_TABLE } from "../abnos/faith.js";
-import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
+import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, BROWS, BEARDS, FACE_ACC, HEAD_ACC, ACC_COLORS, TIE_COLORS, defaultLook, randomLook, previewURL, sanitizeLook } from "../game/sprites.js";
+
+// ---- appearance editor shared by 신입 등록, 고용 (직접 정하기) and 외형 변경 ----
+// sections of buttons and colour rows (preset swatches + a free colour picker); bindLook wires them to a look object
+function lookEditor(look) {
+  const L = { ...defaultLook(), ...look };
+  const choices = (key, list) => `<div class="choices">${list.map((o) => `<button class="btn small ${L[key] === o.id ? "on" : ""}" data-lk="${key}" data-v="${o.id}">${o.ko}</button>`).join("")}</div>`;
+  const colors = (key, list, label) => `<div class="sw">${list.map((c) => `<button class="swatch ${L[key] === c ? "on" : ""}" data-lk="${key}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}<label class="pick" title="${label} 직접 고르기"><input type="color" data-lc="${key}" value="${/^#[0-9a-f]{6}$/i.test(L[key] || "") ? L[key] : "#888888"}" aria-label="${label} 직접 고르기">직접</label></div>`;
+  return `<div class="lookEd">
+    <details open><summary>머리</summary>${choices("hair", HAIR_STYLES)}<div class="small9 dim">머리 색</div>${colors("hairColor", HAIR_COLORS, "머리 색")}
+      <div class="small9 dim">하이라이트 <button class="btn small ${L.hairHi ? "" : "on"}" data-lk="hairHi" data-v="">자동</button></div>${colors("hairHi", [], "하이라이트 색")}</details>
+    <details open><summary>얼굴</summary><div class="small9 dim">피부</div>${colors("skin", SKIN_TONES, "피부 색")}
+      <div class="small9 dim">눈</div>${choices("eyes", EYE_TYPES)}${colors("eyeColor", EYE_COLORS, "눈 색")}
+      <div class="small9 dim">눈썹</div>${choices("brows", BROWS)}<div class="small9 dim">입</div>${choices("mouth", MOUTHS)}
+      <div class="small9 dim">수염</div>${choices("beard", BEARDS)}
+      <label class="check"><input type="checkbox" data-lb="blush" ${L.blush ? "checked" : ""}><span>볼터치</span></label></details>
+    <details><summary>장신구 · 넥타이</summary><div class="small9 dim">얼굴</div>${choices("face", FACE_ACC)}<div class="small9 dim">머리</div>${choices("head", HEAD_ACC)}
+      <div class="small9 dim">장신구 색</div>${colors("accColor", ACC_COLORS, "장신구 색")}<div class="small9 dim">넥타이 (정장)</div>${colors("tie", TIE_COLORS, "넥타이 색")}</details>
+  </div>`;
+}
+function bindLook(box, look, rerender) {
+  box.querySelectorAll("[data-lk]").forEach((b) => b.onclick = () => { look[b.dataset.lk] = b.dataset.v || null; rerender(); });
+  box.querySelectorAll("[data-lc]").forEach((i) => i.onchange = () => { look[i.dataset.lc] = i.value; rerender(); });
+  box.querySelectorAll("[data-lb]").forEach((i) => i.onchange = () => { look[i.dataset.lb] = i.checked; rerender(); });
+  // keep which sections are open across re-renders
+  box.querySelectorAll(".lookEd details").forEach((d, i) => { const k = `lk${i}`; if (bindLook.open?.[k] != null) d.open = bindLook.open[k]; d.ontoggle = () => { (bindLook.open ||= {})[k] = d.open; }; });
+}
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar, SLOTS, getSlot, setSlot, slotInfo, loadGame, clearGame, exportSlot, importText } from "../game/save.js";
 import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, TT2_SPEEDS, upTable, CLERK_BENEFIT } from "../scenes/layout.js";
 import { getSpeed, primeKeepAlive, primeOnGesture } from "../game/clock.js";
@@ -483,8 +509,6 @@ export default class UI {
         <span><button class="btn small" data-hl="${x.id}" data-d="-1" ${r ? "" : "disabled"}>-</button> <button class="btn small" data-hl="${x.id}" data-d="1" ${r >= 5 ? "disabled" : ""}>+</button>
         <span class="small9 dim">${r < 5 ? `다음 +${levelUpCost(x.id, r)}` : ""}</span></span>`;
     }).join("");
-    const choices = (key, list) => `<div class="choices">${list.map((o) => `<button class="btn small ${h.look[key] === o.id ? "on" : ""}" data-lk="${key}" data-v="${o.id}">${o.ko}</button>`).join("")}</div>`;
-    const swatches = (key, list) => `<div class="sw">${list.map((c) => `<button class="swatch ${h.look[key] === c ? "on" : ""}" data-lk="${key}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`;
     const lv = employeeLevel(Object.fromEntries(STATS.map((x) => [x.id, [20, 30, 45, 65, 85, 100][h.levels[x.id] || 0]])));
     this.open(`<h2>직원 고용</h2>
       <div class="small9 dim">보유 <b class="lobTag">${G.lob} LOB</b> · 기본 ${HIRE_COST} LOB, 시작 능력치 레벨을 올리면 레벨마다 추가 비용 (원작 규칙)</div>
@@ -494,7 +518,7 @@ export default class UI {
             <button class="btn small" id="hNew">다른 지원자</button>
             <label class="check"><input id="hCustom" type="checkbox" ${h.custom ? "checked" : ""}><span>외형·이름 직접 정하기 (무료)</span></label>
             ${h.custom ? `<label>이름<input id="hName" type="text" maxlength="12" value="${esc(h.name)}" placeholder="무작위"></label>` : '<span class="small9 dim">이름은 무작위로 정해집니다</span>'}</div></div>
-          ${h.custom ? `<div>머리 모양</div>${choices("hair", HAIR_STYLES)}<div>머리 색</div>${swatches("hairColor", HAIR_COLORS)}<div>피부</div>${swatches("skin", SKIN_TONES)}<div>눈</div>${choices("eyes", EYE_TYPES)}${swatches("eyeColor", EYE_COLORS)}<div>입</div>${choices("mouth", MOUTHS)}` : ""}
+          ${h.custom ? lookEditor(h.look) : ""}
         </div>
         <div class="col">
           <div>배치 부서</div>${deptRow}
@@ -507,7 +531,7 @@ export default class UI {
     const box = $("modalBox");
     const keepName = () => { const n = $("hName"); if (n) h.name = n.value.trim(); };
     box.querySelectorAll("[data-hl]").forEach((b) => b.onclick = () => { this.click(); keepName(); const id = b.dataset.hl; h.levels[id] = Math.max(0, Math.min(5, (h.levels[id] || 0) + +b.dataset.d)); this.openHire(); });
-    box.querySelectorAll("[data-lk]").forEach((b) => b.onclick = () => { this.click(); keepName(); h.look[b.dataset.lk] = b.dataset.v; this.openHire(); });
+    bindLook(box, h.look, () => { this.click(); keepName(); this.openHire(); });
     box.querySelectorAll("[data-hd]").forEach((b) => b.onclick = () => { this.click(); keepName(); h.dept = +b.dataset.hd; this.openHire(); });
     $("hNew").onclick = () => { this.click(); keepName(); h.look = randomLook(); this.openHire(); };
     $("hCustom").onchange = (ev) => { keepName(); h.custom = ev.target.checked; this.openHire(); };
@@ -594,26 +618,21 @@ export default class UI {
   // free appearance / name change for me or a colleague
   openLook(who) {
     const s = this.s, m = s.memberOf(who); if (!m) return this.openStaff();
-    const st = this._look && this._look.who === who ? this._look : (this._look = { who, look: { ...m.look }, name: m.name });
-    const choices = (key, list) => `<div class="choices">${list.map((o) => `<button class="btn small ${st.look[key] === o.id ? "on" : ""}" data-lk="${key}" data-v="${o.id}">${o.ko}</button>`).join("")}</div>`;
-    const swatches = (key, list) => `<div class="sw">${list.map((c) => `<button class="swatch ${st.look[key] === c ? "on" : ""}" data-lk="${key}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`;
+    const st = this._look && this._look.who === who ? this._look : (this._look = { who, look: sanitizeLook(m.look), name: m.name });
     this.open(`<h2>외형 변경 — ${esc(m.name)}</h2><div class="small9 dim">외형과 이름은 언제든 무료로 바꿀 수 있습니다.</div>
       <div class="create" style="margin-top:8px"><div class="col">
-        <div class="row"><img class="bigPrev" src="${previewURL(st.look, m.suit || "standard", m.gifts, 8, m.armorStage || 0)}" alt=""><div class="col sp">
-          <label>이름<input id="lName" type="text" maxlength="12" value="${esc(st.name)}"></label><button class="btn small" id="lRand">무작위</button></div></div>
-        <div>머리 모양</div>${choices("hair", HAIR_STYLES)}<div>머리 색</div>${swatches("hairColor", HAIR_COLORS)}</div>
-        <div class="col"><div>피부</div>${swatches("skin", SKIN_TONES)}<div>눈</div>${choices("eyes", EYE_TYPES)}${swatches("eyeColor", EYE_COLORS)}<div>입</div>${choices("mouth", MOUTHS)}
-        <label class="check"><input id="lBlush" type="checkbox" ${st.look.blush ? "checked" : ""}><span>볼터치</span></label>
-        <button class="btn wide" id="lSave">저장</button><button class="btn wide" id="lCancel">취소</button></div></div>`, { wide: true });
+        <div class="row"><img class="bigPrev" src="${previewURL(st.look, m.suit || "standard", m.gifts, 10, m.armorStage || 0)}" alt=""><div class="col sp">
+          <label>이름<input id="lName" type="text" maxlength="12" value="${esc(st.name)}"></label><button class="btn small" id="lRand">무작위</button>
+          <button class="btn wide" id="lSave">저장</button><button class="btn wide" id="lCancel">취소</button></div></div></div>
+        <div class="col">${lookEditor(st.look)}</div></div>`, { wide: true });
     const box = $("modalBox"), keep = () => { st.name = $("lName").value; };
-    box.querySelectorAll("[data-lk]").forEach((b) => b.onclick = () => { this.click(); keep(); st.look[b.dataset.lk] = b.dataset.v; this.openLook(who); });
+    bindLook(box, st.look, () => { this.click(); keep(); this.openLook(who); });
     $("lRand").onclick = () => { this.click(); keep(); st.look = randomLook(); this.openLook(who); };
-    $("lBlush").onchange = (e) => { keep(); st.look.blush = e.target.checked; this.openLook(who); };
     $("lCancel").onclick = () => { this.click(); this._look = null; this.openStaff(); };
     $("lSave").onclick = () => {
-      this.click(); keep(); const name = st.name.trim();
-      s.setLook(who, st.look, name);
-      if (s.isClient && who === "me") { Object.assign(m, { look: { ...st.look }, name: name || m.name }); if (s.myChar) { s.myChar.look = { ...st.look }; if (name) s.myChar.name = name; saveGuestChar(s.myChar); } s.refreshLook(); }
+      this.click(); keep(); const name = st.name.trim(), look = sanitizeLook(st.look);
+      s.setLook(who, look, name);
+      if (s.isClient && who === "me") { Object.assign(m, { look: { ...look }, name: name || m.name }); if (s.myChar) { s.myChar.look = { ...look }; if (name) s.myChar.name = name; saveGuestChar(s.myChar); } s.refreshLook(); }
       this._look = null; this.openStaff();
     };
   }
@@ -837,8 +856,6 @@ export default class UI {
     const roll = () => { const d = () => 1 + Math.floor(Math.random() * 10); STATS.forEach((s) => { stats[s.id] = 12 + d() + d(); }); rolls++; };
     const used = () => STATS.reduce((a, s) => a + stats[s.id], 0);
 
-    const swatches = (key, list) => `<div class="sw">${list.map((c) => `<button class="swatch ${look[key] === c ? "on" : ""}" data-k="${key}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`;
-    const choices = (key, list) => `<div class="choices">${list.map((o) => `<button class="btn small ${look[key] === o.id ? "on" : ""}" data-k="${key}" data-v="${o.id}">${o.ko}</button>`).join("")}</div>`;
 
     const render = () => {
       const lv = employeeLevel(stats);
@@ -850,16 +867,10 @@ export default class UI {
       this.open(`<h2>${title}</h2>
         <div class="create">
           <div class="col">
-            <div class="row"><img class="bigPrev" src="${previewURL(look, "standard", null, 8)}" alt="미리보기"><div class="col sp">
+            <div class="row"><img class="bigPrev" src="${previewURL(look, "standard", null, 10)}" alt="미리보기"><div class="col sp">
               <label>이름<input id="cName" type="text" maxlength="12" value="${esc(this._name || "신입 직원")}"></label>
               <button class="btn small" id="cRand">외형 무작위</button></div></div>
-            <div>머리 모양</div>${choices("hair", HAIR_STYLES)}
-            <div>머리 색</div>${swatches("hairColor", HAIR_COLORS)}<input id="cHairPick" type="color" value="${look.hairColor}" aria-label="머리 색 직접 고르기">
-            <div>피부</div>${swatches("skin", SKIN_TONES)}
-            <div>눈 모양</div>${choices("eyes", EYE_TYPES)}
-            <div>눈 색</div>${swatches("eyeColor", EYE_COLORS)}
-            <div>입</div>${choices("mouth", MOUTHS)}
-            <label class="check"><input id="cBlush" type="checkbox" ${look.blush ? "checked" : ""}><span>볼터치</span></label>
+            ${lookEditor(look)}
           </div>
           <div class="col">
             <div class="tabs"><button class="btn small ${mode === "alloc" ? "on" : ""}" id="mAlloc">포인트 배분</button><button class="btn small ${mode === "dice" ? "on" : ""}" id="mDice">주사위</button></div>
@@ -872,7 +883,7 @@ export default class UI {
           </div>
         </div>`, { dismissable: false, wide: true });
       const box = $("modalBox");
-      box.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => { this.click(); look[b.dataset.k] = b.dataset.v; keepName(); render(); });
+      bindLook(box, look, () => { this.click(); keepName(); render(); });
       box.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => {
         this.click(); const id = b.dataset.st, dlt = +b.dataset.d;
         const nv = Math.max(MIN, Math.min(MAX, stats[id] + dlt));
@@ -881,12 +892,10 @@ export default class UI {
       });
       const keepName = () => { this._name = $("cName")?.value ?? this._name; };
       $("cRand").onclick = () => { this.click(); Object.assign(look, randomLook()); keepName(); render(); };
-      $("cHairPick").oninput = (e) => { look.hairColor = e.target.value; keepName(); render(); };
-      $("cBlush").onchange = (e) => { look.blush = e.target.checked; keepName(); render(); };
       $("mAlloc").onclick = () => { this.click(); mode = "alloc"; stats = { fortitude: 20, prudence: 20, temperance: 20, justice: 20 }; keepName(); render(); };
       $("mDice").onclick = () => { this.click(); mode = "dice"; if (!rolls) roll(); keepName(); render(); };
       const r = $("cRoll"); if (r) r.onclick = () => { this.s.sfx("pe_success", "ui"); roll(); keepName(); render(); };
-      $("cGo").onclick = () => { const n = ($("cName").value || "").trim() || "신입 직원"; this.forceClose(); onDone(n, { ...look }, { ...stats }); };
+      $("cGo").onclick = () => { const n = ($("cName").value || "").trim() || "신입 직원"; this.forceClose(); onDone(n, sanitizeLook(look), { ...stats }); };
     };
     render();
   }

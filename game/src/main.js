@@ -1,3 +1,4 @@
+import * as spritesDbg from "./game/sprites.js";
 import * as rules from "./game/rules.js";
 import Phaser from "phaser";
 import FacilityScene from "./scenes/FacilityScene.js";
@@ -19,6 +20,7 @@ async function boot() {
     scene: [FacilityScene],
   });
   window.__rules = rules;   // automated tests read the rules directly
+  window.__sprites = spritesDbg;   // tests: look gallery
   installClock(window.__game);   // TT2 speed, seamless resume, background keep-alive (game/clock.js)
 }
 boot();

@@ -2,22 +2,51 @@
 const W = 13, H = 15;
 
 export const HAIR_STYLES = [
-  { id: "short", ko: "짧은 머리" }, { id: "side", ko: "옆 가르마" }, { id: "long", ko: "긴 머리" },
-  { id: "bob", ko: "단발" }, { id: "pony", ko: "포니테일" }, { id: "twin", ko: "양갈래" },
-  { id: "buzz", ko: "짧게 민 머리" }, { id: "bald", ko: "민머리" },
+  { id: "short", ko: "짧은 머리" }, { id: "side", ko: "옆 가르마" }, { id: "center", ko: "가운데 가르마" }, { id: "messy", ko: "부스스" },
+  { id: "spiky", ko: "삐죽" }, { id: "curly", ko: "곱슬" }, { id: "afro", ko: "아프로" }, { id: "mohawk", ko: "모히칸" },
+  { id: "long", ko: "긴 머리" }, { id: "wavy", ko: "긴 웨이브" }, { id: "hime", ko: "일자 앞머리" }, { id: "longbang", ko: "눈 가린 앞머리" },
+  { id: "bob", ko: "단발" }, { id: "pony", ko: "포니테일" }, { id: "sidepony", ko: "옆 포니테일" }, { id: "braid", ko: "땋은 머리" },
+  { id: "twin", ko: "양갈래" }, { id: "bun", ko: "올림머리" }, { id: "buzz", ko: "짧게 민 머리" }, { id: "bald", ko: "민머리" },
 ];
 export const HAIR_COLORS = ["#42302c", "#1e1c22", "#6b4a2e", "#a0703c", "#d9b45a", "#e8e0d0", "#8a8a96", "#a8343a", "#d86a8c", "#5a8ad8", "#4aa876", "#7a52b8"];
 export const SKIN_TONES = ["#f2ccb0", "#e8b896", "#d09a74", "#a8724e", "#7a5038", "#f4dccc"];
 export const EYE_COLORS = ["#1e1c28", "#4a3020", "#2a5aa8", "#2a8a5a", "#a83030", "#8a6ad8", "#c89a2a", "#6a6a78"];
-export const EYE_TYPES = [{ id: "dot", ko: "점" }, { id: "tall", ko: "세로" }, { id: "wide", ko: "가로" }];
-export const MOUTHS = [{ id: "none", ko: "없음" }, { id: "dot", ko: "작은 입" }, { id: "open", ko: "벌린 입" }];
+export const EYE_TYPES = [{ id: "dot", ko: "점" }, { id: "tall", ko: "세로" }, { id: "wide", ko: "가로" }, { id: "big", ko: "큰 눈" },
+  { id: "sharp", ko: "날카로운" }, { id: "sleepy", ko: "졸린" }, { id: "closed", ko: "감은 눈" }, { id: "shine", ko: "반짝" }];
+export const BROWS = [{ id: "none", ko: "없음" }, { id: "thin", ko: "얇은" }, { id: "thick", ko: "굵은" }, { id: "angry", ko: "치켜뜬" }, { id: "worried", ko: "처진" }];
+export const MOUTHS = [{ id: "none", ko: "없음" }, { id: "dot", ko: "작은 입" }, { id: "open", ko: "벌린 입" }, { id: "smile", ko: "미소" },
+  { id: "frown", ko: "시무룩" }, { id: "cat", ko: "고양이 입" }, { id: "grin", ko: "이 드러낸" }];
+export const BEARDS = [{ id: "none", ko: "없음" }, { id: "stubble", ko: "까칠한 수염" }, { id: "mustache", ko: "콧수염" }, { id: "goatee", ko: "염소수염" }, { id: "full", ko: "덥수룩한 수염" }];
+export const FACE_ACC = [{ id: "none", ko: "없음" }, { id: "glasses", ko: "안경" }, { id: "shades", ko: "선글라스" }, { id: "monocle", ko: "외눈 안경" },
+  { id: "eyepatch", ko: "안대" }, { id: "mask", ko: "마스크" }, { id: "bandage", ko: "반창고" }];
+export const HEAD_ACC = [{ id: "none", ko: "없음" }, { id: "hairpin", ko: "머리핀" }, { id: "ribbon", ko: "리본" }, { id: "headband", ko: "머리띠" },
+  { id: "flower", ko: "꽃" }, { id: "earring", ko: "귀걸이" }];
+export const ACC_COLORS = ["#e8574a", "#f0b429", "#4fd17a", "#4fc8d0", "#5a8ad8", "#a070d8", "#e070a8", "#e8e6e0", "#1e1c28"];
+export const TIE_COLORS = ["#c42c34", "#2a4a8a", "#2a6a4a", "#6a2a6a", "#1e1c28", "#c89a2a", "#8a8a96"];
+const HEX = /^#[0-9a-f]{6}$/i;
+const ids = (list) => list.map((o) => o.id);
+// every field of a look, checked (saves from older versions, and looks sent by guests, are filled in / cleaned)
+export function sanitizeLook(l = {}) {
+  const d = defaultLook(), one = (v, list, def) => (ids(list).includes(v) ? v : def), col = (v, def) => (typeof v === "string" && HEX.test(v) ? v.toLowerCase() : def);
+  return {
+    hair: one(l.hair, HAIR_STYLES, d.hair), hairColor: col(l.hairColor, d.hairColor), hairHi: l.hairHi ? col(l.hairHi, null) : null,
+    skin: col(l.skin, d.skin), eyes: one(l.eyes, EYE_TYPES, d.eyes), eyeColor: col(l.eyeColor, d.eyeColor),
+    brows: one(l.brows, BROWS, d.brows), mouth: one(l.mouth, MOUTHS, d.mouth), beard: one(l.beard, BEARDS, d.beard),
+    face: one(l.face, FACE_ACC, d.face), head: one(l.head, HEAD_ACC, d.head), accColor: col(l.accColor, d.accColor),
+    tie: col(l.tie, d.tie), blush: !!l.blush,
+  };
+}
 
 export function defaultLook() {
-  return { hair: "short", hairColor: HAIR_COLORS[0], skin: SKIN_TONES[0], eyes: "dot", eyeColor: EYE_COLORS[0], mouth: "none", blush: true };
+  return { hair: "short", hairColor: HAIR_COLORS[0], hairHi: null, skin: SKIN_TONES[0], eyes: "dot", eyeColor: EYE_COLORS[0], brows: "none", mouth: "none",
+    beard: "none", face: "none", head: "none", accColor: ACC_COLORS[0], tie: TIE_COLORS[0], blush: true };
 }
 export function randomLook() {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  return { hair: pick(HAIR_STYLES).id, hairColor: pick(HAIR_COLORS), skin: pick(SKIN_TONES), eyes: pick(EYE_TYPES).id, eyeColor: pick(EYE_COLORS), mouth: pick(MOUTHS).id, blush: Math.random() < 0.6 };
+  const maybe = (p, list) => (Math.random() < p ? pick(list.slice(1)).id : "none");
+  return { hair: pick(HAIR_STYLES).id, hairColor: pick(HAIR_COLORS), hairHi: null, skin: pick(SKIN_TONES), eyes: pick(EYE_TYPES).id, eyeColor: pick(EYE_COLORS),
+    brows: maybe(0.5, BROWS), mouth: pick(MOUTHS).id, beard: maybe(0.15, BEARDS), face: maybe(0.2, FACE_ACC), head: maybe(0.2, HEAD_ACC),
+    accColor: pick(ACC_COLORS), tie: Math.random() < 0.6 ? TIE_COLORS[0] : pick(TIE_COLORS), blush: Math.random() < 0.6 };
 }
 
 const OUT = "#1e1c28";
@@ -40,6 +69,18 @@ const HAIR = {
   bob:   ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", ".OxxxxxxxxxO.", ".Oxxx.xx.xxO.", ".Ox.......xO.", ".OxO.....OxO.", "..O.......O..", "............."],
   pony:  ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxOO.", "..OxxxxxxxOxO", "...x.xx..xOxO", "..........OxO", "..........OxO", "...........O.", "............."],
   twin:  ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", "..OxxxxxxxO..", "OO.x.xx..x.OO", "OxO.......OxO", "OxO.......OxO", "OxO.......OxO", ".O.........O."],
+  center:   ["....OOOOO....", "...OxxOxxO...", "..OxyxOxyxO..", "..OxxxOxxxO..", "..Oxx...xxO..", "..Ox.....xO..", ".............", ".............", "............."],
+  messy:    ["..O.OOOOO.O..", "..OxOxyxOxO..", "..OxxyyxxxO..", ".OxxxxxxxxxO.", "..xx.xxx.xx..", ".............", ".............", ".............", "............."],
+  spiky:    ["..O.O.O.O.O..", "..OxOxOxOxO..", "..OxxyyxxxO..", "..OxxxxxxxO..", "...x.xx..x...", ".............", ".............", ".............", "............."],
+  curly:    ["...OOOOOOO...", "..OxyxxyxxO..", ".OxxyxxxyxxO.", ".OxxxxxxxxxO.", ".Ox.x.x.x.xO.", ".Ox.......xO.", "..O.......O..", ".............", "............."],
+  afro:     ["..OOOOOOOOO..", ".OxxyxxxyxxO.", "OxxyyxxxyyxxO", "OxxxxxxxxxxxO", "Oxx.......xxO", "Oxx.......xxO", ".Ox.......xO.", "..O.......O..", "............."],
+  mohawk:   [".....OOO.....", "....OxyxO....", "...OxxyxxO...", "..OO.xxx.OO..", ".............", ".............", ".............", ".............", "............."],
+  wavy:     ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", ".OxxxxxxxxxO.", ".Oxx.xx..xxO.", "Ox.........xO", ".Ox.......xO.", "Ox.........xO", ".OxO.....OxO."],
+  hime:     ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", ".OxxxxxxxxxO.", ".OxxxxxxxxxO.", ".Ox.......xO.", ".Ox.......xO.", ".Ox.......xO.", ".OxO.....OxO."],
+  longbang: ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", "..OxxxxxxxO..", "..Oxxxxx..O..", "..Oxxxx......", "..Oxxx.......", ".............", "............."],
+  sidepony: ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", ".OOxxxxxxxO..", "OxOx.xx..x...", "OxO..........", "OxO..........", ".O...........", "............."],
+  braid:    ["....OOOOO....", "...OxxyxxO...", "..OxxyyxxxO..", "..OxxxxxxxOO.", "...x.xx..xOyO", "..........OxO", "..........OyO", "..........OxO", "...........O."],
+  bun:      ["....OOOOO.OO.", "...OxxyxxOxyO", "..OxxyyxxxOxO", "..OxxxxxxxOO.", "...x.xx..x...", ".............", ".............", ".............", "............."],
   buzz:  ["....OOOOO....", "...OxxyxxO...", "..OxxxxxxxO..", ".............", ".............", ".............", ".............", ".............", "............."],
   bald:  [".............", "...O..y..O...", ".............", ".............", ".............", ".............", ".............", ".............", "............."],
 };
@@ -125,7 +166,8 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d");
   const px = (x, y, col) => { if (x < 0 || y < 0 || x >= W || y >= H) return; if (!col) ctx.clearRect(x, y, 1, 1); else { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); } };
-  const hair = look.hairColor, hairHi = shade(hair, 0.28), skin = look.skin, skinSh = shade(skin, -0.15);
+  look = { ...defaultLook(), ...look };
+  const hair = look.hairColor, hairHi = look.hairHi || shade(hair, 0.28), skin = look.skin, skinSh = shade(skin, -0.15), dark = shade(hair, -0.35);
   HEAD.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "O") px(x, y, OUT); else if (ch === "S") px(x, y, skin); }));
   (HAIR[look.hair] || HAIR.short).forEach((r, y) => [...r].forEach((ch, x) => {
     if (ch === "x") px(x, y, hair); else if (ch === "y") px(x, y, hairHi); else if (ch === "O") px(x, y, OUT);
@@ -138,7 +180,24 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
   else if (eyes === "tall") { E(4, 5); E(4, 6); E(8, 5); E(8, 6); }
   else if (eyes === "low") { E(4, 7); E(8, 7); px(4, 6, skinSh); px(8, 6, skinSh); }
   else if (eyes === "wide") { E(4, 6); E(5, 6); E(7, 6); E(8, 6); }
+  else if (eyes === "big") { E(4, 5); E(4, 6); E(3, 6); E(8, 5); E(8, 6); E(9, 6); px(4, 5, "#ffffff"); px(8, 5, "#ffffff"); }
+  else if (eyes === "sharp") { E(3, 5); E(4, 6); E(9, 5); E(8, 6); }
+  else if (eyes === "sleepy") { E(4, 6); E(5, 6); E(7, 6); E(8, 6); px(4, 5, OUT); px(5, 5, OUT); px(7, 5, OUT); px(8, 5, OUT); }
+  else if (eyes === "closed") { px(3, 6, OUT); px(4, 5, OUT); px(5, 6, OUT); px(7, 6, OUT); px(8, 5, OUT); px(9, 6, OUT); }
+  else if (eyes === "shine") { E(4, 6); E(8, 6); E(4, 5); E(8, 5); px(5, 5, "#ffffff"); px(9, 5, "#ffffff"); }
   else { E(4, 6); E(8, 6); }
+  if (!face && state !== "dead") {   // brows
+    const B = (x, y) => px(x, y, dark);
+    if (look.brows === "thin") { B(4, 4); B(8, 4); }
+    else if (look.brows === "thick") { B(3, 4); B(4, 4); B(5, 4); B(7, 4); B(8, 4); B(9, 4); }
+    else if (look.brows === "angry") { B(3, 3); B(4, 4); B(5, 4); B(9, 3); B(8, 4); B(7, 4); }
+    else if (look.brows === "worried") { B(3, 4); B(4, 4); B(5, 3); B(9, 4); B(8, 4); B(7, 3); }
+  }
+  // beard (under the mouth)
+  if (look.beard === "stubble") [[4, 7], [6, 8], [8, 7], [5, 8], [7, 8]].forEach(([x, y]) => px(x, y, shade(skin, -0.3)));
+  else if (look.beard === "mustache") [[4, 7], [5, 7], [7, 7], [8, 7]].forEach(([x, y]) => px(x, y, dark));
+  else if (look.beard === "goatee") [[5, 8], [6, 8], [7, 8], [6, 7]].forEach(([x, y]) => px(x, y, dark));
+  else if (look.beard === "full") [[3, 7], [9, 7], [4, 8], [5, 8], [6, 8], [7, 8], [8, 8], [3, 6], [9, 6]].forEach(([x, y]) => px(x, y, hair));
   if (look.blush && state === "normal") { px(3, 7, "#e07a7a"); px(9, 7, "#e07a7a"); }
   if (face) {
     if (face.brow) { px(3, 4, OUT); px(5, 4, OUT); px(7, 4, OUT); px(9, 4, OUT); }
@@ -149,12 +208,31 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
   }
   else if (look.mouth === "dot") px(6, 7, shade(skin, -0.45));
   else if (look.mouth === "open") { px(6, 7, "#6a2028"); }
+  else if (look.mouth === "smile") { px(5, 7, OUT); px(6, 8, OUT); px(7, 7, OUT); }
+  else if (look.mouth === "frown") { px(5, 8, OUT); px(6, 7, OUT); px(7, 8, OUT); }
+  else if (look.mouth === "cat") { px(4, 7, OUT); px(5, 8, OUT); px(6, 7, OUT); px(7, 8, OUT); px(8, 7, OUT); }
+  else if (look.mouth === "grin") { px(5, 7, OUT); px(6, 7, "#f4f1e8"); px(7, 7, OUT); }
   // body
-  const b = BODY[suit] || BODY.standard;
+  const b = BODY[suit] || BODY.standard, pal = suit === "standard" || !BODY[suit] ? { ...b.pal, R: look.tie } : b.pal;   // the suit's tie takes the chosen colour
   b.rows.forEach((r, i) => [...r].forEach((ch, x) => {
     const y = 9 + i;
-    if (ch === "O") px(x, y, OUT); else if (ch === "S") px(x, y, skin); else if (b.pal[ch]) px(x, y, b.pal[ch]);
+    if (ch === "O") px(x, y, OUT); else if (ch === "S") px(x, y, skin); else if (pal[ch]) px(x, y, pal[ch]);
   }));
+  // accessories (face: glasses … ; head: hairpin …), not on the dead
+  if (state !== "dead") {
+    const A = look.accColor;
+    if (look.face === "glasses") { [[3, 5], [5, 5], [3, 7], [5, 7], [7, 5], [9, 5], [7, 7], [9, 7], [6, 6]].forEach(([x, y]) => px(x, y, OUT)); }
+    else if (look.face === "shades") { [[3, 6], [4, 6], [5, 6], [7, 6], [8, 6], [9, 6], [6, 6], [2, 6], [10, 6]].forEach(([x, y]) => px(x, y, "#141218")); px(4, 6, "#4a4a5a"); px(8, 6, "#4a4a5a"); }
+    else if (look.face === "monocle") { [[7, 5], [9, 5], [7, 7], [9, 7], [8, 4], [10, 6], [10, 7]].forEach(([x, y]) => px(x, y, "#c89a2a")); }
+    else if (look.face === "eyepatch") { [[7, 5], [8, 5], [9, 5], [7, 6], [8, 6], [9, 6]].forEach(([x, y]) => px(x, y, "#141218")); px(3, 4, "#141218"); px(10, 5, "#141218"); }
+    else if (look.face === "mask") { [[3, 7], [4, 7], [5, 7], [6, 7], [7, 7], [8, 7], [9, 7], [4, 8], [5, 8], [6, 8], [7, 8], [8, 8]].forEach(([x, y]) => px(x, y, A === "#1e1c28" ? "#e8e6e0" : A)); }
+    else if (look.face === "bandage") { px(2, 7, "#f4e8d8"); px(3, 7, "#e8d0b8"); }
+    if (look.head === "hairpin") { px(3, 2, A); px(4, 2, A); px(4, 3, shade(A, 0.4)); }
+    else if (look.head === "ribbon") { px(8, 0, A); px(10, 0, A); px(9, 1, shade(A, -0.2)); px(8, 1, A); px(10, 1, A); }
+    else if (look.head === "headband") { for (let x = 3; x <= 9; x++) px(x, 2, A); px(2, 3, A); px(10, 3, A); }
+    else if (look.head === "flower") { px(9, 1, A); px(10, 2, A); px(9, 3, A); px(8, 2, A); px(9, 2, "#f0d860"); }
+    else if (look.head === "earring") { px(2, 8, A); px(10, 8, A); }
+  }
   // walking: one foot forward (out by a pixel), the other lifted
   if (step) {
     const fy = 9 + b.rows.length - 1, [fwd, back] = step === 1 ? [[1, 2], [10, 11]] : [[11, 10], [2, 1]];
