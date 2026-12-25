@@ -3,7 +3,7 @@
 import { Net } from "./net.js";
 import { Agent } from "../scenes/staff.js";
 import { ClerkAgent } from "../scenes/clerk.js";
-import { animBreacher } from "../scenes/breach.js";
+import { animBreacher, drawWarn } from "../scenes/breach.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
 import { saveGuestChar } from "../game/save.js";
 
@@ -43,7 +43,7 @@ export const clientMethods = {
       case "result": return this.ui.result(d.html);
       case "intro": this.mini.intro(1200); return;
       case "round":
-        this.mini.play(d.workId, d.diff, d.label, d.phrase, d.melt).then((ok) => this.net?.send("host", { t: "roundRes", id: d.id, ok, acc: this.mini.lastAcc ?? 0 }));
+        this.mini.play(d.workId, d.diff, d.label, d.phrase, d.melt, null, typeof d.subj === "string" && /^assets\/[\w-]+\.png$/.test(d.subj) ? d.subj : null).then((ok) => this.net?.send("host", { t: "roundRes", id: d.id, ok, acc: this.mini.lastAcc ?? 0 }));
         return;
       case "verdict": return this.mini.verdict(d.text, false);
       case "miniHide": return this.mini.hide();
@@ -151,12 +151,12 @@ export const clientMethods = {
       seen.add(b.i);
       let p = this.brPuppets.get(b.i);
       if (!p) {
-        p = { an: b.an, img: (b.an ? this.add.sprite(b.x, b.y, b.an, 0) : this.add.image(b.x, b.y, b.sp)).setOrigin(0.5, 1), bar: this.add.graphics().setDepth(10002), tele: this.add.rectangle(0, 0, 10, 10, 0xd8282c, 0).setDepth(9500), x: b.x, y: b.y, alive: true, isBreacher: true };
+        p = { an: b.an, img: (b.an ? this.add.sprite(b.x, b.y, b.an, 0) : this.add.image(b.x, b.y, b.sp)).setOrigin(0.5, 1), bar: this.add.graphics().setDepth(10002), tele: this.add.rectangle(0, 0, 10, 10, 0xd8282c, 0).setDepth(9500), warn: this.add.graphics().setDepth(9501), mark: this.add.text(0, 0, "!", { fontFamily: "Galmuri11", fontSize: "12px", color: "#ff5040", stroke: "#1a0808", strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(10003).setVisible(false), x: b.x, y: b.y, alive: true, isBreacher: true };
         this.brPuppets.set(b.i, p);
       }
-      Object.assign(p, { tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, ph: b.ph, mv: b.mv, box: b.box });
+      Object.assign(p, { tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, ph: b.ph, mv: b.mv, box: b.box, tl: b.tl, tt: b.tt, dir: b.dir, tlAt: this.time.now });
     }
-    for (const [i, p] of this.brPuppets) if (!seen.has(i)) { if (this.started && p.hp <= p.hpM * 0.15) this.breachCorpse(p.an, p.x, p.y, p.f < 0); p.img.destroy(); p.bar.destroy(); p.tele.destroy(); this.brPuppets.delete(i); }
+    for (const [i, p] of this.brPuppets) if (!seen.has(i)) { if (this.started && p.hp <= p.hpM * 0.15) this.breachCorpse(p.an, p.x, p.y, p.f < 0); p.img.destroy(); p.bar.destroy(); p.tele.destroy(); p.warn?.destroy(); p.mark?.destroy(); this.brPuppets.delete(i); }
     this.breachers = [...this.brPuppets.values()];
     const y = d.you, e = this.G?.employee; if (!y || !e) return;
     e.hp = y.hp; e.sp = y.sp;
@@ -186,7 +186,7 @@ export const clientMethods = {
       const bob = !p.an && p.mv ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
       p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (!p.an && p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
       p.bar.clear();
-      if (p.ph === "lwind" && p.box) p.tele.setPosition(p.box.x, p.box.y).setSize(p.box.w, p.box.h).setOrigin(0.5).setAlpha(0.18 + 0.14 * Math.sin(time / 50)); else p.tele.setAlpha(0);
+      drawWarn(p.warn, p.mark, p.ph, p.box, p.x, p.y, time, Math.max(0, (p.tl || 0) - (this.time.now - (p.tlAt || 0)) / 1000), p.tt || 0.6, p.dir);
 
     }
     if (!rc && time - (this._posT || 0) > 50) {
@@ -217,7 +217,7 @@ export const clientMethods = {
   leaveRoom(silent) {
     this.net?.close(); this.net = null;
     for (const p of this.puppets?.values() || []) p.destroy();
-    for (const p of this.brPuppets?.values() || []) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); }
+    for (const p of this.brPuppets?.values() || []) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); p.warn?.destroy(); p.mark?.destroy(); }
     this.puppets = new Map(); this.npcs = []; this.brPuppets = new Map(); this.breachers = [];
     this.isClient = false; this.started = false; this.G = null; this.remoteCtl = null; this.netSpeed = 1; this.applySpeed?.();
     this.mini.abort(); this.mini.hide();

@@ -17,6 +17,7 @@ try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* storage off */ } };
 
 const mini = new Minigame($("stage"), null);
+const SUBJ = ["assets/one_sin.png", "assets/fairy_festival_portrait.png", "assets/wellcheers_portrait.png", "assets/spider_bud.png", "assets/abno_176mhz_portrait.png", "assets/armor.png"];   // sample abnormalities
 let playing = false, run = 0;   // run: bumps when a session is cancelled by switching games
 
 const tick = () => Math.round(1000 / (0.3 * (1 + (+$("temp").value || 0) / 100)));   // box_speed 0.3 (current abnormalities)
@@ -55,7 +56,7 @@ async function go() {
   for (let i = 0; i < n; i++) {
     if (my !== run) return;
     const phrase = GROUPS[a][Math.floor(Math.random() * GROUPS[a].length)];
-    const ok = await mini.play(w.id, d, `PE-박스 ${i + 1}/${n}`, phrase, false, a);
+    const ok = await mini.play(w.id, d, `PE-박스 ${i + 1}/${n}`, phrase, false, a, SUBJ[st.cur % SUBJ.length]);
     if (my !== run) return;   // cancelled: no result
     if (ok) pe++;
     time += mini.lastTime || 0;

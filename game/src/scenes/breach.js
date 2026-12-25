@@ -15,6 +15,29 @@ export function animBreacher(spr, key, phase, moving) {
   if (want === "idle") { spr.stop(); spr.setFrame(0); } else spr.play(`${key}_${want}`);
 }
 
+// attack warning (host breachers and guests' puppets alike): a pulsing red zone on the floor where the hit lands,
+// with a border that closes in as the strike nears, a direction arrow for a lunge, and a "!" over the head
+export function drawWarn(gfx, mark, phase, box, x, y, time, left = 0, total = 1, dir = null) {
+  gfx.clear();
+  const on = (phase === "windup" || phase === "lwind") && box;
+  mark.setVisible(!!on);
+  if (!on) return;
+  const k = Math.max(0, Math.min(1, 1 - left / Math.max(0.01, total))), pulse = 0.5 + 0.5 * Math.sin(time / 45);
+  gfx.fillStyle(0xd8282c, 0.16 + 0.22 * k + 0.08 * pulse).fillRect(box.x - box.w / 2, box.y - box.h / 2, box.w, box.h);
+  gfx.lineStyle(1, 0xff5040, 0.9).strokeRect(box.x - box.w / 2 + 0.5, box.y - box.h / 2 + 0.5, box.w - 1, box.h - 1);
+  const ix = (box.w / 2) * (1 - k), iy = (box.h / 2) * (1 - k);   // inner frame shrinks to the edge: the hit lands when they meet
+  gfx.lineStyle(1, 0xffd0c0, 0.7).strokeRect(box.x - box.w / 2 + (box.w / 2 - ix), box.y - box.h / 2 + (box.h / 2 - iy), Math.max(1, ix * 2), Math.max(1, iy * 2));
+  if (phase === "lwind" && dir) {   // lunge: chevrons along the path
+    for (let i = 1; i <= 3; i++) {
+      const d = (box.w > box.h ? box.w : box.h) * (i / 4) - 4, cx = x + dir.x * d, cy = y - 4 + dir.y * d, a = Math.atan2(dir.y, dir.x);
+      const p = (q, r) => [cx + Math.cos(a + q) * r, cy + Math.sin(a + q) * r];
+      const [ax, ay] = p(0, 4), [bx, by] = p(2.5, 4), [ex, ey] = p(-2.5, 4);
+      gfx.lineStyle(2, 0xffe0a0, (Math.floor(time / 90) + i) % 3 === 0 ? 1 : 0.45).beginPath().moveTo(bx, by).lineTo(ax, ay).lineTo(ex, ey).strokePath();
+    }
+  }
+  mark.setPosition(Math.round(x), Math.round(y - 30 - (Math.floor(time / 120) % 2))).setAlpha(0.6 + 0.4 * pulse);
+}
+
 export class Breacher {
   constructor(scene, unit, data) {
     this.s = scene; this.unit = unit; this.data = data; this.b = data.breach;
@@ -25,10 +48,12 @@ export class Breacher {
     this.anim = data.breach_anim && scene.textures.exists(data.breach_anim) ? data.breach_anim : null;
     this.img = (this.anim ? scene.add.sprite(this.x, this.y, this.anim, 0) : scene.add.image(this.x, this.y, data.breach_sprite || data.sprite)).setOrigin(0.5, 1);
     this.tele = scene.add.rectangle(0, 0, 18, 14, 0xd8282c, 0).setDepth(9500);
+    this.warn = scene.add.graphics().setDepth(9501);
+    this.mark = scene.add.text(0, 0, "!", { fontFamily: "Galmuri11", fontSize: "12px", color: "#ff5040", stroke: "#1a0808", strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(10003).setVisible(false);
     this.bar = scene.add.graphics().setDepth(10002);
     this.name = data.name_ko;
   }
-  destroy() { this.img.destroy(); this.tele.destroy(); this.bar.destroy(); this.alive = false; }
+  destroy() { this.img.destroy(); this.tele.destroy(); this.warn.destroy(); this.mark.destroy(); this.bar.destroy(); this.alive = false; }
   speed() { return this.b.speed * 1.25; }
   strikeBox() { const r = this.b.attack.range; return { x: this.x + this.facing * (r * 0.6), y: this.y - 4, w: r * 1.3, h: 14 }; }
   // the lunge's path as a box (telegraph, guests, NPC dodging)
@@ -66,7 +91,7 @@ export class Breacher {
   startStagger() {
     const st = this.b.stagger;
     this.phase = "stagger"; this.t = st.ms; this.staggerCd = st.cd; this.dmgLog = []; this.path = []; this.lunge = null;
-    this.tele.setAlpha(0);
+    this.tele.setAlpha(0); this.warn.clear(); this.mark.setVisible(false);
     this.s.playFx("daze", this.x, this.y - 22, { depth: 10001 });
     this.s.floatTextAt(this.x, this.y - 30, "휘청!", "#f5c030");
     this.s.sfx("swing", "sfx", 0.4);
@@ -90,7 +115,6 @@ export class Breacher {
       }
     } else if (this.phase === "lwind") {
       this.t -= dt;
-      const bx = this.lungeBox(); this.tele.setPosition(bx.x, bx.y).setSize(bx.w, bx.h).setOrigin(0.5).setAlpha(0.18 + 0.14 * Math.sin(time / 50));
       if (this.t <= 0) { this.phase = "lunge"; this.lunge.left = L.dist; this.lunge.hitSet = new Set(); this.tele.setAlpha(0); s.sfx("swing", "sfx", 0.9); }
     } else if (this.phase === "lunge") {
       const lg = this.lunge, st = Math.min(lg.left, L.speed * dt), nx = this.x + lg.dir.x * st, ny = this.y + lg.dir.y * st;
@@ -141,5 +165,7 @@ export class Breacher {
     const reel = this.phase === "stagger" ? (Math.floor(time / 90) % 2 ? 1 : -1) : 0;
     this.img.setPosition(Math.round(this.x + reel), Math.round(this.y + 3 + bob + lift)).setFlipX(this.facing < 0).setDepth(this.y + 2);
     this.bar.clear();   // HP is shown by the scene's G.O ring (정보팀 research)
+    const th = this.threat?.();
+    drawWarn(this.warn, this.mark, this.phase, th?.box, this.x, this.y, time, this.t, this.phase === "lwind" ? this.b.lunge.windup : this.b.attack.windup, this.lunge?.dir);
   }
 }

@@ -88,14 +88,15 @@ export class Work {
     if (me) await this.mini.intro(900);
     else { this.net.send(who.peer, { t: "intro" }); await new Promise((r) => this.time.delayedCall(900, r)); }
     let lastPhrase = "";
+    const subj = `assets/${D.portrait || D.sprite}.png`;   // the abnormality itself appears in the minigames
     for (let i = 0; i < max; i++) {
       if (!live()) { interrupted = true; break; }
       let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;
       u.workInfo.phrase = phrase;
       const label = `PE-박스 ${i + 1}/${max}`;
       const { cleared } = me
-        ? { cleared: await this.mini.play(workId, diff, label, phrase, melt) }
-        : await this.guestRound(who, { workId, diff, label, phrase, melt });
+        ? { cleared: await this.mini.play(workId, diff, label, phrase, melt, null, subj) }
+        : await this.guestRound(who, { workId, diff, label, phrase, melt, subj });
       if (!live()) { interrupted = true; break; }
       if (cleared) { pe++; cells[i] = 1; this.spawnPeBox(u); }
       else { cells[i] = -1; this.workHurt(u, who); }
