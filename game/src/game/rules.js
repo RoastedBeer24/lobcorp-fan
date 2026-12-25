@@ -34,7 +34,7 @@ export const SUITS = {
                special: "용기 II 이상이면 진압 중 이동 속도 +2.5", perk: { req: { fortitude: 2 }, suppressMove: 2.5 } },
   regret:    { name: "후회", risk: "TETH", resist: { RED: 0.7, WHITE: 1.2, BLACK: 0.8, PALE: 2.0 }, req: {} },
   daredevil: { name: "필사즉생", risk: "TETH", resist: { RED: 0.6, WHITE: 0.9, BLACK: 0.9, PALE: 2.0 }, req: { temperance: 2 } },
-  noise:     { name: "노이즈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.7, BLACK: 0.6, PALE: 2.0 }, req: {} },
+  noise:     { name: "노이즈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.7, BLACK: 0.6, PALE: 2.0 }, req: { prudence: 2 } },
 };
 export const GIFTS = GIFT_DEFS;
 // the active definition of a worn gift (Crumbling Armor's piece changes with its stage)

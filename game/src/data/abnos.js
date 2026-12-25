@@ -29,7 +29,7 @@ export const ABNOS = {
     ego: {
       weapon: { id: "redeyes", name: "적안", risk: "TETH", type: "RED", damage: [7, 9], speed: "보통", range: "보통", kind: "둔기", cost: 20, stock: 3, req: {}, special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
       suit: { id: "redeyes", name: "적안", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, cost: 30, stock: 1, req: { fortitude: 2 }, special: "용기 II 이상이면 진압 중 이동 속도 +2.5" },
-      gift: { id: "redeyes", name: "적안", slot: "눈", chance: 0.05, bonus: { rate: 3, work: 3 } },
+      gift: { id: "redeyes", name: "적안", slot: "눈", chance: 0.05, bonus: { rate: 2, work: 2 } },
     },
     flavor: { 0: ["천장 어딘가에서 무수한 붉은 눈이 깜빡인다."], 2: ["발밑에서 작은 것들이 사각거리며 흩어진다."], 4: ["고치 하나가 천천히 흔들린다."], 6: ["어미는 아직 내려오지 않았다."], 8: ["새끼들이 배고파한다."] },
   },
@@ -109,7 +109,7 @@ export const ABNOS = {
       { obs: 2, text: "목소리가 끊긴 뒤 커다란 폭발음이 이어졌고, 여러 사람의 비명이 섞여 들렸다. 그리고 모든 것이 조용해졌다." },
       { obs: 3, text: "그 자리에 있던 직원들은 이유 없이 서로를 향한 분노에 사로잡혔다. 그날의 일을 상담받겠다는 사람은 아무도 없었다." }],
     ego: {
-      suit: { id: "noise", name: "노이즈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.7, BLACK: 0.6, PALE: 2.0 }, cost: 30, stock: 1, req: {} },
+      suit: { id: "noise", name: "노이즈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.7, BLACK: 0.6, PALE: 2.0 }, cost: 30, stock: 1, req: { prudence: 2 } },
       gift: { id: "noise", name: "노이즈", slot: "브로치", chance: 0.05, bonus: { move: 2, atk: 2 }, note: "같은 환상체의 방어구와 함께 착용하면 정신력 −10, 공격 속도 +10" },
     },
     flavor: { 0: ["격리실 전체에 불길한 압박감이 감돈다."], 2: ["슬픔과 분노가 뒤섞인 기운이 방 안을 짓누른다."], 4: ["어디선가 비릿한 냄새가 난다."], 6: ["멀리서 누군가 울부짖는 소리가 들린 것 같다."], 8: ["잡음 사이로 폭발음이 섞여 든다."] },
@@ -133,7 +133,7 @@ export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "heart
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {
   penitence: { name: "참회", slot: "hat", abno: "one_sin", stats: { prudence: 2 }, sub: {}, abnoRate: 0.10 },
-  redeyes: { name: "적안", slot: "eye", abno: "spider_bud", stats: {}, sub: { rate: 3, work: 3 } },
+  redeyes: { name: "적안", slot: "eye", abno: "spider_bud", stats: {}, sub: { rate: 2, work: 2 } },   // Korean wiki: +2 / +2
   regret: { name: "후회", slot: "mouth", abno: "murderer", stats: { fortitude: 2, prudence: 2 }, sub: {} },
   // 1.76 MHz: with the same abnormality's suit worn as well, SP −10 and attack speed +10 more (original)
   noise: { name: "노이즈", slot: "brooch", abno: "mhz176", stats: {}, sub: { move: 2, atk: 2 }, set: { suit: "noise", stats: { prudence: -10 }, sub: { atk: 10 } } },

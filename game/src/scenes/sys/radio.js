@@ -1,10 +1,11 @@
 // 1.76 MHz (original): no body — its counter moves with work results, and at 0 its noise corrupts hallways and small
 // rooms one after another (from the nearest hallway, then across the department, then the next department), hurting
-// everyone inside with 4 WHITE every 3 s, until the counter is back at its maximum. It can be worked on meanwhile.
+// everyone inside with 4~5 WHITE every 1~2 s, until the counter is back at its maximum. It can be worked on meanwhile.
 // Zones are generic (rect + id) so other abnormalities that alter rooms can reuse them.
 import { T, FLOORS, FLOOR_RECT, CTRL_F } from "../layout.js";
 
-const SPREAD_MS = 12000, TICK_MS = 3000, DMG = 4;   // spread interval: fan value (the original only says "intervals")
+// original (Korean wiki): WHITE 4~5 every 1~2 s inside corrupted zones; the spread interval is a fan value
+const SPREAD_MS = 12000, tickMs = () => 1000 + Math.random() * 1000, dmg = () => 4 + Math.floor(Math.random() * 2);
 // corridor in three stretches + the office ("small room") on each floor
 export function zoneRect(id) {
   const [k, fs] = id.split("@"), f = +fs, o = FLOOR_RECT(f).y1;
@@ -27,7 +28,7 @@ export class Radio {
   radioActive() { return this.units.some((u) => u.radio); }
   radioStart(u) {
     if (u.radio) return;
-    u.radio = { zones: [], order: this.radioOrder(u), next: this.time.now, tick: this.time.now + TICK_MS };
+    u.radio = { zones: [], order: this.radioOrder(u), next: this.time.now, tick: this.time.now + tickMs() };
     this.ui.log(`<b>${u.data.name_ko}</b> — 시설 곳곳의 감시 카메라에 잡음이 번지기 시작했다. 클리포트 카운터를 최대로 되돌리면 멈춥니다.`, "bad");
     this.sfx("panic", "sfx", 0.5); this.refreshAlarm();
   }
@@ -58,9 +59,9 @@ export class Radio {
         this.syncRadioZones();
       }
       if (time >= r.tick) {
-        r.tick = time + TICK_MS;
+        r.tick = time + tickMs();
         const rects = r.zones.map(zoneRect);
-        for (const o of this.everyone()) if (o.alive && rects.some((z) => inRect(o, z))) this.hitEmployee(o, "WHITE", DMG, u.data.risk, false);
+        for (const o of this.everyone()) if (o.alive && rects.some((z) => inRect(o, z))) this.hitEmployee(o, "WHITE", dmg(), u.data.risk, false);
       }
     }
   }

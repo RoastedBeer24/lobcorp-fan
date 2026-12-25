@@ -232,6 +232,8 @@
 - E.G.O(원작, 공식 한국어 명칭 '노이즈'): 무기 없음 · 방어구 노이즈(TETH, R1.2 W0.7 B0.6 P2.0) · 기프트 노이즈(브로치 칸 신설, 5%, 이동 속도+2·공격 속도+2, 노이즈 방어구와 함께면 지혜 −10·공격 속도 +10 — 세트 효과는 GIFT_DEFS의 set 한 줄로)
 - 에셋: Gemini(격리실 잡음·방어구·브로치·초상화) + PixelFX(격리실 글리치 오버레이·복도 잠식 타일·잠식 폭발). 원본은 assets/gemini/176mhz, 합성 스크립트 assets/fx/compose_176mhz.py
 - 애니메이션 격리 스프라이트(data.anim), 정보 창 초상화(data.portrait), 작업 성공률 보정(data.rate_mod)을 데이터 한 줄로 붙일 수 있게 함
+- 원작 수치 기준: 한글 위키(사용자가 만든 나무위키 기반 정리본)가 가장 정확 — wiki.gg와 다르면 한글 위키를 따름. 정리본 파일은 저장소에 넣지 않고 작업 세션에서만 참고
+- 한글 위키 반영: 노이즈 방어구 장착 조건 지혜 II · 잠식 피해 1~2초마다 WHITE 4~5 · 적안 기프트 성공률 +2·작업 속도 +2 · 거미봉오리 고치 최대 5개
 
 ## 원칙: 확장성
 - 수치·규칙은 데이터 표(layout의 DEPT_BUFF/연구 표, data/abnos.js, rules.js)와 효과 시스템(emp.effects: stat/sub/growth/sightMul …)으로 두고, 판정은 한 함수(hitEmployee, sightOf, deptBuffFx, applyFear …)에 모아 새 환상체·연구·버프가 표 한 줄과 효과 한 개로 붙도록 한다

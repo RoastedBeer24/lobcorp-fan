@@ -51,7 +51,7 @@ export class Abnormalities {
     if (u.data.special === "spider") {
       if (u.cocoons) { this.dayEnergy = Math.min(this.quota(), this.dayEnergy + u.cocoons); lines.push(`고치 ${u.cocoons}개가 PE-박스 ${u.cocoons}개를 더 만들었다.`); }
       if (workId === "insight" || rankIndex(eff(e).prudence) === 0) {
-        u.cocoons++; this.addCocoon(u);
+        if (u.cocoons < 5) { u.cocoons++; this.addCocoon(u); }   // at most 5 cocoons (Korean wiki)
         const why = workId === "insight" ? "통찰 작업 중 거미봉오리의 고치가 되었다." : "지혜가 낮아 새끼 거미를 밟았고, 거미봉오리의 고치가 되었다.";
         this.time.delayedCall(250, () => { this.ui.log(`<b>${me ? "" : `${who.name} `}— ${why}</b>`, "bad"); if (me) this.die("거미봉오리의 고치가 되어"); else who.die(); });
         return true;
