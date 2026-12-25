@@ -40,7 +40,7 @@ export class Extraction {
   // what a selection card may show (sent to guests as-is)
   extractCard(id) {
     const a = ABNOS[id], known = !!this.G.abno?.[id]?.info?.basic;
-    return { id, code: a.code, line: a.extract_line || "", known, name: known ? a.name_ko : null, sprite: known ? a.sprite : null, risk: known ? a.risk : null, tool: !!a.tool };
+    return { id, code: a.code, line: a.extract_line || "", known, name: known ? a.name_ko : null, sprite: known ? a.portrait || a.sprite : null, risk: known ? a.risk : null, tool: !!a.tool };
   }
   selectionView() { return (this.voteRounds || []).map((r) => ({ kind: r.kind, cards: r.cands.map((id) => this.extractCard(id)) })); }
 

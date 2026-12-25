@@ -119,7 +119,7 @@ export const ABNOS = {
 
   fairy_festival: {
     id: "fairy_festival", code: "F-04-83", name_ko: "요정의 축제", name_en: "Fairy Festival", risk: "ZAYIN", escape: false, qliphoth_max: null,
-    sprite: "fairy_festival", placeholder: true,
+    sprite: "fairy_festival_idle", portrait: "fairy_festival_portrait", anim: { frames: 12, fps: 12, w: 32, h: 32 },   // Gemini queen + PixelFX status/lc-fairy-idle
     work_damage: { type: "RED", min: 1, max: 2 }, pe_box_max: 10, box_speed: 0.3, work_cooldown_ms: 10000,
     outcome: { good: [6, 10], normal: [3, 5], bad: [0, 2] },
     work_preference: { instinct: W([70, 70, 70, 70, 70]), insight: W([50, 40, 30, 30, 30]), attachment: W([70, 60, 50, 50, 50]), repression: W([50, 40, 30, 30, 30]) },
@@ -144,7 +144,7 @@ export const ABNOS = {
 
   wellcheers: {
     id: "wellcheers", code: "F-05-52", name_ko: "뚜껑 따인 웰치어스", name_en: "Opened Can of WellCheers", risk: "ZAYIN", escape: false, qliphoth_max: null,
-    sprite: "wellcheers", placeholder: true,
+    sprite: "wellcheers", portrait: "wellcheers_portrait",
     work_damage: { type: "RED", min: 1, max: 2 }, pe_box_max: 10, box_speed: 0.3, work_cooldown_ms: 10000,
     outcome: { good: [8, 10], normal: [5, 7], bad: [0, 4] },
     work_preference: { instinct: W([70, 70, 60, 60, 60]), insight: W([70, 70, 60, 60, 60]), attachment: W([50, 50, 40, 40, 40]), repression: W([50, 50, 40, 40, 40]) },
@@ -171,7 +171,7 @@ export const ABNOS = {
 
   old_faith: {
     id: "old_faith", code: "T-09-97", name_ko: "오래전의 믿음과 약속", name_en: "Old Faith and Promise", risk: "ZAYIN", escape: false, qliphoth_max: null, tool: true, toolType: "single",
-    sprite: "old_faith", placeholder: true, special: "faith", pe_box_max: 0, work_cooldown_ms: 0,
+    sprite: "old_faith", portrait: "old_faith_portrait", special: "faith", pe_box_max: 0, work_cooldown_ms: 0,
     extract_line: "배신당한 마음들은 길어지는 시간의 복도 속으로 가라앉아 잊혀 갔다.",
     info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
     guidelines: ["E.G.O 무기를 맡기면 시설이 모은 에너지를 조금 써서 무기를 강화한다.",

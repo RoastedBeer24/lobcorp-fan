@@ -45,7 +45,9 @@ export class ToolsFx {
     this.time.delayedCall(2000, () => {
       this.faithBusy = false;
       if (m.weapon !== wid) return;
-      if (Math.random() < st.row.chance) {
+      const ok = Math.random() < st.row.chance, orb = this.units.find((x) => x.data?.special === "faith")?.slot.abno;
+      if (orb) this.playFx("faith", orb.x, orb.y - 2, { v: ok ? "gold" : "black", depth: orb.y + 10 });   // PixelFX impacts/lc-faith
+      if (ok) {
         m.weaponBoost = { weapon: wid, lv: st.lv + 1 };
         this.sfx("result_good"); this.ui.log(`<b class="good">구슬이 황금빛으로 빛난다!</b> '${wname}' 공격력 ×${FAITH_BOOST[st.lv + 1]} (오늘 하루)`, "good");
       } else {

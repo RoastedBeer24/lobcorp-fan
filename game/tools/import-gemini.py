@@ -7,7 +7,7 @@
 
 - Cleans every image: magenta (#FF00FF) or near-transparent pixels become fully transparent, the rest fully opaque.
 - --idle: still sprite, or a strip of --frames frames (then set data.anim in src/data/abnos.js).
-- --gift: takes the 9×9 icon from the top-left of the image.
+- --gift: finds the item icon on the left of the image and centres it in 9×9.
 - --suit: prints the 6 body rows + palette for src/game/sprites.js BODY (first 13×15 variant, head checked against the
   employee: only rows 10–15 may differ).
 Writes into public/assets (weapons as w_<id>.png, gifts as gift_<id>.png, portrait as <sprite>_portrait.png).
@@ -63,6 +63,8 @@ if a.idle:
     save(im if a.frames > 1 else trim(im), f"{a.sprite}.png")
 if a.portrait: save(trim(clean(a.portrait)), f"{a.sprite}_portrait.png")
 if a.weapon: save(trim(clean(a.weapon[1])), f"w_{a.weapon[0]}.png")
-if a.gift: save(clean(a.gift[1]).crop((0, 0, 9, 9)), f"gift_{a.gift[0]}.png")
+if a.gift:   # the icon sits somewhere in the left part (the employee copy is on the right): crop it and centre it in 9×9
+    g = clean(a.gift[1]); icon = trim(g.crop((0, 0, min(g.width, 11), g.height))); box = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+    box.paste(icon, ((9 - icon.width) // 2, (9 - icon.height) // 2), icon); save(box, f"gift_{a.gift[0]}.png")
 if a.suit: suit_rows(clean(a.suit))
 if not any([a.idle, a.portrait, a.weapon, a.gift, a.suit]): ap.print_help(); sys.exit(1)

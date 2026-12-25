@@ -79,8 +79,9 @@ export default class UI {
 
   renderTeam() {
     const box = $("teamBox"), s = this.s; if (!box || !s.G) return;
-    if (!s.agents?.length) { box.innerHTML = `<div class="panelTitle">동료 직원</div><div class="small9 dim">동료 없음 — 관제실 단말기에서 고용</div>`; return; }
-    box.innerHTML = `<div class="panelTitle">동료 직원</div>` + s.agents.map((ag) => {
+    const team = (s.agents || []).filter((ag) => !ag.isClerk);   // clerks are not colleagues you manage
+    if (!team.length) { box.innerHTML = `<div class="panelTitle">동료 직원</div><div class="small9 dim">동료 없음 — 관제실 단말기에서 고용</div>`; return; }
+    box.innerHTML = `<div class="panelTitle">동료 직원</div>` + team.map((ag) => {
       const st = !ag.alive ? '<span class="bad">사망</span>' : ag.panic ? `<span class="bad">패닉·${PANIC[ag.panic.type].ko}</span>` : ag.state === "work" ? '<span class="good">작업 중</span>'
         : ag.task?.kind === "work" ? "작업하러 이동" : ag.task?.kind === "suppress" ? '<span class="amber">제압 중</span>' : ag.task?.kind === "fight" ? '<span class="bad">진압 중</span>' : ag.state === "move" ? "이동" : "대기";
       const hpM = maxHp(ag.m), spM = maxSp(ag.m);
@@ -268,7 +269,7 @@ export default class UI {
   openWork() {
     const s = this.s, u = this.u, D = u.data, a = u.st;
     s.hint?.("console");
-    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isGuest && !ag.isHost && !ag.isRemote && ((ag.m.dept || 0) === u.slot.floor || s.cmdLevel?.("joint") > 0)).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
+    const cands = [{ id: "me", name: "나", m: s.G.employee, ok: true }, ...s.agents.filter((ag) => ag.alive && !ag.isClerk && !ag.isGuest && !ag.isHost && !ag.isRemote && ((ag.m.dept || 0) === u.slot.floor || s.cmdLevel?.("joint") > 0)).map((ag) => ({ id: String(ag.id), name: ag.name, m: ag.m, ok: !ag.panic && ag.state !== "work", note: ag.panic ? "패닉" : ag.state === "work" ? "작업 중" : "" }))];
     if (!cands.find((c) => c.id === this.workWho && c.ok)) this.workWho = "me";
     const cur = cands.find((c) => c.id === this.workWho);
     const e = cur.m, t = tickMs(e, a, D);

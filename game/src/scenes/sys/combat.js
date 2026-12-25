@@ -204,7 +204,7 @@ export class Combat {
   suppressing() {
     if (this.breachers.some((b) => b.alive !== false)) return true;
     if (this.state.panic) return true;
-    return (this.isClient ? [...(this.puppets?.values() || [])] : this.agents).some((a) => a.panic && a.state !== "dead");
+    return (this.isClient ? [...(this.puppets?.values() || [])] : this.agents).some((a) => a.panic && !a.isClerk && a.state !== "dead");   // a wandering clerk is not a suppression
   }
   perkSp(o, sp) {
     const me = !!o.isPlayer, m = this.personM(o);
