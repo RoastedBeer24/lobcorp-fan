@@ -122,6 +122,12 @@ export function randomPointIn(area) {
   return { x: between(2 * T, (MAP_W - 2) * T), y: between(9.3 * T, 12.4 * T) + o };
 }
 
+// a spot to stroll to (idle wandering): anywhere open in the main room (clear of the regenerator), control room or corridor
+export function wanderPoint(area) {
+  const [k, fs] = area.split("@"), f = +fs || 0, o = oy(f);
+  if (k === "main") { for (let i = 0; i < 8; i++) { const p = { x: between(11.4 * T, 19.2 * T), y: between(2.3 * T, 7 * T) + o }, r = REGEN_POS?.(f); if (!r || Math.hypot(p.x - r.x, p.y - r.y) > 18) return p; } }
+  return randomPointIn(area);
+}
 export const slotFloor = (i) => Math.floor(i / UNITS_PER_FLOOR);
 export const isToolSlot = (i) => i % UNITS_PER_FLOOR === TOOL_SLOT;
 // a random walkable spot on one floor (wandering panics stay on their floor)
@@ -154,8 +160,9 @@ export const TRAIN_UP = {   // 교육팀 research (original)
   clerkEdu: { ko: "직무 교육 강화", cost: cost(1, 5), val: [0, 1], show: (v) => (v ? "사무직 체력·정신력 15~21, 권총 강화 (RED 3~4 · 8발 · 빠른 장전 · 명중률↑)" : "사무직 기본 권총 (RED 2~3 · 6발 · 장전 2.5초)") },
   hiring: { ko: "고용 절차 강화", cost: cost(1, 5), val: [0, 5], show: (v) => (v ? `새로 고용한 직원 기본 능력치 +${v}` : "고용 직원 능력치 그대로") },
 };
+export const TT2_SPEEDS = [1, 1.25, 1.5, 1.75, 2];   // speeds the TT2 protocol unlocks (one research)
 export const CMD_UP = {   // 지휘팀
-  tt2: { ko: "TT2 프로토콜", cost: cost(4, 3), val: [1, 1.25, 1.5, 1.75, 2], show: (v) => (v > 1 ? `호스트가 배속 설정 가능 (최대 ×${v})` : "배속 없음") },
+  tt2: { ko: "TT2 프로토콜", cost: cost(1, 3), val: [0, 1], show: (v) => (v ? "호스트가 배속 설정 가능 (×1~×2)" : "배속 없음") },
   joint: { ko: "합동 지휘", cost: cost(1, 3), val: [0, 1], show: (v) => (v ? "다른 부서 환상체에도 NPC 작업 지시 가능" : "NPC는 자기 부서 환상체만") },
   recall: { ko: "소집 호출", cost: cost(1, 3), val: [0, 1], show: (v) => (v ? "전 직원에게 소속 부서 복귀 명령 가능" : "소집 호출 없음") },
 };

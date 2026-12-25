@@ -128,7 +128,7 @@ export class Departments {
   }
   // ---- 지휘팀 upgrades: TT2 protocol (speed), joint command, recall ----
   cmdLevel(key) { return this.G?.floors?.[0]?.up?.[key] || 0; }
-  maxSpeed() { return CMD_UP.tt2.val[this.cmdLevel("tt2")]; }
+  maxSpeed() { return this.cmdLevel("tt2") > 0 ? 2 : 1; }
   setGameSpeed(v) {
     if (this.isClient) return this.hostOnly();
     v = Math.min(this.maxSpeed(), Math.max(1, +v || 1));

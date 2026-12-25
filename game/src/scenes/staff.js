@@ -4,7 +4,7 @@ import Phaser from "phaser";
 import { buildEmpTextures, empFrame, drawEmployee } from "../game/sprites.js";
 import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS, RISK_LV, DASH, dodgeChance } from "../game/rules.js";
 
-import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS } from "./layout.js";
+import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS, wanderPoint } from "./layout.js";
 export { T, IDLE_SPOTS, areaOf, pathTo };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -44,6 +44,7 @@ export class Agent {
   speed() { return moveSpeed(this.m, !!this.s.suppressing?.()) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
 
   go(target, onArrive, direct = false) {
+    this.wandering = false; this.chat = null;
     // another floor (합동 지휘 work, or going home afterwards): walk to the nearer elevator, ride it, then go on
     const f0 = floorOf(this), f1 = floorOf(target);
     if (!direct && f0 !== f1) {
@@ -143,7 +144,7 @@ export class Agent {
       this.draw(time, true); return;
     }
     if (this.panic) this.updatePanic(time, dt);
-    else if (this.state === "idle") this.think(time);
+    else if (this.state === "idle" || (this.state === "move" && this.wandering)) this.think(time);
     if (!this.panic && this.alive && (this.task?.kind === "fight" || this.task?.kind === "flee" || this.isClerk)) this.tryDodge(time);
 
     // follow path
@@ -152,6 +153,11 @@ export class Agent {
       if (d <= step) { this.x = t.x; this.y = t.y; this.path.shift(); if (!this.path.length && this.onArrive) { const f = this.onArrive; this.onArrive = null; f(); } }
       else { this.x += (dx / d) * step; this.y += (dy / d) * step; if (Math.abs(dx) > 0.5) this.facing = dx > 0 ? 1 : -1; }
       moving = true;
+    }
+    if (!moving && !this.panic && this.state === "idle" && !this.task && s.time.now > (this.lookT || Infinity)) {
+      if (this.chat && s.time.now < this.chat.until) this.facing = this.chat.with.x >= this.x ? 1 : -1;   // keep facing the colleague
+      else { this.facing = -this.facing; this.chat = null; }
+      this.lookT = s.time.now + rnd(700, 1900);
     }
     // shiver (suicide panic)
     this.draw(time, moving, this.panic?.type === "prudence" ? (Math.sin(time / 30) > 0 ? 0.5 : -0.5) : 0);
@@ -170,8 +176,40 @@ export class Agent {
     if (!this.task && this.m.auto !== false) { const c = this.s.corpseFor?.(this); if (c) return this.takeCorpse(c); }
     // worn out: back to the main room (regenerator) to recover
     if (!this.task && (this.sp < maxSp(this.m) * 0.5 || this.hp < maxHp(this.m) * 0.5) && !this.area().startsWith("main") && !this.path.length) this.goHome();
+    if (this.task && this.wandering) { this.wandering = false; this.path = []; this.onArrive = null; this.state = "idle"; }   // something to do: stop strolling
     if (this.task?.kind === "suppress") this.doSuppress(time);
+    if (!this.task && this.state === "idle") this.wander(time);
   }
+  // ---------- idle life (fan): stroll around the department, stop and look around, stand and chat with a colleague ----------
+  dept() { return this.m.dept ?? floorOf(this.home); }
+  wander(time) {
+    if (this.peer || this.isGuest) return;   // players are not wandered around
+    const s = this.s, now = s.time.now;
+    if (this.path.length || now < (this.idleUntil || 0) || now < (s.recallUntil || 0)) return;
+    const f = this.dept();
+    if (floorOf(this) !== f) { this.goHome(); return; }   // back from another department first
+    const low = this.hp < maxHp(this.m) * 0.6 || this.sp < maxSp(this.m) * 0.6, r = Math.random();
+    if (!this.isClerk && !low && r < 0.25) { const mate = s.chatPartner?.(this); if (mate) return this.startChat(mate); }
+    if (r < 0.55) { this.idleUntil = now + rnd(1800, 4800); this.lookT = now + rnd(500, 1400); return; }   // stand, look around
+    const k = Math.random(), area = low ? `main@${f}` : k < 0.5 ? `main@${f}` : k < 0.8 ? `corridor@${f}` : `ctrl@${f}`;
+    this.go(wanderPoint(area), () => { this.state = "idle"; this.wandering = false; this.idleUntil = this.s.time.now + rnd(900, 3600); this.lookT = this.s.time.now + rnd(400, 1200); });
+    this.wandering = true;
+  }
+  // two colleagues meet halfway and stand facing each other for a few seconds (dialogue hooks in here)
+  startChat(mate) {
+    const now = this.s.time.now, mx = (this.x + mate.x) / 2, my = (this.y + mate.y) / 2, until = now + rnd(3500, 7000);
+    const meet = (a, side) => {
+      const spot = { x: mx + side * 7, y: my };
+      const ok = areaOf(spot) === areaOf(a) ? spot : { x: a.x, y: a.y };
+      a.go(ok, () => { a.state = "idle"; a.facing = -side; a.idleUntil = Math.max(a.idleUntil || 0, until); if (a.chat) a.chat.ready = true; }, true);
+      a.wandering = true; a.chat = { with: a === this ? mate : this, until };
+    };
+    const side = this.x <= mate.x ? -1 : 1;
+    meet(this, side); meet(mate, -side);
+    this.idleUntil = mate.idleUntil = until;
+    this.s.onIdleChat?.(this, mate);
+  }
+
   // suppress a breaching abnormality (fan combat AI): hold back while weak and alone, close in on a free side (behind
   // it if possible, spread out from the others), swing at the weapon's reach, dodge telegraphs (tryDodge), retreat to
   // the regenerator when badly hurt and come back once healed

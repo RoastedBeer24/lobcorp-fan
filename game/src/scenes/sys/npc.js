@@ -136,12 +136,21 @@ export class Npc {
       if (time - u.freeSince < (u.melt ? 2500 : AUTO_DELAY)) continue;
       if (!u.melt && Phaser.Math.Distance.Between(this.player.x, this.player.y, u.slot.console.x, u.slot.console.y) < 30) continue;
       if (this.breachers.some((b) => b.alive && floorOf(b) === f)) continue;
-      const pool = (this.npcs || []).filter((ag) => (ag.m.dept || 0) === f && ag.alive && ag.state === "idle" && !ag.task && !ag.panic && ag.m.auto !== false && ag.sp >= maxSp(ag.m) * 0.5 && ag.hp >= maxHp(ag.m) * 0.5);
+      const pool = (this.npcs || []).filter((ag) => (ag.m.dept || 0) === f && ag.alive && (ag.state === "idle" || (ag.state === "move" && ag.wandering)) && !ag.task && !ag.panic && ag.m.auto !== false && ag.sp >= maxSp(ag.m) * 0.5 && ag.hp >= maxHp(ag.m) * 0.5);
       if (!pool.length) continue;
       pool.sort((p, q) => p.lastWork - q.lastWork);
       // the first rested NPC for whom this unit is safe enough gets the best work it knows of
       for (const ag of pool) { const plan = this.npcPlanWork(ag, u); if (plan) { this.orderNpc(u, ag.id, plan); return; } }
     }
+  }
+  // a colleague to stand and chat with: same department, free, nearby (clerks only now and then)
+  chatPartner(ag) {
+    const now = this.time.now;
+    const ok = (b) => b !== ag && b.alive && !b.panic && !b.task && !b.chat && b.state !== "work" && (b.state === "idle" || b.wandering) && b.dept?.() === ag.dept()
+      && Math.hypot(b.x - ag.x, b.y - ag.y) < 80 && now > (b.chatCd || 0) && (!b.isClerk || Math.random() < 0.25);
+    const c = this.agents.filter((b) => !b.peer && ok(b)).sort((a, b) => Math.hypot(a.x - ag.x, a.y - ag.y) - Math.hypot(b.x - ag.x, b.y - ag.y))[0];
+    if (c) ag.chatCd = c.chatCd = now + 15000;
+    return c || null;
   }
   // ---- NPC decision rules (one place each, so new abnormalities/research can extend them) ----
   // works an abnormality's rules make lethal for this employee (null = the whole unit is off-limits)

@@ -48,6 +48,8 @@ function migrate(g) {
     const T = upTable(f), up = { ...(fl.up || {}) };
     if (up.move != null) { up.buff = Math.max(up.buff || 0, up.move); delete up.move; }   // 기동 강화 → the department's 소속 버프
     for (const [k, lv] of Object.entries(up)) if (!T[k]) for (let i = 0; i < lv; i++) g.lob += OLD_COST[k]?.[i] || 0;
+    // research that lost levels (TT2 프로토콜 was 4 × 3 LOB, now one 3 LOB research): keep the top level, refund the rest
+    for (const [k, lv] of Object.entries(up)) if (T[k] && lv > T[k].cost.length) { for (let i = T[k].cost.length; i < lv; i++) g.lob += T[k].cost[T[k].cost.length - 1]; up[k] = T[k].cost.length; }
     fl.up = { ...newUps(f), ...Object.fromEntries(Object.entries(up).filter(([k]) => T[k])) };
     if (fl.leader === undefined) fl.leader = null;
   });

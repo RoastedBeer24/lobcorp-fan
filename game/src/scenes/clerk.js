@@ -58,9 +58,9 @@ export class ClerkAgent extends Agent {
     }
   }
   think(time) {
-    if (time < this.nextThink || this.fighting) return;
-    this.nextThink = time + 600;
-    if (!this.path.length && Math.random() < 0.3) this.go(this.s.clerkSpot(this));
+    if (this.fighting) return;
+    if (this.task && this.wandering) { this.wandering = false; this.path = []; this.onArrive = null; this.state = "idle"; }
+    if (this.state === "idle") this.wander(time);
   }
   startPanic() {
     if (this.panic || !this.alive) return;

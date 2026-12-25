@@ -8,7 +8,7 @@ import {
 import { FAITH as FAITH_TABLE } from "../abnos/faith.js";
 import { HAIR_STYLES, HAIR_COLORS, SKIN_TONES, EYE_COLORS, EYE_TYPES, MOUTHS, defaultLook, randomLook, previewURL } from "../game/sprites.js";
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar, SLOTS, getSlot, setSlot, slotInfo, loadGame, clearGame, exportSlot, importText } from "../game/save.js";
-import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, upTable, CLERK_BENEFIT } from "../scenes/layout.js";
+import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, TT2_SPEEDS, upTable, CLERK_BENEFIT } from "../scenes/layout.js";
 import { getSpeed, primeKeepAlive, primeOnGesture } from "../game/clock.js";
 import { screenInfo } from "./touch.js";
 
@@ -517,7 +517,7 @@ export default class UI {
   // TT2 protocol: speed buttons for the host once 지휘팀 has bought it
   speedRow(from) {
     const s = this.s; if (s.isClient || !s.G || s.cmdLevel("tt2") < 1) return "";
-    const opts = CMD_UP.tt2.val.filter((v) => v <= s.maxSpeed()), cur = getSpeed();
+    const opts = TT2_SPEEDS.filter((v) => v <= s.maxSpeed()), cur = getSpeed();
     return `<div class="row" style="flex-wrap:wrap;gap:4px"><span class="small9 amber">TT2 배속</span>${opts.map((v) => `<button class="btn small ${v === cur ? "on" : ""}" data-act="speed" data-v="${v}" data-from="${from}">×${v}</button>`).join("")}</div>`;
   }
   // first unlocked department with room for another NPC (−1 if none)
