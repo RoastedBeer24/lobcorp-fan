@@ -235,13 +235,21 @@ export function employeeModel(m) {
   return root;
 }
 // walking / idle / swing / panic / work poses
-export function poseEmployee(root, t, { walk = 0, swing = -1, panic = false, work = false, dead = false, look = 0 } = {}) {
+export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload = false, guard = false, panic = false, work = false, dead = false, look = 0 } = {}) {
   const P = root.userData.parts, s = Math.sin(t * 9) * walk;
   P.legL.rotation.x = s * 0.7; P.legR.rotation.x = -s * 0.7; P.armL.rotation.x = -s * 0.6; P.armR.rotation.x = s * 0.6 - 0.35;
   const y0 = (P.body.userData.y0 ??= P.body.position.y);   // the hip height: the bob is added to it, never replaces it
   P.body.position.y = y0 + Math.abs(Math.cos(t * 9)) * 0.5 * walk + Math.sin(t * 2) * 0.12 * (1 - walk);
   P.head.rotation.set(Math.sin(t * 1.3) * 0.03, look, 0); P.armL.rotation.z = P.armR.rotation.z = 0;
-  if (swing >= 0 && swing < 1) P.armR.rotation.x = -2.2 + Math.sin(swing * Math.PI) * 2.4 - 0.4;
+  P.body.rotation.y = 0;
+  if (reload) { P.armR.rotation.x = -0.9; P.armL.rotation.x = -1 + Math.sin(t * 12) * 0.15; P.armL.rotation.z = 0.5; P.head.rotation.x = 0.3; }
+  if (guard) { P.armR.rotation.x = -0.4; P.armR.rotation.z = -0.9; P.body.rotation.y = -0.5; }
+  if (swing >= 0 && swing < 1) { const e = 1 - (1 - swing) ** 3;   // the move's own motion: sweeps turn the body, thrusts and shots hold the arm out, the rest come down from overhead
+    if (anim === "shot") P.armR.rotation.x = -1.55 - (1 - swing) * 0.3;
+    else if (/sweep|spin|iai/.test(anim)) { const k = anim === "sweepL" ? 1 - e : e; P.armR.rotation.x = -1.45; P.armR.rotation.z = 0.9 - k * 1.8; P.body.rotation.y = (anim === "spin" ? e * Math.PI * 2 : 0.8 - k * 1.6); }
+    else if (anim === "thrust") { P.armR.rotation.x = -1.5; P.body.rotation.y = 0.5 - e * 0.5; }
+    else if (anim === "rise") P.armR.rotation.x = 0.4 - e * 2.6;
+    else P.armR.rotation.x = -2.9 + e * 2.9; }
   if (work) { P.armL.rotation.x = P.armR.rotation.x = -1.2 + Math.sin(t * 5) * 0.15; }
   if (panic) { P.armL.rotation.x = P.armR.rotation.x = -2.7; P.armL.rotation.z = -0.4 + Math.sin(t * 20) * 0.15; P.armR.rotation.z = 0.4 - Math.sin(t * 20) * 0.15; P.head.rotation.z = Math.sin(t * 16) * 0.12; }
   if (dead) { P.armL.rotation.x = -0.3; P.armR.rotation.x = 0.2; P.legL.rotation.x = 0.15; P.legR.rotation.x = -0.1; P.body.position.y = y0; }

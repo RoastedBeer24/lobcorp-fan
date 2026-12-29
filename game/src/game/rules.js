@@ -29,6 +29,19 @@ export const WEAPONS = {
   pistol:    { name: "권총", sprite: "w_pistol", risk: "ZAYIN", type: "RED", dmg: [2, 3], speed: "보통", range: "김", kind: "권총", baseCd: 900, reach: 90, req: {}, clerkOnly: true },
   daredevil: { name: "필사즉생", sprite: "w_daredevil", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
+// combat moves (fan design): a combo of basic attacks, a heavy attack (Alt + attack), a skill (Alt + right button).
+// mul: damage ×, reach: reach ×, side: half-width of the hit, around: hits everything within reach, wind: wind-up ms,
+// anim: how the 3D view swings it, trail: colour of the swing's arc. E.G.O skills cost SP.
+export const MOVESETS = {
+  baton:     { combo: [{ anim: "diagR" }, { anim: "diagL" }, { anim: "thrust", mul: 1.3, reach: 1.25, side: 6 }], heavy: { anim: "overhead", wind: 450, mul: 2.2, cd: 2600 }, skill: { id: "shove", name: "밀쳐내기", sp: 0, cd: 6000 }, trail: 0xe8e6e0 },
+  penitence: { combo: [{ anim: "overhead" }, { anim: "rise", mul: 1.1 }], heavy: { anim: "overhead", wind: 550, mul: 2, cd: 3200, pillar: 1 }, skill: { id: "atone", name: "속죄의 빛", sp: 6, cd: 12000 }, trail: 0xffd060 },
+  redeyes:   { combo: [{ anim: "sweepR", side: 14 }, { anim: "sweepL", side: 14 }, { anim: "spin", around: true, mul: 1.2 }], heavy: { anim: "spin", wind: 400, mul: 1.3, hits: 2, around: true, reach: 1.3, cd: 3400 }, skill: { id: "web", name: "거미줄", sp: 5, cd: 10000 }, trail: 0xe8302a },
+  regret:    { combo: [{ anim: "overhead" }, { anim: "rise", mul: 0.9 }], heavy: { anim: "overhead", wind: 750, mul: 1.8, around: true, reach: 1.4, cd: 4200, shake: 1 }, skill: { id: "guard", name: "자책", sp: 5, cd: 14000 }, trail: 0xb0acc0 },
+  daredevil: { combo: [{ anim: "sweepR", side: 12 }, { anim: "rise" }, { anim: "thrust", mul: 1.3, reach: 1.3, side: 5 }], heavy: { anim: "iai", wind: 500, mul: 2, reach: 2.2, side: 6, cd: 3000 }, skill: { id: "sheathe", name: "납도", sp: 4, cd: 8000 }, trail: 0xd8e4ff },
+  wingbeat:  { combo: [{ anim: "flick" }, { anim: "flick" }, { anim: "flick", mul: 1.2 }], heavy: { anim: "sweepR", wind: 350, mul: 1.6, reach: 1.3, side: 16, cd: 2600 }, skill: { id: "bless", name: "요정의 가호", sp: 6, cd: 15000 }, trail: 0x8af8c8 },
+  soda:      { combo: [{ anim: "shot" }], heavy: { anim: "shot", wind: 250, burst: true, cd: 3000 }, skill: { id: "can", name: "한 캔 따기", sp: 0, cd: 9000 }, ammo: { mag: 8, reload: 1400 } },
+  pistol:    { combo: [{ anim: "shot" }], ammo: { mag: 6, reload: 2500 } },
+};
 export const SUITS = {
   standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
   penitence: { name: "참회", risk: "ZAYIN", resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, req: {},

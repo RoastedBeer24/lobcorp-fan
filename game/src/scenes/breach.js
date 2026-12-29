@@ -54,7 +54,7 @@ export class Breacher {
     this.name = data.name_ko;
   }
   destroy() { this.img.destroy(); this.tele.destroy(); this.warn.destroy(); this.mark.destroy(); this.bar.destroy(); this.alive = false; }
-  speed() { return this.b.speed * 1.25; }
+  speed() { return this.b.speed * 1.25 * (this.s.time.now < (this.slowUntil || 0) ? 0.5 : 1); }   // 거미줄 (적안) slows it
   strikeBox() { const r = this.b.attack.range; return { x: this.x + this.facing * (r * 0.6), y: this.y - 4, w: r * 1.3, h: 14 }; }
   // the lunge's path as a box (telegraph, guests, NPC dodging)
   lungeBox() {
@@ -71,7 +71,7 @@ export class Breacher {
 
   hit(amount, type, by) {
     if (!this.alive) return 0;
-    const dmg = Math.max(1, Math.round(amount * (this.b.resist[type] ?? 1)));
+    const dmg = Math.max(1, Math.round(amount * (this.b.resist[type] ?? 1) * (this.s.time.now < (this.vulnUntil || 0) ? 1.3 : 1)));
     this.hp -= dmg;
     const now = this.s.time.now; this.lastHurt = now;
     this.img.setTintFill(0xffffff); this.s.time.delayedCall(70, () => this.img?.clearTint?.());

@@ -344,3 +344,9 @@ body.mobile .side { top: calc(30px + env(safe-area-inset-top)); }
 .workHud .whHead { display: flex; justify-content: space-between; gap: 10px; color: #f0b429; } .workHud .whHead span { color: #a8a6b8; text-align: right; }
 .workHud .whBar { height: 6px; background: #23252e; margin-top: 5px; } .workHud .whBar i { display: block; height: 100%; width: 0; background: #4fd17a; } .workHud .whBar.time { height: 3px; } .workHud .whBar.time i { background: #f0b429; }
 .workHud .whHelp { margin-top: 5px; color: #e8e6e0; font-size: 11px; } .workHud.melt { border-color: #e8574a; } .workHud.ok { border-color: #4fd17a; } .workHud.bad { border-color: #e8574a; }
+
+/* combat read-out: ammunition, heavy attack and skill cooldowns */
+.combatHud { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: flex-end; z-index: 2; pointer-events: none; font-size: 11px; color: #e8e6e0; }
+.combatHud span { background: #101116c8; border: 1px solid var(--line); padding: 3px 7px; display: grid; gap: 2px; min-width: 64px; text-align: center; } .combatHud b { font-weight: normal; color: #f0b429; }
+.combatHud u { display: block; height: 3px; background: #23252e; text-decoration: none; } .combatHud u i { display: block; height: 100%; background: #8a8c9c; } .combatHud u i.rdy { background: #4fd17a; } .combatHud .st { color: #d8e4ff; border-color: #d8e4ff; } .combatHud .am { color: #c8c4b8; }
+body.mobile .combatHud { bottom: auto; top: 44px; }

@@ -50,9 +50,11 @@ export const hostMethods = {
       case "swing":
         if (ga && ga.alive && !ga.hostDriven()) {
           ga.swing(this.time.now, +d.x);
-          this.time.delayedCall(90, () => ga.alive && this.hitsFrom({ x: ga.x, y: ga.y, facing: ga.facing, wp: WEAPONS[ga.m.weapon], dmg: weaponDmg(ga.m), murder: false, self: ga, name: ga.name, dir: unitDir(d.d) }));
+          const key = d.k === "heavy" || /^c[0-3]$/.test(d.k) ? d.k : "c0"; ga.swingAnim = (key === "heavy" ? this.moveset(ga.m).heavy : this.moveset(ga.m).combo[+key.slice(1)])?.anim;
+          this.time.delayedCall(key === "heavy" ? 0 : 90, () => ga.alive && this.hitsFrom(this.moveSrc(ga, key, unitDir(d.d))));
         }
         return;
+      case "skill": if (ga && ga.alive && !ga.hostDriven()) this.useSkill(ga, unitDir(d.d)); return;
       case "dash": if (ga && ga.alive) { ga.dodgeUntil = this.time.now + 260; this.playFx("dash", ga.x, ga.y, { flip: d.f < 0, depth: ga.y - 1, local: true }); } return;
       case "roundRes": {
         const r = this.pendingRounds.get(d.id);

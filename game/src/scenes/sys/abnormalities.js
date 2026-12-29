@@ -111,6 +111,7 @@ export class Abnormalities {
   // dodge dash invulnerability (player: ALT; guests: their dash message; NPCs: their own sidestep)
   isDodging(o) { return this.time.now < (o.isPlayer ? this.dodgeUntil || 0 : o.dodgeUntil || 0); }
   dodged(o) {
+    if (this.stanceCounter(o)) return true;
     if (!this.isDodging(o)) return false;
     this.floatTextAt(o.x, o.y - 22, "회피!", "#a0d8ff");
     return true;

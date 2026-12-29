@@ -101,7 +101,7 @@ export default class UI {
         <span class="dim">폭주${m.level}</span>${alerts ? `<span class="bad">경보 ${alerts}</span>` : ""}${this.s.isDeployment?.() ? '<span class="amber">배치</span>' : ""}`;
     }
     const k = this.s.settings.keys;
-    $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${keyName(k.run)}</b> 달리기 · <b>${keyName(k.dash)}</b> 회피 · <b>${k.interact}</b> 상호작용<br><b>마우스 ${this.s.settings.attackButton === "right" ? "오른쪽" : "왼쪽"}</b> 공격 (누르고 있으면 연속)<br><b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보 · <b>${keyName(k.menu)}</b> 메뉴<br>작업 미니게임: 클릭 / Space`;
+    $("keysHelp").innerHTML = `<div class="panelTitle">조작</div><b>${k.up}${k.left}${k.down}${k.right}</b> 이동 · <b>${keyName(k.run)}</b> 달리기(짧게 누르면 회피) · <b>${k.interact}</b> 상호작용 · <b>${keyName(k.reload)}</b> 장전<br><b>마우스 왼쪽</b> 공격(연속 입력: 연계) · <b>Alt+왼쪽</b> 강공격 · <b>Alt+오른쪽</b> 장비 스킬<br><b>${k.equip}</b> 장비 · <b>${k.info}</b> 직원 정보 · <b>${keyName(k.menu)}</b> 메뉴<br>작업: 격리실 안에서 안내에 따라 움직이기`;
     this.renderWork(this.s.workInfo);
   }
 

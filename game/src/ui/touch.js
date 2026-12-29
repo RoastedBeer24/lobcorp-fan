@@ -81,6 +81,8 @@ export function setupTouch(scene) {
     b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
   };
   $("tDash")?.addEventListener("pointerdown", (e) => { e.preventDefault(); scene.startDash(); });
+  $("tHeavy")?.addEventListener("pointerdown", (e) => { e.preventDefault(); scene.startHeavy(); });
+  $("tSkill")?.addEventListener("pointerdown", (e) => { e.preventDefault(); scene.useSkill(); });
   hold("tAtk", () => { scene.touch.atk = true; scene.atkHeld = true; }, () => { scene.touch.atk = false; scene.atkHeld = false; });
   hold("tAct", () => scene.interact());
   const run = $("tRun");

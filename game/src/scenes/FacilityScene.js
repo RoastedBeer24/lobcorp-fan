@@ -29,6 +29,7 @@ import { Extraction } from "./sys/extraction.js";
 import { Radio } from "./sys/radio.js";
 import { Clerks } from "./sys/clerks.js";
 import { ToolsFx } from "./sys/toolsfx.js";
+import { Moves } from "./sys/moves.js";
 
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
@@ -417,12 +418,14 @@ export default class FacilityScene extends Phaser.Scene {
     for (const a of ["UP", "DOWN", "LEFT", "RIGHT"]) this.keyObjs["arrow" + a] = add(a);
     const typing = () => /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "");
     this.keyObjs.interact.on("down", () => !typing() && this.interact());
-    this.keyObjs.dash?.on("down", () => !typing() && this.startDash());
+    // Shift: a short press dodges, holding it runs (toggle mode: a long press switches running on and off)
+    this.keyObjs.run.on("down", () => { this._runDown = this.time.now; });
+    this.keyObjs.run.on("up", () => { if (typing()) return; if (this.time.now - (this._runDown || 0) < 200) this.startDash(); else if (this.settings.runMode === "toggle") this.runOn = !this.runOn; });
+    this.keyObjs.reload?.on("down", () => !typing() && this.reload());
     if (!this._altGuard) {   // a lone Alt focuses the browser menu on Windows: keep it for the game while playing
       this._altGuard = true;
       for (const ev of ["keydown", "keyup"]) window.addEventListener(ev, (e) => { if (e.key === "Alt" && this.started && !typing()) e.preventDefault(); });
     }
-    this.keyObjs.run.on("down", () => { if (!typing() && this.settings.runMode === "toggle") this.runOn = !this.runOn; });
     this.keyObjs.equip.on("down", () => { if (!typing() && this.canAct()) { this.sfx("ui_click", "ui"); this.ui.openEquip(); } });
     this.keyObjs.info.on("down", () => { if (!typing() && this.canAct()) { this.sfx("ui_click", "ui"); this.ui.openEmployee(); } });
     this.keyObjs.menu.on("down", () => {
@@ -540,6 +543,7 @@ export default class FacilityScene extends Phaser.Scene {
     const running = !this.state.panic && (runKey || this.touch?.run) && !typing && (vx || vy);
     if (running) mul *= 1.6;
     if (this.isCarrying()) mul *= 0.6;   // dragging a body
+    if (time < (this._cs?.stanceUntil || 0)) mul *= 0.5; else if (time < (this._cs?.guardUntil || 0)) mul *= 0.7;
     this._running = !!running && !remote && body.enable;
     if (this._running) this.runDust(this, this.player.x, this.player.y, this.facing);
     if (!remote && (vx || vy)) this.moveDir = { x: vx, y: vy };
@@ -569,7 +573,7 @@ export default class FacilityScene extends Phaser.Scene {
   }
 
   updateWorld(time, delta, px, py) {
-    this.placeBubbles();
+    this.placeBubbles(); this.tickMoves(time);
     const sim = this.started && !this.isClient;   // guests only draw what the host simulates
     const dt = Math.min(0.05, delta / 1000);
     if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); this.updateRadio(time); this.updateFairies(time); }
@@ -634,5 +638,5 @@ export default class FacilityScene extends Phaser.Scene {
   }
 }
 
-mixin(FacilityScene, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio, Clerks, ToolsFx, Dialogue, AiDialogue);
+mixin(FacilityScene, Moves, Departments, Abnormalities, Perception, Work, Combat, Personnel, Npc, Report, Extraction, Radio, Clerks, ToolsFx, Dialogue, AiDialogue);
 Object.assign(FacilityScene.prototype, hostMethods, clientMethods);

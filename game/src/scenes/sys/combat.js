@@ -23,7 +23,8 @@ export class Combat {
   // ================= damage / panic / death =================
   hurt(kind, amount, type, label = "") {
     const e = this.G.employee;
-    if (this.state.panic?.type === "justice") amount *= 1 - 0.1 * this.state.panic.lv;   // 격리실 개방 panic: tougher (original)
+    if (this.state.panic?.type === "justice") amount *= 1 - 0.1 * this.state.panic.lv;
+    if (kind === "hp") amount *= this.guardMul("me");   // 자책 (후회)   // 격리실 개방 panic: tougher (original)
     if (amount > 0) {
       e[kind] = Math.max(0, e[kind] - amount);
       if (kind === "hp") this.hurtPerks(this.playerTarget(), type);
@@ -163,17 +164,20 @@ export class Combat {
   // ================= weapon =================
   startSwing(targetX) {
     if (!this.canAct() || this.state.working === "entering") return;
-    if (this.time.now - this.lastSwing < attackCd(this.G.employee)) return;
+    if (this.time.now - this.lastSwing < attackCd(this.G.employee) || this.heavy || this.time.now < (this._cs?.stanceUntil || 0)) return;
+    if (!this.takeRound()) return;   // guns: a round from the magazine
     this.lastSwing = this.time.now;
     this.beginSwing(targetX);
   }
   beginSwing(targetX, doorOnly = false) {
     if (targetX !== undefined) this.facing = targetX >= this.player.x ? 1 : -1;
-    this.swing = { start: this.time.now, dur: 240, dir: this.facing };
+    const cb = doorOnly ? { key: "c0", mv: { anim: "diagR" } } : this.nextCombo("me");
+    this.swing = { start: this.time.now, dur: cb.mv.anim === "shot" ? 160 : 240, dir: this.facing, anim: cb.mv.anim };
+    if (cb.mv.anim === "shot" && !doorOnly) { const d = this.fpDir?.() || { x: this.facing, y: 0 }; this.playFx("shot", this.player.x + d.x * 8, this.player.y + d.y * 8, { flip: d.x < 0 }); }
     this.swingN = (this.swingN || 0) + 1;
     this.sfx("swing", "sfx", 0.7);
     if (doorOnly) return;   // a 격리실 개방 panicker bashing a door hits nobody
-    this.time.delayedCall(90, () => (this.isClient ? this.net?.send("host", { t: "swing", x: targetX ?? this.player.x + this.facing * 10, d: this.fpDir?.() || undefined }) : this.playerHits()));
+    this.time.delayedCall(90, () => this.doMove(cb.key));
   }
 
   updateWeapon(time) {

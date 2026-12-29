@@ -8,6 +8,7 @@ import { DEPT_PAL } from "./tex.js";
 import { ABNO3D } from "./abnos.js";
 import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
+import { MOVESETS } from "../game/rules.js";
 import { zoneRect } from "../scenes/sys/radio.js";
 
 const EYE = 21, RES_H = 500;
@@ -65,7 +66,8 @@ export class View3D {
     cv.addEventListener("mousedown", (e) => {
       if (s.ui.modalOpen) return;
       if (!this.locked) { try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch { /* refused: drag to look */ } }
-      if (e.button === 0 && this.locked) s.atkHeld = true;
+      if (!this.locked) return;
+      if (e.altKey && e.button === 0) s.startHeavy(); else if (e.altKey && e.button === 2) s.useSkill(); else if (e.button === 0) s.atkHeld = true;
     });
     addEventListener("mouseup", () => { s.atkHeld = false; });
     document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === cv; });
@@ -73,7 +75,7 @@ export class View3D {
     cv.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || !this.locked) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, mouse: e.pointerType === "mouse" && e.button === 0 }; });
     addEventListener("pointermove", (e) => { if (!drag || e.pointerId !== drag.id || this.locked) return; drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); this.look((e.clientX - drag.x) * 0.006, (e.clientY - drag.y) * 0.006); drag.x = e.clientX; drag.y = e.clientY; });
     // where the mouse cannot be captured (some embedded frames): drag to look, a plain click attacks
-    addEventListener("pointerup", (e) => { if (!drag || e.pointerId !== drag.id) return; if (drag.mouse && drag.moved < 5 && !this.locked && !s.ui.modalOpen) s.startSwing(s.player.x + (s.fpDir().x >= 0 ? 10 : -10)); drag = null; });
+    addEventListener("pointerup", (e) => { if (!drag || e.pointerId !== drag.id) return; if (drag.mouse && drag.moved < 5 && !this.locked && !s.ui.modalOpen) e.altKey ? s.startHeavy() : s.startSwing(s.player.x + (s.fpDir().x >= 0 ? 10 : -10)); drag = null; });
     cv.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("keydown", (e) => { if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) return; if (e.code === "ArrowLeft" && !s.settings.arrows) this.yaw += 0.08; if (e.code === "ArrowRight" && !s.settings.arrows) this.yaw -= 0.08; });
   }
@@ -140,7 +142,8 @@ export class View3D {
     const moving = p.body && (Math.abs(p.body.velocity.x) + Math.abs(p.body.velocity.y) > 5), bob = moving && !s.state.dead ? Math.abs(Math.sin(t * 9)) * 0.5 : 0;
     this.deadK = (this.deadK || 0) + ((s.state.dead ? 1 : 0) - (this.deadK || 0)) * Math.min(1, dt * 3);
     this.cam.position.set(p.x, EYE + bob - this.deadK * 15, p.y);
-    const shake = s.state.panic ? Math.sin(t * 23) * 0.03 : 0;
+    this.kick = Math.max(0, (this.kick || 0) - dt * 4);
+    const shake = (s.state.panic ? Math.sin(t * 23) * 0.03 : 0) + Math.sin(t * 60) * 0.05 * this.kick;
     this.cam.rotation.set(this.pitch * (1 - this.deadK) - this.deadK * 0.9 + shake, this.yaw + shake, this.deadK * 0.5, "YXZ");
     this.cam.fov += ((s.dash && time < s.dash.until ? 84 : 72) - this.cam.fov) * Math.min(1, dt * 10); this.cam.updateProjectionMatrix();
     if (e) { if (this.hp != null && e.hp < this.hp - 0.01) this.hurt = 1; this.hp = e.hp; } this.hurt = Math.max(0, this.hurt - dt * 2);
@@ -174,7 +177,7 @@ export class View3D {
     if (time > (this._miniT || 0)) { this._miniT = time + 150; this.drawMinimap(f); }
     this.cross.style.display = s.started && !s.ui.modalOpen ? "block" : "none"; this.mini.style.display = s.started ? "block" : "none";
     // render with the post pass
-    this.syncWork(t); this.syncCctv(F, f, p);
+    this.syncWork(t); this.syncFx3(time); this.syncCctv(F, f, p);
     const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; U.hurt.value = this.hurt * 0.8; U.alarm.value = alarm; U.time.value = t;
     this.r.setRenderTarget(this.target); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
   }
@@ -209,12 +212,46 @@ export class View3D {
     this.r.setRenderTarget(c.rt); this.r.render(this.scene, cam); this.r.setRenderTarget(null);
     this.hemi.intensity = hi; if (this.hand) this.hand.visible = hv; this.scene.fog = fog;
   }
+  // a crescent in front of the camera, tilted the way the weapon travelled
+  arc(color, anim, heavy) {
+    const g = new THREE.RingGeometry(heavy ? 7 : 6, heavy ? 10.5 : 8.4, 20, 1, -0.9, anim === "spin" ? Math.PI * 2 : 1.8), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const tilt = { diagR: [0, 0, 0.9], diagL: [0, 0, 2.3], overhead: [0, 1.35, 1.57], rise: [0, 1.35, -1.57], thrust: [1.3, 0, 0], sweepR: [-1.25, 0, 0.2], sweepL: [-1.25, 0, 2.6], spin: [-1.35, 0, 0], iai: [-1.1, 0, 0.5], flick: [0, 0, 1.2] }[anim] || [0, 0, 0.9];
+    m.rotation.set(...tilt); m.position.set(0.5, -2.5, -13); m.renderOrder = 10; this.cam.add(m); (this.arcs ||= []).push({ m, age: 0, life: heavy ? 0.32 : 0.2 });
+  }
+  // effects of skills and heavy moves in the world: a pillar of light, a burst
+  syncFx3(time) {
+    const s = this.s, q = s._fx3; if (q?.length) { for (const f of q.splice(0)) {
+      const col = f.kind === "pillar" ? 0xffe080 : f.c || 0xe8e6e0, mk = (geo, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const g = new THREE.Group(); if (f.kind === "pillar") { const b = mk(new THREE.CylinderGeometry(7, 7, WALL_H, 10, 1, true), 0.55); b.position.y = WALL_H / 2; g.add(b); const c2 = mk(new THREE.CylinderGeometry(3, 3, WALL_H, 8, 1, true), 0.8); c2.position.y = WALL_H / 2; g.add(c2); }
+      else { const b = mk(new THREE.SphereGeometry(8, 8, 6), 0.6); b.position.y = 12; g.add(b); }
+      const r = mk(new THREE.RingGeometry(8, 11, 24), 0.7); r.rotation.x = -Math.PI / 2; r.position.y = 0.6; g.add(r);
+      g.position.set(f.x, 0, f.y); this.dyn.add(g); (this.fx3s ||= []).push({ g, at: time, life: f.kind === "pillar" ? 700 : 380, kind: f.kind }); } }
+    for (let i = (this.fx3s ||= []).length - 1; i >= 0; i--) { const x = this.fx3s[i], k = (time - x.at) / x.life; if (k >= 1) { this.dyn.remove(x.g); x.g.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); this.fx3s.splice(i, 1); continue; }
+      x.g.children.forEach((m) => { m.material.opacity = (1 - k) * 0.7; }); if (x.kind !== "pillar") x.g.scale.setScalar(0.6 + k * 1.4); else x.g.scale.set(1 + k * 0.4, 1, 1 + k * 0.4); }
+  }
   syncHand(time, moving, t) {
     const s = this.s, id = s.G?.employee?.weapon || "baton";
     if (this.handId !== id) { if (this.hand) this.cam.remove(this.hand); this.hand = weaponModel(id); this.hand.scale.setScalar(0.42); this.cam.add(this.hand); this.handId = id; }
     const h = this.hand; h.visible = s.started && !s.state.dead && (!s.state.working || s.workAct?.cur?.workId === "repression");
-    let k = 0; if (s.swing) k = Math.sin(Math.min(1, (time - s.swing.start) / s.swing.dur) * Math.PI);
-    h.position.set(4.6 - k * 2.2, -5.4 + (moving ? Math.sin(t * 9) * 0.2 : 0) + k * 1.2, -8 - k * 2); h.rotation.set(-0.35 - k * 1.4, 0.3, -0.25 + k * 0.5);
+    // the move being made decides how the weapon travels (rules.MOVESETS anim); guns are held level and kick
+    const ms = MOVESETS[id] || MOVESETS.baton, gun = !!ms.ammo, cs = s._cs || {}, now = time, L = (a, b, k) => a + (b - a) * k, bobY = moving ? Math.sin(t * 9) * 0.2 : 0;
+    const idle = gun ? [[3.8, -4.6, -9], [0.04, Math.PI, 0]] : [[4.6, -5.4, -8], [-0.35, 0.3, -0.25]];
+    const K = { diagR: [[[6.5, -2.5, -8], [-1.3, 0.2, 0.6]], [[1.5, -7, -9], [0.6, 0.4, -1.3]]], diagL: [[[1, -2.5, -8], [-1.3, -0.2, -1]], [[6.5, -7, -9], [0.6, 0.2, 0.9]]], thrust: [[[4.6, -5, -5], [-1.5, 0, 0]], [[3, -4.5, -13.5], [-1.55, 0, 0]]],
+      overhead: [[[4, -1.2, -7], [-2.7, 0, -0.1]], [[3.5, -7.5, -10], [0.55, 0, -0.1]]], rise: [[[5, -8, -9], [0.9, 0.2, -0.4]], [[3.5, -2, -8], [-1.9, 0.1, 0.2]]], sweepR: [[[8.5, -4.5, -8], [-1.2, 0, -1.5]], [[-2.5, -4.8, -9], [-1.2, 0.4, 1.4]]],
+      sweepL: [[[-2.5, -4.8, -9], [-1.2, 0.4, 1.4]], [[8.5, -4.5, -8], [-1.2, 0, -1.5]]], iai: [[[-3, -6.5, -7], [-1, 0.8, 1.6]], [[9, -3.5, -9], [-1.3, -0.3, -1.6]]], flick: [[[4.6, -5, -8], [-0.9, 0.3, -0.2]], [[4.2, -5.6, -9.6], [0.15, 0.3, -0.2]]] };
+    let P = idle[0].slice(), R = idle[1].slice();
+    const set = (kf, k) => { for (let i = 0; i < 3; i++) { P[i] = L(kf[0][0][i], kf[1][0][i], k); R[i] = L(kf[0][1][i], kf[1][1][i], k); } };
+    if (s.swing) { const p = Math.min(1, (time - s.swing.start) / s.swing.dur), e = 1 - (1 - p) ** 3, a = s.swing.anim || "diagR";
+      if (a === "shot") { P[1] += (1 - p) * 0.8; P[2] += (1 - p) * 1.2; R[0] -= (1 - p) * 0.35; }
+      else if (a === "spin") { p < 0.5 ? set(K.sweepR, 1 - (1 - p * 2) ** 2) : set(K.sweepL, 1 - (1 - (p * 2 - 1)) ** 2); }
+      else set(K[a] || K.diagR, e); }
+    else if (s.heavy) { const kf = K[s.heavy.anim === "spin" ? "sweepR" : s.heavy.anim] || K.overhead, w = Math.min(1, (time - s.heavy.start) / s.heavy.wind); if (!gun) { for (let i = 0; i < 3; i++) { P[i] = L(idle[0][i], kf[0][0][i], w); R[i] = L(idle[1][i], kf[0][1][i], w); } P[0] += Math.sin(t * 50) * 0.12 * w; } else R[0] -= 0.1 * w; }
+    else if (now < (cs.stanceUntil || 0)) { P = [-4, -7, -7]; R = [-1.2, 0.9, 1.6]; }
+    else if (cs.reloadUntil) { P[1] -= 3; R[0] += 0.9; R[2] += Math.sin(t * 14) * 0.15; }
+    h.position.set(P[0], P[1] + bobY, P[2]); h.rotation.set(R[0], R[1], R[2]);
+    // the swing leaves an arc in the weapon's colour
+    if ((s.swingN || 0) !== this._swN) { this._swN = s.swingN || 0; const a = s.swing?.anim; if (a && a !== "shot" && ms.trail) this.arc(ms.trail, a, s.swing.heavy); }
+    for (let i = (this.arcs ||= []).length - 1; i >= 0; i--) { const x = this.arcs[i]; x.age += 1 / 60; x.m.material.opacity = Math.max(0, 0.75 * (1 - x.age / x.life)); x.m.scale.setScalar(1 + x.age * 1.2); if (x.age > x.life) { this.cam.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); this.arcs.splice(i, 1); } }
   }
   syncAbno(i, u, sl, t) {
     const D = u.data, want = D && !u.breach ? D.id : null; let a = this.abnos[i];
@@ -255,7 +292,7 @@ export class View3D {
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 10);
       r.walk += ((sp > 4 ? 1 : 0) - r.walk) * Math.min(1, dt * 10);
       const sw = a.swingT >= 0 ? (s.time.now - a.swingT) / 260 : -1;
-      poseEmployee(r.o, t + r.h, { walk: dead ? 0 : r.walk, swing: sw, panic: !!a.panic && !dead, work: a.state === "work", dead });
+      poseEmployee(r.o, t + r.h, { walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.stanceUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
       r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
       { const dd = Math.hypot(a.x - me.x, a.y - me.y); r.tag.visible = !dead && dd < 70 && dd > 16; }
