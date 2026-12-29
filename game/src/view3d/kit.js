@@ -118,7 +118,7 @@ const W = {
 };
 export function weaponModel(id) { const m = new Model(); (W[id] || W.baton)(m, "root"); return m.build(); }
 
-// ---------------------------------------------------------------- employees (24 units tall — three heads; face +z)
+// ---------------------------------------------------------------- employees (25.5 units tall — head 8, long legs; face +z)
 const SUITS = {
   standard: { coat: "#2e2e3a", pants: "#24242e", shirt: "#eeeef2" }, clerk: { coat: "#6a6878", pants: "#3a3846", shirt: "#dcdae4", tie: "#3a3a48" },
   penitence: { coat: "#2a3460", pants: "#242a52", wrap: "#7c2a28" }, redeyes: { coat: "#1e1a22", pants: "#161218", studs: "#e8302a" }, regret: { coat: "#d8c8a0", pants: "#5a5040", wrap: "#2a2a30" },
@@ -131,8 +131,13 @@ export function employeeModel(m) {
   const L = m.look || {}, S = SUITS[m.suit] || SUITS[m.clerk ? "clerk" : "standard"], M = new Model();
   const skin = colorMat(L.skin || "#f2ccb0", "flat", 0.025), hair = colorMat(L.hairColor || "#42302c", "hair", 0.09), coat = colorMat(S.coat, "cloth"), pants = colorMat(S.pants, "cloth"), shoe = mat("shoe", { base: "#16161c" });
   const eye = colorMat(L.eyeColor || "#1e1c28", "flat", 0), dark = mat("dark");
-  M.part("body", [0, 8, 0]).part("head", [0, 16, 0], "body").part("armL", [-4.7, 15.2, 0], "body").part("armR", [4.7, 15.2, 0], "body").part("legL", [-1.8, 8, 0]).part("legR", [1.8, 8, 0]);
-  for (const [g, x] of [["legL", -3.4], ["legR", 0.4]]) M.box(g, pants, x, 1, -1.5, 3, 7.2, 3).box(g, shoe, x - 0.1, 0, -1.6, 3.2, 1.3, 4.2);
+  // proportions: legs 10.5, torso 7, head 8 (25.5 tall). The torso, arms and face below are laid out on simpler grids
+  // (torso 8..16, head 11×10×10 from y 12) and mapped onto the real ones here.
+  { const box0 = M.box.bind(M), sx = 8 / 11, sy = 0.8, sz = 0.76, ty = (y) => 10.5 + (y - 8) * 0.875;
+    M.box = (part, mt, x, y, z, w, h, d, o) => part === "head" ? box0(part, mt, x * sx, 17.5 + (y - 12) * sy, z * sz, w * sx, h * sy, Math.max(0.2, d * sz), o?.p ? { ...o, p: [o.p[0] * sx, 17.5 + (o.p[1] - 12) * sy, o.p[2] * sz] } : o)
+      : part === "body" || part === "armL" || part === "armR" ? box0(part, mt, x, ty(y), z, w, h * 0.875, d, o?.p ? { ...o, p: [o.p[0], ty(o.p[1]), o.p[2]] } : o) : box0(part, mt, x, y, z, w, h, d, o); }
+  M.part("body", [0, 10.5, 0]).part("head", [0, 17.5, 0], "body").part("armL", [-4.7, 16.8, 0], "body").part("armR", [4.7, 16.8, 0], "body").part("legL", [-1.8, 10.5, 0]).part("legR", [1.8, 10.5, 0]);
+  for (const [g, x] of [["legL", -3.4], ["legR", 0.4]]) M.box(g, pants, x, 1.2, -1.5, 3, 9.6, 3).box(g, pants, x - 0.1, 5.2, -1.6, 3.2, 0.5, 3.2).box(g, shoe, x - 0.1, 0, -1.6, 3.2, 1.4, 4.4);
   M.box("body", coat, -3.6, 8, -2, 7.2, 8, 4).box("body", coat, -4.6, 14.3, -2.1, 9.2, 1.8, 4.2).box("body", skin, -1.2, 15.6, -1.1, 2.4, 1, 2.2).box("body", colorMat(S.belt || "#16161c"), -3.7, 8, -2.1, 7.4, 1, 4.2);
   for (const [g, x] of [["armL", -5.9], ["armR", 3.6]]) M.box(g, coat, x, 9.4, -1.35, 2.3, 6.4, 2.7).box(g, skin, x + 0.2, 7.8, -1.1, 1.9, 1.7, 2.2);
   const F = 2, band = (c, y, h) => M.box("body", c, -3.75, y, -2.15, 7.5, h, 4.3);   // F: the chest's front face
@@ -150,9 +155,6 @@ export function employeeModel(m) {
       .box("body", pants, -2.7, 11.6, F, 1.4, 4.2, 0.35).box("body", pants, 1.3, 11.6, F, 1.4, 4.2, 0.35).box("body", dark, 0.9, 10.2, F, 0.5, 0.5, 0.3).box("body", dark, 0.9, 9.2, F, 0.5, 0.5, 0.3);
     if (m.clerk) M.box("body", colorMat("#e8e6e0"), 1.6, 12.8, F + 0.35, 1.4, 1, 0.15);   // a clerk's name badge
   }
-  // the head is 1/3 of the height (three heads tall); the face below is laid out on a 11×10×10 head and scaled onto it
-  { const box0 = M.box.bind(M), sx = 8 / 11, sy = 0.8, sz = 0.76; M.box = (part, mt, x, y, z, w, h, d, o) => part !== "head" ? box0(part, mt, x, y, z, w, h, d, o)
-    : box0(part, mt, x * sx, 16 + (y - 12) * sy, z * sz, w * sx, h * sy, Math.max(0.2, d * sz), o?.p ? { ...o, p: [o.p[0] * sx, 16 + (o.p[1] - 12) * sy, o.p[2] * sz] } : o); }
   // head and face
   M.box("head", skin, -5.5, 12, -5, 11, 10, 10);
   const ex = L.eyes === "wide" ? 2.4 : 1.6, eh = L.eyes === "tall" || L.eyes === "big" || L.eyes === "shine" ? 3 : L.eyes === "closed" || L.eyes === "sleepy" ? 0.8 : 2.2;
@@ -195,19 +197,20 @@ export function employeeModel(m) {
   if (g.brooch === "noise") M.box("body", mat("lampCold"), 1.4, 12.6, 2.4, 1.4, 1.4, 0.3);
   const root = M.build();
   // the weapon rides in the right hand, pointing forward
-  const w = weaponModel(m.weapon || "baton"); w.position.set(0.05, -6.6, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w;
+  const w = weaponModel(m.weapon || "baton"); w.position.set(0.05, -5.9, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w;
   return root;
 }
 // walking / idle / swing / panic / work poses
 export function poseEmployee(root, t, { walk = 0, swing = -1, panic = false, work = false, dead = false, look = 0 } = {}) {
   const P = root.userData.parts, s = Math.sin(t * 9) * walk;
   P.legL.rotation.x = s * 0.7; P.legR.rotation.x = -s * 0.7; P.armL.rotation.x = -s * 0.6; P.armR.rotation.x = s * 0.6 - 0.35;
-  P.body.position.y = Math.abs(Math.cos(t * 9)) * 0.5 * walk + Math.sin(t * 2) * 0.12 * (1 - walk);
+  const y0 = (P.body.userData.y0 ??= P.body.position.y);   // the hip height: the bob is added to it, never replaces it
+  P.body.position.y = y0 + Math.abs(Math.cos(t * 9)) * 0.5 * walk + Math.sin(t * 2) * 0.12 * (1 - walk);
   P.head.rotation.set(Math.sin(t * 1.3) * 0.03, look, 0); P.armL.rotation.z = P.armR.rotation.z = 0;
   if (swing >= 0 && swing < 1) P.armR.rotation.x = -2.2 + Math.sin(swing * Math.PI) * 2.4 - 0.4;
   if (work) { P.armL.rotation.x = P.armR.rotation.x = -1.2 + Math.sin(t * 5) * 0.15; }
   if (panic) { P.armL.rotation.x = P.armR.rotation.x = -2.7; P.armL.rotation.z = -0.4 + Math.sin(t * 20) * 0.15; P.armR.rotation.z = 0.4 - Math.sin(t * 20) * 0.15; P.head.rotation.z = Math.sin(t * 16) * 0.12; }
-  if (dead) { P.armL.rotation.x = -0.3; P.armR.rotation.x = 0.2; P.legL.rotation.x = 0.15; P.legR.rotation.x = -0.1; P.body.position.y = 0; }
+  if (dead) { P.armL.rotation.x = -0.3; P.armR.rotation.x = 0.2; P.legL.rotation.x = 0.15; P.legR.rotation.x = -0.1; P.body.position.y = y0; }
 }
 
 // ---------------------------------------------------------------- 버려진 살인마: a bound man on his knees, an iron block for a head

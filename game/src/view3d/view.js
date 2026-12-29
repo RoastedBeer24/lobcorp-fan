@@ -10,7 +10,7 @@ import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "..
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
 import { zoneRect } from "../scenes/sys/radio.js";
 
-const EYE = 19.6, RES_H = 500;
+const EYE = 21, RES_H = 500;
 const POST = {
   uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, alarm: { value: 0 }, time: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
@@ -209,7 +209,7 @@ export class View3D {
       if (!r || r.sig !== sig) {
         if (r) this.dyn.remove(r.o);
         const o = employeeModel(a.m), tag = textPlane(`${a.isClerk ? "사무직 " : ""}${a.name || ""}`, 30, 4.4, a.isClerk ? "#a8a6b8" : "#e8e6e0", "none", 9), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.material.map, transparent: true, depthWrite: false }));
-        sp.scale.set(17, 2.5, 1); sp.position.y = 27; o.add(sp);
+        sp.scale.set(17, 2.5, 1); sp.position.y = 28.6; o.add(sp);
         this.dyn.add(o); r = { o, sig, x: a.x, z: a.y, h: r?.h ?? Math.random() * 6, walk: 0, tag: sp }; this.ents.set(a, r);
       }
       const vis = floorOf(a) === f && !a.disposed && Math.hypot(a.x - me.x, a.y - me.y) > 5.5; r.o.visible = vis;   // nobody is drawn with the camera inside them if (!vis) { r.x = a.x; r.z = a.y; continue; }
@@ -269,7 +269,7 @@ export class View3D {
         const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false })); m.scale.set(32, (32 * c.height) / 256, 1); m.renderOrder = 8;
         this.dyn.add(m); r = { m, text, h: (32 * c.height) / 256 }; this.bubbles.set(k, r);
       }
-      r.m.position.set(b.o.x, 30 + r.h / 2, b.o.y); r.m.visible = k !== "me";
+      r.m.position.set(b.o.x, 31.5 + r.h / 2, b.o.y); r.m.visible = k !== "me";
     }
     for (const [k, r] of this.bubbles) if (!live.has(k)) { this.dyn.remove(r.m); r.m.material.map.dispose(); r.m.material.dispose(); this.bubbles.delete(k); }
   }
