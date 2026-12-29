@@ -21,7 +21,7 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`!${S}.npcs[1].alive`), "Bad result: asleep, taken by the wave");
   // Old Faith and Promise
   await g.ev(`(() => { const s=${S}; s.G.stock.weapons.penitence=1; s.equip('weapon','penitence'); s.dayEnergy=50; s.useFaith('me'); })()`);
-  await g.ev(`(() => { window.__r=Math.random; Math.random=()=>0.01; })()`); await g.page.waitForTimeout(2300); await g.ev(`Math.random=window.__r`);
+  await g.ev(`(() => { window.__r=Math.random; Math.random=()=>0.01; })()`); await until(g, `!!${S}.G.employee.weaponBoost`, 9000); await g.ev(`Math.random=window.__r`);
   const d = await g.ev(`[window.__rules.weaponDmg(${S}.G.employee), ${S}.dayEnergy]`);
   expect(JSON.stringify(d[0]) === "[6,8]" && d[1] === 49, `boost ×1.2 on 참회 5~7 → 6~8, energy −1 (${JSON.stringify(d)})`);
   await g.ev(`(() => { const s=${S}; s.useFaith('me'); window.__r=Math.random; Math.random=()=>0.99; })()`); await g.page.waitForTimeout(2300); await g.ev(`Math.random=window.__r`);

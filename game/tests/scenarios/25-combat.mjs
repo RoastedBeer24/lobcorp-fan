@@ -8,10 +8,10 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`${R}.damageTaken({ suit: 'standard' }, 'RED', 10, 'ALEPH')`) === 10, "no risk-level correction");
   expect(await g.ev(`${R}.WEAPONS.baton.dmg.join()`) === "4,5", "baton RED 4~5");
   await setUnits(g, ["murderer"]);
-  // dash: ALT moves the player and gives i-frames; a strike during them misses
+  // dash: a short Shift press moves the player and gives i-frames; a strike during them misses
   const x0 = await g.ev(`${S}.player.x`);
-  await g.page.keyboard.down("d"); await g.page.waitForTimeout(150); await g.page.keyboard.press("Alt"); await g.page.waitForTimeout(200); await g.page.keyboard.up("d");
-  expect(await g.ev(`${S}.dashReady > 0 && ${S}.dodgeUntil > 0`), "ALT starts a dash");
+  await g.page.keyboard.down("d"); await g.page.waitForTimeout(150); await g.page.keyboard.press("Shift"); await g.page.waitForTimeout(200); await g.page.keyboard.up("d");
+  expect(await g.ev(`${S}.dashReady > 0 && ${S}.dodgeUntil > 0`), "a short Shift press starts a dash");
   expect(await g.ev(`${S}.player.x`) - x0 > 12, "the dash moves the player forward");
   await g.ev(`(() => { const s=${S}; s.dodgeUntil = s.time.now + 5000; const u=s.units[0]; u.qli=1; s.lowerQliphoth(u,1,'t'); const br=s.breachers[0]; br.x=s.player.x+8; br.y=s.player.y; br.facing=-1; br._upd=br.update; br.update=()=>{}; s.G.employee.hp=20; s.breacherStrike(br, br.strikeBox()); })()`);
   expect(await g.ev(`${S}.G.employee.hp`) === 20, "a strike during the dash's i-frames misses");

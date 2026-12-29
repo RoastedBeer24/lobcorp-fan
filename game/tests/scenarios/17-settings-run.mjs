@@ -12,7 +12,8 @@ export default async function ({ browser, url }) {
   expect(await runningWith(async () => { await g.page.keyboard.down("Shift"); }), "hold: running while Shift is held");
   expect(!(await runningWith(async () => { await g.page.keyboard.press("Shift"); })), "hold: a tap does not keep running");
   await g.ev(`(() => { const s=${S}; s.settings.runMode='toggle'; s.applySettings(); })()`); await g.page.waitForTimeout(100);
-  expect(await runningWith(async () => { await g.page.keyboard.press("Shift"); }), "toggle: one press keeps running");
-  expect(!(await runningWith(async () => { await g.page.keyboard.press("Shift"); })), "toggle: a second press stops");
+  const long = async () => { await g.page.keyboard.down("Shift"); await g.page.waitForTimeout(320); await g.page.keyboard.up("Shift"); };   // a short press is the dodge now
+  expect(await runningWith(long), "toggle: one long press keeps running");
+  expect(!(await runningWith(long)), "toggle: a second long press stops");
   await g.ctx.close(); return g.errors;
 }

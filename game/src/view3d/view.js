@@ -13,10 +13,10 @@ import { zoneRect } from "../scenes/sys/radio.js";
 
 const EYE = 21, RES_H = 500;
 const POST = {
-  uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, alarm: { value: 0 }, time: { value: 0 } },
+  uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, fade: { value: 0 }, alarm: { value: 0 }, time: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
   // ink outlines from depth edges, a vignette, a red pulse when hurt or while an alarm is on
-  fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, alarm, time;
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, fade, alarm, time;
     float lin(vec2 uv){ float z = texture2D(tD, uv).x * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
     void main(){
       vec3 c = texture2D(tC, vUv).rgb; float d = lin(vUv);
@@ -26,7 +26,7 @@ const POST = {
       float r = length(vUv - .5), v = smoothstep(0.78, 0.3, r);
       c *= mix(0.4, 1., v);
       c += vec3(0.5, 0.02, 0.02) * (1. - v) * (hurt + alarm * (0.25 + 0.2 * sin(time * 6.)));
-      gl_FragColor = vec4(c, 1.);
+      gl_FragColor = vec4(c * (1. - fade), 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -36,7 +36,8 @@ export class View3D {
     const s = (this.s = scene); this.active = true;
     const host = document.getElementById("game"), cv = (this.canvas = document.createElement("canvas"));
     cv.id = "view3d"; cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair;display:block";
-    host.appendChild(cv); s.game.canvas.style.visibility = "hidden";
+    host.appendChild(cv); s.game.canvas.style.display = "none";
+    this.lite = !!navigator.webdriver && !/view=3d/.test(location.search);   // automated tests: a tiny picture, a few frames a second
     this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: "high-performance" });
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x060608); this.scene.fog = new THREE.Fog(0x060608, 50, 280);
     this.cam = new THREE.PerspectiveCamera(72, 1, 0.4, 700); this.scene.add(this.cam);
@@ -56,7 +57,7 @@ export class View3D {
     s.fpDir = () => (this.active ? { x: -Math.sin(this.yaw), y: -Math.cos(this.yaw) } : null);
   }
   resize() {
-    const w = this.canvas.clientWidth || 2, h = this.canvas.clientHeight || 2, k = Math.max(1, h / RES_H), W = Math.round(w / k), H = Math.round(h / k);
+    const w = this.canvas.clientWidth || 2, h = this.canvas.clientHeight || 2, k = Math.max(1, h / (this.lite ? 48 : RES_H)), W = Math.round(w / k), H = Math.round(h / k);
     this.r.setSize(W, H, false); this.target.setSize(W, H); this.postMat.uniforms.px.value.set(1 / W, 1 / H);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
@@ -177,8 +178,10 @@ export class View3D {
     if (time > (this._miniT || 0)) { this._miniT = time + 150; this.drawMinimap(f); }
     this.cross.style.display = s.started && !s.ui.modalOpen ? "block" : "none"; this.mini.style.display = s.started ? "block" : "none";
     // render with the post pass
-    this.syncWork(t); this.syncFx3(time); this.syncCctv(F, f, p);
-    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; U.hurt.value = this.hurt * 0.8; U.alarm.value = alarm; U.time.value = t;
+    this.syncWork(t); this.syncFx3(time);
+    if (this.lite && (this._fr = (this._fr || 0) + 1) % 6) return;
+    this.syncCctv(F, f, p);
+    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t;
     this.r.setRenderTarget(this.target); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
   }
   // the markers of the work being done (game/workact.js): the spot to go to, the circling companion marker and its
@@ -209,7 +212,8 @@ export class View3D {
     const back = sl.top ? sl.rect.y1 + T + 3 : sl.rect.y2 - T - 3, cam = this.cctvCam;   // high on the wall behind the door, looking down the room
     cam.position.set(sl.abno.x + 44, 37, sl.top ? sl.rect.y2 - 2 * T - 4 : sl.rect.y1 + 2 * T + 4); cam.lookAt(sl.abno.x, 13, (sl.abno.y + back) / 2);
     const hi = this.hemi.intensity, hv = this.hand?.visible; this.hemi.intensity = 2.6; if (this.hand) this.hand.visible = false; const fog = this.scene.fog; this.scene.fog = null;
-    this.r.setRenderTarget(c.rt); this.r.render(this.scene, cam); this.r.setRenderTarget(null);
+    c.scr.visible = false;   // a screen never films itself
+    this.r.setRenderTarget(c.rt); this.r.render(this.scene, cam); this.r.setRenderTarget(null); c.scr.visible = true;
     this.hemi.intensity = hi; if (this.hand) this.hand.visible = hv; this.scene.fog = fog;
   }
   // a crescent in front of the camera, tilted the way the weapon travelled

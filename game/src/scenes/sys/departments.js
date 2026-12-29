@@ -26,12 +26,10 @@ export class Departments {
     const el = ELEVATORS.find((x) => x.floor === f && x.side === side) || ELEVATORS.find((x) => x.floor === f);
     this.riding = true; this.player.body.enable = false; this.player.body.setVelocity(0, 0);
     this.sfx("work_start", "sfx", 0.4);
-    const cam = this.cameras.main;
-    cam.fadeOut(160, 8, 8, 12);
-    cam.once("camerafadeoutcomplete", () => {
+    if (this.view3d) this.view3d.fade = 1;   // the view dips to black for the ride
+    this.time.delayedCall(180, () => {
       this.player.body.reset(el.x + (el.side ? -4 : 4), el.y); this.player.body.enable = true;
       this.riding = false;
-      cam.fadeIn(200, 8, 8, 12);
       this.ui.log(`${f + 1}층 ${DEPTS[f].name}에 도착했다.`, "dim");
       this.playFx("lift", el.x, el.y + 4, { local: true });
       this.ui.renderHud();

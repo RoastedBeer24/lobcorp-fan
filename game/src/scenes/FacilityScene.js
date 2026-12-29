@@ -30,6 +30,7 @@ import { Radio } from "./sys/radio.js";
 import { Clerks } from "./sys/clerks.js";
 import { ToolsFx } from "./sys/toolsfx.js";
 import { Moves } from "./sys/moves.js";
+import { View3D } from "../view3d/view.js";
 
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
@@ -77,9 +78,8 @@ export default class FacilityScene extends Phaser.Scene {
     this.buildPlayer();
     this.buildLabels();
     this.setupInput();
-    // first-person 3D view (default); the top-down 2D view stays as a setting, and automated tests keep 2D unless asked
-    const qv = new URLSearchParams(location.search).get("view"), want3d = qv ? qv === "3d" : this.settings.view !== "2d" && !navigator.webdriver;
-    if (want3d) import("../view3d/view.js").then((m) => { this.view3d = new m.View3D(this); }).catch((e) => console.error("3D view failed, staying in 2D", e));
+    // the game is seen in first person (view3d); Phaser keeps the rules, timers and collisions and draws nothing
+    this.view3d = new View3D(this); this.cameras.main.setVisible(false);
     this.setupCamera();
     this.ui = new UI(this);
     setupTouch(this);
@@ -419,8 +419,8 @@ export default class FacilityScene extends Phaser.Scene {
     const typing = () => /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "");
     this.keyObjs.interact.on("down", () => !typing() && this.interact());
     // Shift: a short press dodges, holding it runs (toggle mode: a long press switches running on and off)
-    this.keyObjs.run.on("down", () => { this._runDown = this.time.now; });
-    this.keyObjs.run.on("up", () => { if (typing()) return; if (this.time.now - (this._runDown || 0) < 200) this.startDash(); else if (this.settings.runMode === "toggle") this.runOn = !this.runOn; });
+    this.keyObjs.run.on("down", () => { this._runDown = performance.now(); });
+    this.keyObjs.run.on("up", () => { const t0 = this._runDown; this._runDown = 0; if (typing() || !t0) return; if (performance.now() - t0 < 200) this.startDash(); else if (this.settings.runMode === "toggle") this.runOn = !this.runOn; });
     this.keyObjs.reload?.on("down", () => !typing() && this.reload());
     if (!this._altGuard) {   // a lone Alt focuses the browser menu on Windows: keep it for the game while playing
       this._altGuard = true;
