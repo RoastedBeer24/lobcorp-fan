@@ -9,7 +9,7 @@ export default async function ({ browser, url }) {
   await g.ev(`(() => { const s=${S}; const a=s.npcs[0]; a.hp=1; s.finishWork(s.units[1], 'instinct', 8, false, false, a); })()`);
   await g.page.waitForTimeout(2300);
   expect(await g.ev(`${S}.npcs[0].hp`) > 1 && await g.ev(`!!${S}.fairyOf(${S}.npcs[0])`), "fairies heal the worker over time");
-  expect(await g.ev(`${S}.npcs[0].fairyFx?.visible === true`), "fairy effect shown on the worker");
+  expect(await g.ev(`${S}.fairyOn(${S}.npcs[0])`), "the worker is under the fairies' care");
   expect(await g.ev(`${S}.npcBannedWorks(${S}.npcs[0].m, ${S}.units[2], ${S}.npcs[0]) === null`), "NPC AI keeps a fairy-tended worker out of other units");
   await g.ev(`(() => { const s=${S}; s.onEnterUnit(s.units[2], s.npcs[0], 'instinct'); })()`); await g.page.waitForTimeout(200);
   expect(await g.ev(`!${S}.npcs[0].alive`), "entering another unit under the fairies' care is fatal");

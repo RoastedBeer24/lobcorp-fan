@@ -16,11 +16,11 @@ export default async function ({ browser, mpUrl }) {
   expect(await C.ev(`${S}.clerkTier(0)`) === 3, "guest sees the clerk benefit level");
   // 1.76 MHz noise zone reaches the guest
   await H.ev(`(() => { const s=${S}; const u=s.units[1]; u.qli=1; s.lowerQliphoth(u,1,'t'); })()`);
-  await C.page.waitForFunction(() => window.__game.scene.keys.facility.radioFx?.size > 0, null, { timeout: 6000 }).catch(() => {});
-  expect(await C.ev(`${S}.radioFx?.size`) > 0, "guest draws the corrupted zone");
+  await C.page.waitForFunction(() => window.__game.scene.keys.facility.radioZones?.size > 0, null, { timeout: 6000 }).catch(() => {});
+  expect(await C.ev(`${S}.radioZones?.size`) > 0, "guest draws the corrupted zone");
   await H.ev(`(() => { const s=${S}; s.raiseQliphoth(s.units[1], 4, 't'); })()`);
-  await C.page.waitForFunction(() => (window.__game.scene.keys.facility.radioFx?.size || 0) === 0, null, { timeout: 6000 }).catch(() => {});
-  expect((await C.ev(`${S}.radioFx?.size || 0`)) === 0, "zones clear on the guest too");
+  await C.page.waitForFunction(() => (window.__game.scene.keys.facility.radioZones?.size || 0) === 0, null, { timeout: 6000 }).catch(() => {});
+  expect((await C.ev(`${S}.radioZones?.size || 0`)) === 0, "zones clear on the guest too");
   // speech reaches the guest only within hearing range
   const say = async (far) => {
     await H.ev(`(() => { const s=${S}; const g=[...s.guestMap.values()][0]; const c=s.clerksOf(0)[0]; c.x=g.x + (${far} ? 400 : 12); c.y=g.y; s.say(c, "들려요?"); })()`);

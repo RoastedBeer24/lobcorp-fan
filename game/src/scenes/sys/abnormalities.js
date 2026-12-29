@@ -26,7 +26,7 @@ export class Abnormalities {
   // the abilities themselves live in src/abnos/<special>.js
   onEnterUnit(u, who, workId) {
     const me = who === "me", e = me ? this.G.employee : who.m, name = me ? "" : `${who.name} `;
-    this.applyFear(who, u.data, `u${u.i}:${Math.round(this.time.now)}`);   // every time one walks in and faces it (original)
+    this.applyFear(who, u.data, `u${u.i}:${(this._fearN = (this._fearN || 0) + 1)}`);   // every time one walks in and faces it (original)
     const kill = (why, reason) => {
       u.cd = this.time.now + (u.data.work_cooldown_ms || 10000);
       this.dayStats.works++;
@@ -46,11 +46,7 @@ export class Abnormalities {
     for (const b of allBehaviors()) if (b.anyWorkDone?.(this, ctx)) return true;
     return !!behaviorOf(u.data)?.workDone?.(this, ctx);
   }
-  addCocoon(u) {
-    const n = u.v.extras.filter((o) => o.texture?.key === "cocoon").length, sl = u.slot;
-    const img = this.add.image(sl.rect.x1 + 18 + n * 11, sl.top ? sl.rect.y1 + 4 : sl.rect.y1 + 20, "cocoon").setOrigin(0.5, 0).setDepth(sl.abno.y - 3);
-    u.v.extras.push(img);
-  }
+  addCocoon() { /* counted on the unit (u.cocoons); the 3D model shows the cocoons */ }
   lowerQliphoth(u, n, why) {
     if (u.qli == null || u.breach) return;
     u.qli = Math.max(0, u.qli - n);
@@ -60,7 +56,7 @@ export class Abnormalities {
   }
   // a worker panicked mid-work (1.76 MHz: the counter drops — per its tip; the original has a bug that skips it)
   onWorkerPanic(u) { if (u?.data) behaviorOf(u.data)?.workerPanic?.(this, u); }
-  giftChanged(who) { if (who === "me") this.refreshLook(); else who.relook?.(); this.statsChanged(who); this._rosterSig = null; }
+  giftChanged(who) { this.statsChanged(who); this._rosterSig = null; }
 
   // ================= breach / suppression =================
   startBreach(u) {
@@ -69,10 +65,9 @@ export class Abnormalities {
     const br = new Breacher(this, u, u.data);
     u.breach = br; this.breachers.push(br); this.tally("breaches"); this.hint("breach");
     for (const o of this.everyone()) if (floorOf(o) === u.slot.floor) this.remember(o, "breach", { abno: u.data.name_ko });
-    u.v.sprite.setVisible(false);
     if (u.melt) this.clearMeltdown(u, false);
     this.sfx("panic", "sfx", 0.9);
-    if (this.settings.shake) { this.cameras.main.flash(300, 160, 20, 20); this.cameras.main.shake(300, 0.005); }
+    this.shake(1);
     this.ui.log(`<b>${u.data.name_ko} 탈출!</b> 무기로 공격해 진압하세요. NPC 직원도 진압에 나섭니다.`, "bad");
     this.ui.result(`<div class="big bad">환상체 탈출</div>${u.data.name_ko} (${u.data.risk})<br><span class="small9 dim">진압하지 못한 채 퇴근하면 LOB 포인트가 줄어듭니다.</span>`, 4500);
     this.refreshAlarm(); this.ui.renderHud();
@@ -127,19 +122,11 @@ export class Abnormalities {
     return null;
   }
   npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...weaponDmg(ag.m)), w.type, ag); this.attackPerks(ag); }
-  // a suppressed abnormality collapses (sheet) and fades before it is back in its unit; guests play it locally
-  breachCorpse(key, x, y, flip) {
-    if (!key || !this.anims.exists(`${key}_defeat`)) return;
-    const c = this.add.sprite(Math.round(x), Math.round(y + 3), key, 16).setOrigin(0.5, 1).setFlipX(flip).setDepth(y + 2);
-    c.play(`${key}_defeat`);
-    c.once("animationcomplete", () => this.tweens.add({ targets: c, alpha: 0, delay: 500, duration: 500, onComplete: () => c.destroy() }));
-  }
   onBreacherDown(br, by) {
     const u = br.unit;
     this.playFx("suppress", br.x, br.y);
-    this.breachCorpse(br.anim, br.x, br.y, br.facing < 0);
     br.destroy(); this.breachers = this.breachers.filter((b) => b !== br);
-    u.breach = null; u.qli = u.data.qliphoth_max; u.v.sprite.setVisible(true);
+    u.breach = null; u.qli = u.data.qliphoth_max;
     u.cd = this.time.now + 5000;
     this.sfx("extract");
     this.ui.log(`${u.data.name_ko} 진압 완료${by?.name ? ` — ${by.name}` : ""}. 격리실로 돌아갔다.`, "good");
@@ -183,16 +170,7 @@ export class Abnormalities {
     this.ui.renderHud();
   }
   // the case opens, the tool is taken out (show=false) or put back (show=true), and it closes again
-  caseCycle(u, show) {
-    const v = u?.v; if (!v?.glass?.visible) { v?.sprite.setVisible(show); return; }
-    v.glass.off("animationcomplete"); v.caseT?.remove();
-    v.glass.play("case_open");
-    v.glass.once("animationcomplete", () => {
-      v.sprite.setVisible(show);
-      v.caseT = this.time.delayedCall(450, () => v.glass.play("case_close"));
-    });
-    this.sfx("work_start", "sfx", 0.35);
-  }
+  caseCycle() { this.sfx("work_start", "sfx", 0.35); }
   markAttack(src) { const h = this.heartHeld; if (h && (h.who === src || (h.who === "me" && src?.isPlayer))) h.attacked = true; }
 
 }

@@ -29,9 +29,8 @@ export class Perception {
     const [, w, h, px, py] = def;
     if (this.net?.role === "host" && !opts.local) this.net.broadcast({ t: "fx", n: name, x: Math.round(x), y: Math.round(y), v, f: !!opts.flip, d: opts.depth, sg: opts.sight ? 1 : 0 });
     if (opts.sight && !this.visibleToMe({ x, y })) return null;     // status effects only show inside your own sight
-    const sp = this.add.sprite(Math.round(x), Math.round(y), key).setOrigin(px / w, py / h).setDepth(opts.depth ?? y + 6).setFlipX(!!opts.flip);
-    sp.play(key); sp.once("animationcomplete", () => sp.destroy());
-    return sp;
+    this.view3d?.fx(name, x, y, { ...opts, v });
+    return null;
   }
 
   // running: dust puffs + speed streaks at the heels (PixelFX moves/lc-run-dust), local to each screen
@@ -163,57 +162,5 @@ export class Perception {
   // what the local player can see right now (everything while dead / not in a shift)
   fogOn() { return !!(this.started && this.G && !this.state.dead); }
   visibleToMe(p) { return !this.fogOn() || canSee(this.player, p, this.sightOf(this.playerTarget())); }
-  // ---- the local player's sight on screen: dark outside it (walls block, unit interiors only through the door window);
-  //      people, breaching abnormalities and bodies outside it are hidden. The dead see everything (spectating).
-  drawSight() {
-    if (!this.fogG) {
-      this.fogG = this.add.graphics().setDepth(9995);
-      this.fogMaskG = this.make.graphics({ add: false });
-      const mask = this.fogMaskG.createGeometryMask(); mask.setInvertAlpha(true); this.fogG.setMask(mask);
-    }
-    const on = this.started && this.G && !this.state.dead;
-    this.fogG.clear(); this.fogMaskG.clear();
-    const shown = (o, vis) => { const v = !on || vis; for (const k of ["img", "wpn"]) if (o[k]) o[k].setAlpha(v ? 1 : 0); if (o.mark) o.mark.setAlpha(v ? 1 : 0); if (o.aura) o.aura.setAlpha(v ? 1 : 0); if (o.panicFx) o.panicFx.setAlpha(v ? 1 : 0); };
-    const people = this.isClient ? [...(this.puppets?.values() || [])] : this.agents;
-    if (!on) { people.forEach((a) => shown(a, true)); this.breachers.forEach((b) => shown(b, true)); this._sightHidden = null; return; }
-    const cam = this.cameras.main, wv = cam.worldView, me = { x: this.player.x, y: this.player.y };
-    this.fogG.fillStyle(0x05050a, 0.82).fillRect(wv.x - 4, wv.y - 4, wv.width + 8, wv.height + 8);
-    const R = this.sightOf(this.playerTarget());
-    this.fogMaskG.fillStyle(0xffffff).fillPoints(sightPolygon(me, R), true);
-    const hidden = new Set();
-    for (const a of people) { const v = a.disposed ? false : canSee(me, a, R); shown(a, v); if (!v) hidden.add(a); }
-    for (const b of this.breachers) { const v = canSee(me, b, R); shown(b, v); if (!v) hidden.add(b); }
-    this._sightHidden = hidden;   // G.O rings skip what you can't see
-  }
-  // G.O 시각화 (정보팀 research): rings around employees (outer red = HP, inner blue = SP) and breaching abnormalities (HP)
-  drawVitals() {
-    const g = (this.vitalsG ||= this.add.graphics().setDepth(9990)).clear();
-    if (!this.G || !this.infoLevel("govis")) return;
-    const ring = (x, y, r, frac, col) => {
-      g.lineStyle(1, 0x0c0c12, 0.3).strokeCircle(x, y, r);
-      if (frac > 0) { g.lineStyle(1, col, 0.95).beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, frac), false); g.strokePath(); }
-    };
-    const person = (x, y, hp, hpM, sp, spM, panic) => { const cx = Math.round(x), cy = Math.round(y - 5); ring(cx, cy, 11, hp / hpM, 0xe8443c); ring(cx, cy, 9, sp / spM, panic ? 0x7a52b8 : 0x4f9ee8); };
-    const e = this.G.employee;
-    if (!this.state.dead) person(this.player.x, this.player.y, e.hp, maxHp(e), e.sp, maxSp(e), !!this.state.panic);
-    for (const a of this.isClient ? this.puppets?.values() || [] : this.agents) if (a.alive && a.state !== "gone" && a.m?.stats && !this._sightHidden?.has(a)) person(a.x, a.y, a.hp ?? maxHp(a.m), maxHp(a.m), a.sp ?? maxSp(a.m), maxSp(a.m), !!a.panic);
-    for (const b of this.breachers) if (b.alive !== false && (b.hpMax || b.hpM) && !this._sightHidden?.has(b)) ring(Math.round(b.x), Math.round(b.y - 12), 17, b.hp / (b.hpMax || b.hpM), 0xe8443c);
-  }
-  // looping panic aura (status/lc-panic) around a panicking person, coloured by panic type; hidden outside sight
-  syncPanicFx(holder, type, x, y, depth, vis = true) {
-    const key = type && PANIC_FX.types.includes(type) ? `fx_panic_${type}` : null;
-    if (!key) { holder.panicFx?.setVisible(false); return; }
-    if (!holder.panicFx) holder.panicFx = this.add.sprite(x, y, key).setOrigin(PANIC_FX.ox / PANIC_FX.w, PANIC_FX.oy / PANIC_FX.h);
-    if (holder.panicFx.anims.currentAnim?.key !== key) holder.panicFx.play(key);
-    holder.panicFx.setVisible(vis).setPosition(x, y + 1).setDepth(depth);
-  }
-  // looping aura behind an employee who wears the Crumbling Armor piece (colour by stage)
-  syncAura(holder, m, x, y, depth, alive) {
-    const st = m?.gifts?.hat === "armor" ? GIFT_DEFS.armor.stages[Math.min(3, m.armorStage || 0)] : null, key = alive && st ? `fx_aura_${st.aura}` : null;
-    if (!key) { holder.aura?.setVisible(false); return; }
-    if (!holder.aura) holder.aura = this.add.sprite(x, y, key).setOrigin(13 / 26, 30 / 34);
-    if (holder.aura.anims.currentAnim?.key !== key) holder.aura.play(key);
-    holder.aura.setVisible(true).setPosition(x, y).setDepth(depth);
-  }
 
 }

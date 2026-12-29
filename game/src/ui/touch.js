@@ -35,7 +35,7 @@ export function setupTouch(scene) {
   scene.touch = { x: 0, y: 0, run: false, atk: false };
   if (!on) return;
   // keep the game canvas the size of the real screen after full screen / rotation / system bars change
-  const refit = () => setTimeout(() => { scene.scale?.refresh(); scene.fitZoom?.(); }, 120);
+  const refit = () => setTimeout(() => { scene.scale?.refresh(); }, 120);
   for (const ev of ["resize", "orientationchange", "fullscreenchange"]) window.addEventListener(ev, refit);
   window.visualViewport?.addEventListener("resize", refit);
 

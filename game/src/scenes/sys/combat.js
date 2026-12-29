@@ -28,7 +28,6 @@ export class Combat {
     if (amount > 0) {
       e[kind] = Math.max(0, e[kind] - amount);
       if (kind === "hp") this.hurtPerks(this.playerTarget(), type);
-      this.emp.setTintFill(0xffffff); this.time.delayedCall(80, () => this.emp.clearTint());
       if (this.settings.damageNumbers) this.floatText(`-${Math.round(amount * 10) / 10}${label ? ` ${label}` : ""}`, type === "WHITE" ? "#f4f1e8" : type === "PALE" ? "#4fc8d0" : "#e8574a");
       this.sfx("pe_fail", "sfx", 0.6);
     }
@@ -44,12 +43,13 @@ export class Combat {
     this.ui.renderHud();
   }
 
+  // a jolt of the first-person camera (설정: 화면 흔들림)
+  shake(k = 1) { if (this.settings.shake && this.view3d) this.view3d.kick = Math.max(this.view3d.kick || 0, k); }
   floatText(s, color) { this.floatTextAt(this.player.x, this.player.y - 20, s, color); }
   floatTextAt(x, y, s, color) {
     if (/^[+-]\d/.test(s) && !this.infoLevel("dmgnorm")) return;   // damage/heal numbers need 정보팀 '피해 정규화' research
     if (!this.visibleToMe({ x, y: y + 20 })) return;                // nothing pops up outside your sight
-    const t = this.add.text(x, y, s, { fontFamily: "Galmuri7", fontSize: "8px", color, stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5).setDepth(10003);
-    this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, duration: 800, onComplete: () => t.destroy() });
+    this.view3d?.floatText(x, y + 20, s, color);
   }
 
   startPanic(forceType) {
@@ -57,10 +57,9 @@ export class Combat {
     const type = forceType || panicType(this.G.employee), lv = lvOf(this.G.employee), now = this.time.now;
     this.state.panic = { type, lv, dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + Phaser.Math.Between(30000, 60000), recoverAt: this.settings.soloPanicRecover ? now + 20000 : Infinity };
-    this.emp.setTexture("emp_panic");
     this.workAct.abort();
     this.sfx("panic");
-    if (this.settings.shake) this.cameras.main.shake(300, 0.004);
+    this.shake(0.8);
     this.ui.log(`정신력 붕괴 — ${this.ui.panicText(type)}`, "bad");
     this.remark(this.playerTarget(), "break", type);
     this.tally("panic", this.G.employee, type);
@@ -71,7 +70,6 @@ export class Combat {
     const e = this.G.employee;
     e.sp = maxSp(e); // original: a suppressed panic fills SP to max
     this.state.panic = null;
-    this.emp.setTexture("emp_normal");
     this.ui.log("정신을 차렸다.", "normal");
     this.ui.renderHud();
   }
@@ -85,7 +83,6 @@ export class Combat {
     this.state.dead = true; this.started = false;
     this.workAct.abort(); this.workAct.hide();
     this.player.body.setVelocity(0, 0);
-    this.emp.setTexture("emp_dead");
     this.sfx("result_bad");
     this.time.delayedCall(700, () => this.ui.openDeath(reason));
   }
@@ -104,7 +101,6 @@ export class Combat {
     if (time > p.recoverAt) { this.endPanic(); return { vx: 0, vy: 0, mul: 1 }; }
     if (p.type === "prudence") {
       if (time > p.suicideAt) { this.onSuicide(this.playerTarget()); this.G.employee.hp = 0; this.die("자살 패닉으로"); }
-      this.emp.x += Math.sin(time / 30) > 0 ? 0.5 : -0.5; // shivering
       return { vx: 0, vy: 0, mul: 1 };
     }
     if (p.type === "justice") {
@@ -152,14 +148,6 @@ export class Combat {
     const fd = this.fpDir?.(); if (!fd) return { x: this.facing, y: 0 };
     const v = this.player.body.velocity; return Math.hypot(v.x, v.y) > 5 ? { x: v.x, y: v.y } : fd;
   }
-  // fading after-images while dashing
-  dashGhost(time) {
-    if (time < this.dash.ghostT) return;
-    this.dash.ghostT = time + 45;
-    const g = this.add.image(this.emp.x, this.emp.y, this.emp.texture.key, this.emp.frame.name).setOrigin(this.emp.originX, this.emp.originY)
-      .setFlipX(this.emp.flipX).setDepth(this.emp.depth - 1).setAlpha(0.45).setTint(0x9fc4ff);
-    this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
-  }
 
   // ================= weapon =================
   startSwing(targetX) {
@@ -180,26 +168,6 @@ export class Combat {
     this.time.delayedCall(90, () => this.doMove(cb.key));
   }
 
-  updateWeapon(time) {
-    const cx = this.player.x, cy = this.player.y - 8;
-    if (this.swing) {
-      const p = (time - this.swing.start) / this.swing.dur;
-      if (p >= 1) this.swing = null;
-      else {
-        const e = p < 0.2 ? -0.08 * Math.sin((p / 0.2) * Math.PI) : Phaser.Math.Easing.Cubic.Out((p - 0.2) / 0.8);
-        const th = Phaser.Math.DegToRad(-110 + 170 * e), f = this.swing.dir, dx = f * Math.cos(th), dy = Math.sin(th);
-        this.weapon.setPosition(cx + dx * 7, cy + dy * 7).setRotation(Math.atan2(dx, -dy));
-        this.weapon.setDepth(this.emp.depth + (dy < -0.3 ? -1 : 1));
-        this.wpos = { x: this.weapon.x, y: this.weapon.y };
-        return;
-      }
-    }
-    const tx = cx + this.facing * 9, ty = cy - 1 + Math.sin(time / 380) * 1.2;
-    this.wpos = this.wpos || { x: tx, y: ty };
-    this.wpos.x += (tx - this.wpos.x) * 0.25; this.wpos.y += (ty - this.wpos.y) * 0.25;
-    this.weapon.setPosition(Math.round(this.wpos.x), Math.round(this.wpos.y));
-    this.weapon.setRotation(this.weapon.rotation * 0.7).setDepth(this.emp.depth + 1);
-  }
 
   // ---- damage to employees (original rules) ----
   // resistance word shown with damage numbers (정보팀 피해 정규화): 면역/내성/견딤/보통/약점/취약
@@ -284,11 +252,11 @@ export class Combat {
     if (this.heartHeld?.who === ag) this.returnHeart(ag, true);
     this.addCorpse(ag); this.tally("death", ag.m); this.loseEgoOnDeath(ag.m);
     if (this.carrierOf(ag)) this.dropCorpse(ag);
-    for (const u of this.units) if (u.user === ag) { u.user = null; u.workInfo = null; this.drawGauge(u, null); }
+    for (const u of this.units) if (u.user === ag) { u.user = null; u.workInfo = null; }
     this.sfx("result_bad", "sfx", 0.7);
     this.ui.log(`<b>${ag.name} 직원 사망.</b>`, "bad");
     this.guestEvent?.(ag, "dead");
-    if (this.settings.shake) this.cameras.main.shake(200, 0.003);
+    this.shake(0.6);
     this.ui.renderHud();
   }
   // one bash on a unit door by a 격리실 개방 panicker: 15% × level (max 75%) to lower the counter (original)

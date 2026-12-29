@@ -66,19 +66,7 @@ export class Radio {
     }
   }
   radioZoneIds() { return [...new Set(this.units.flatMap((u) => u.radio?.zones || []))]; }
-  // overlays: the PixelFX interference tile over each corrupted zone (host and guests)
-  syncRadioZones(ids = this.radioZoneIds()) {
-    this.radioFx ||= new Map();
-    for (const [id, ts] of this.radioFx) if (!ids.includes(id)) { ts.destroy(); this.radioFx.delete(id); }
-    for (const id of ids) if (!this.radioFx.has(id)) {
-      const z = zoneRect(id);
-      this.radioFx.set(id, this.add.tileSprite(z.x1, z.y1, z.x2 - z.x1, z.y2 - z.y1, "fx_radio_tile", 0).setOrigin(0).setAlpha(0.45).setDepth(-4));
-    }
-  }
-  animRadioZones(time) {
-    if (!this.radioFx?.size) return;
-    const fr = Math.floor(time / 83) % 8;
-    for (const ts of this.radioFx.values()) ts.setFrame(fr);
-  }
+  // the corrupted zones right now (the 3D view lays a flickering sheet over each)
+  syncRadioZones(ids = this.radioZoneIds()) { this.radioZones = new Set(ids); }
   clearRadio() { for (const u of this.units || []) u.radio = null; this.syncRadioZones([]); }
 }

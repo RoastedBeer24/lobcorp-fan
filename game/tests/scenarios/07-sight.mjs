@@ -10,10 +10,10 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`${S}.sightOf(${S}.playerTarget())`) === 80, "(8+2)×0.5 tiles");
   await g.ev(`${S}.G.employee.effects = ${S}.G.employee.effects.filter(x=>x.src!=='t')`);
   await g.ev(`(() => { const s=${S}; s.player.body.reset(5*16, 4*16); s.units[1].cd = s.time.now + 20000; s.npcs[0].x=14*16; s.npcs[0].y=4*16; })()`); await g.page.waitForTimeout(300);
-  expect(await g.ev(`${S}.units[1].v.sign.alpha`) === 0, "door sign hidden out of sight");
-  expect(await g.ev(`${S}.npcs[0].img.alpha`) === 0, "NPC in another room hidden");
+  expect(!(await g.ev(`${S}.visibleToMe(${S}.units[1].slot.door)`)), "a door out of sight is not perceived");
+  expect(!(await g.ev(`${S}.visibleToMe(${S}.npcs[0])`)), "NPC in another room is not perceived");
   await g.ev(`void ${S}.player.body.reset(${S}.units[1].slot.door.x, 10.4*16)`); await g.page.waitForTimeout(300);
-  expect(await g.ev(`${S}.units[1].v.sign.alpha`) === 1, "door sign visible in front of the door");
+  expect(await g.ev(`${S}.visibleToMe(${S}.units[1].slot.door)`), "the door is perceived from in front of it");
   await g.ev(`(() => { const s=${S}; s.player.body.reset(5*16, 4*16); s.npcs[0].x=5*16; s.npcs[0].y=5*16; (s.clerks||[]).forEach(c => { c.x=5*16+8; c.y=5*16; c.path=[]; c.nextThink=1e12; }); s.lowerQliphoth(s.units[1], 1, 't'); })()`); await g.page.waitForTimeout(1500);
   expect(await g.ev(`${S}.sightOf(${S}.breachers[0])`) === 112, "Forsaken Murderer sight 7 tiles");
   expect(await g.ev(`!${S}.breachers[0].target`), "nobody in its sight → no target");

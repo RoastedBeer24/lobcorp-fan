@@ -8,7 +8,7 @@ import { DEPT_PAL } from "./tex.js";
 import { ABNO3D } from "./abnos.js";
 import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
-import { MOVESETS } from "../game/rules.js";
+import { MOVESETS, maxHp, maxSp } from "../game/rules.js";
 import { zoneRect } from "../scenes/sys/radio.js";
 
 const EYE = 21, RES_H = 500;
@@ -50,8 +50,7 @@ export class View3D {
     this.ents = new Map(); this.brs = new Map(); this.abnos = {}; this.bubbles = new Map(); this.fxs = []; this.texts = []; this.zones = new Map(); this.corpses = [];
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
     this.tex = new THREE.TextureLoader(); this.fxBase = {}; this.hp = null; this.hurt = 0;
-    s.player.body.setSize(10, 10);   // keeps the camera clear of walls and wall props
-    this.bindInput(); this.hookScene(); this.buildMinimap();
+    this.bindInput(); this.buildMinimap();
     new ResizeObserver(() => this.resize()).observe(cv); this.resize();
     s.events.on("postupdate", (t, d) => this.update(t, d));
     s.fpDir = () => (this.active ? { x: -Math.sin(this.yaw), y: -Math.cos(this.yaw) } : null);
@@ -84,12 +83,7 @@ export class View3D {
   // walking input (screen-relative) → world axes
   rotateInput(vx, vy) { const f = -vy, r = vx, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); return [-sn * f + cs * r, -cs * f - sn * r]; }
 
-  // ---------- the scene's effects and floating texts also appear here ----------
-  hookScene() {
-    const s = this.s, pf = s.playFx.bind(s), ft = s.floatTextAt.bind(s);
-    s.playFx = (name, x, y, o = {}) => { const r = pf(name, x, y, o); if (!(o.sight && !s.visibleToMe({ x, y }))) this.fx(name, x, y, o); return r; };
-    s.floatTextAt = (x, y, str, color) => { ft(x, y, str, color); if ((/^[+-]\d/.test(str) && !s.infoLevel("dmgnorm")) || !s.visibleToMe({ x, y: y + 20 })) return; this.floatText(x, y + 20, str, color); };
-  }
+  // ---------- effects (PixelFX sheets as billboards) and floating texts, called by the scene ----------
   fx(name, x, y, o) {
     const def = FXDEF[name]; if (!def) return;
     const vs = FX_VARIANTS[name], v = vs ? (vs.includes(String(o.v)) ? String(o.v) : vs[0]) : null, key = v ? `fx_${name}_${v}` : `fx_${name}`, [frames, fw, fh] = def;
@@ -129,7 +123,7 @@ export class View3D {
   floorData(f) { if (!this.floors[f]) { const d = buildFloor(f); d.group.visible = false; this.scene.add(d.group); this.floors[f] = d; } return this.floors[f]; }
   update(time, delta) {
     const s = this.s; if (!this.active || !s.player) return;
-    const dt = Math.min(0.05, delta / 1000), t = time / 1000, p = s.player, f = floorOf(p), e = s.G?.employee;
+    const dt = Math.min(0.05, delta / 1000), t = time / 1000, p = (s.state.dead && s.spectateTarget?.()) || s.player, f = floorOf(p), e = s.G?.employee;   // dead in co-op: through a living colleague's eyes
     if (s.ui.modalOpen && this.locked) document.exitPointerLock?.();
     if (f !== this.curFloor) {
       if (this.floors[this.curFloor]) this.floors[this.curFloor].group.visible = false;
@@ -155,7 +149,7 @@ export class View3D {
     let alarm = 0;
     for (let i = f * UNITS_PER_FLOOR; i < (f + 1) * UNITS_PER_FLOOR; i++) {
       const u = s.units[i], d = F.doors[i], sl = UNIT_SLOTS[i]; if (!u || !d) continue;
-      const open = u.v?.doorImg?.texture?.key === "door_open" || (s.state.working === "entering" && s.state.unit === u) ? 1 : 0;
+      const open = u.doorOpen ? 1 : 0;
       d.open += (open - d.open) * Math.min(1, dt * 7); d.L.position.x = d.x0 - d.w * 0.92 * d.open; d.R.position.x = d.x0 + d.w + d.w * 0.92 * d.open;
       const D = u.data, blink = Math.floor(t * 3) % 2;
       if (D && (u.melt || u.breach)) alarm = 1;
@@ -300,6 +294,10 @@ export class View3D {
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
       r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
       { const dd = Math.hypot(a.x - me.x, a.y - me.y); r.tag.visible = !dead && dd < 70 && dd > 16; }
+      // G.O 시각화 (정보팀 research): health and sanity bars over the head
+      const gv = !dead && !!s.infoLevel("govis") && a.m?.stats && a.hp != null;
+      if (gv && !r.hpB) { for (const [k, c, y] of [["hpB", 0xe8443c, 30.4], ["spB", 0x4f9ee8, 29.5]]) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, depthWrite: false })); b.position.y = y; r.o.add(b); r[k] = b; } }
+      if (r.hpB) { r.hpB.visible = r.spB.visible = !!gv; if (gv) { r.hpB.scale.set(Math.max(0.01, Math.min(1, a.hp / maxHp(a.m)) * 9), 0.6, 1); r.spB.scale.set(Math.max(0.01, Math.min(1, (a.sp ?? 0) / maxSp(a.m)) * 9), 0.6, 1); r.spB.material.color.setHex(a.panic ? 0x7a52b8 : 0x4f9ee8); } }
     }
     for (const [a, r] of this.ents) if (!seen.has(a)) { this.dyn.remove(r.o); this.ents.delete(a); }
   }
@@ -325,14 +323,14 @@ export class View3D {
       r.o.position.set(b.x, 0, b.y); r.o.rotation.y = r.h;
       const warn = (ph === "windup" || ph === "lwind") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
-      const hm = b.hpMax ?? b.hpM ?? 1; r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
+      const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis"); r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
     }
     for (const [b, r] of this.brs) if (!seen.has(b)) { this.dyn.remove(r.o); this.dyn.remove(r.zone); this.brs.delete(b); }
   }
   syncBubbles() {
     const s = this.s, live = new Set();
     for (const [k, b] of s._bubbles || []) {
-      live.add(k); let r = this.bubbles.get(k); const text = b.t.text;
+      live.add(k); let r = this.bubbles.get(k); const text = b.text;
       if (!r || r.text !== text) {
         if (r) { this.dyn.remove(r.m); r.m.material.map.dispose(); }
         const c = document.createElement("canvas"), g = c.getContext("2d"); g.font = "20px Galmuri11, monospace";
@@ -348,7 +346,7 @@ export class View3D {
   }
   // 1.76 MHz noise zones: a flickering red sheet over the floor of the corrupted area
   syncZones(f, t) {
-    const s = this.s, ids = new Set(s.radioFx ? [...s.radioFx.keys()] : []);
+    const s = this.s, ids = new Set(s.radioZones || []);
     for (const id of ids) {
       if (this.zones.has(id)) continue; const z = zoneRect(id); if (!z) continue;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(z.x2 - z.x1, z.y2 - z.y1), new THREE.MeshBasicMaterial({ color: 0xff3828, transparent: true, opacity: 0.25, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((z.x1 + z.x2) / 2, 0.45, (z.y1 + z.y2) / 2); m.renderOrder = 3;

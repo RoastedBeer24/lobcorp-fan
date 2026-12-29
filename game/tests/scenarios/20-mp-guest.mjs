@@ -22,6 +22,6 @@ export default async function ({ browser, mpUrl }) {
   near((c1[0] - c0[0]) / (c1[1] - c0[1]), 2, 0.15, "guest runs at the host's TT2 speed");
   await H.ev(`(() => { const s=${S}; s.setGameSpeed(1); s.G.units[3]='heart'; s.ensureAbnoState('heart'); s.buildUnits(); })()`); await C.page.waitForTimeout(1200);
   await H.ev(`${S}.useHeart('me')`); await C.page.waitForTimeout(1600);
-  expect(!(await C.ev(`${S}.units[3].v.sprite.visible`)), "guest sees the heart leave its case");
+  expect(await C.ev(`!!${S}.heartHeld`), "guest sees the heart leave its case");
   await H.ctx.close(); await C.ctx.close(); return [...H.errors, ...C.errors];
 }

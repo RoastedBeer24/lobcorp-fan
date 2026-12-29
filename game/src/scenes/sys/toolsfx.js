@@ -23,12 +23,6 @@ export class ToolsFx {
     }
   }
   fairyOn(holder) { return holder === this ? !!this.fairyOf("me") : !!(holder?.m && this.fairyOf(holder)); }
-  // looping PixelFX status/lc-fairies over whoever is under the fairies' care
-  syncFairyFx(holder, on, x, y, depth) {
-    if (!on) { holder.fairyFx?.setVisible(false); return; }
-    if (!holder.fairyFx) holder.fairyFx = this.add.sprite(x, y, "fx_fairies").setOrigin(13 / 26, 20 / 22).play("fx_fairies");
-    holder.fairyFx.setVisible(true).setPosition(x, y).setDepth(depth);
-  }
   // ---- Old Faith and Promise: bet the weapon you hold ----
   faithState(m) { const lv = faithLevel(m); return { lv, max: lv >= 4, row: FAITH[Math.min(4, lv)], cost: faithCost(this, Math.min(4, lv)), mul: FAITH_BOOST[lv] }; }
   useFaith(who = "me") {
@@ -55,7 +49,6 @@ export class ToolsFx {
         this.keepFaithLoss(me ? "me" : m.id, wid);
         this.sfx("result_bad"); this.ui.log(`<b class="bad">구슬이 새까맣게 물들었다…</b> '${wname}'을(를) 잃었다. 하루를 다시 시작해도 돌아오지 않습니다.`, "bad");
       }
-      if (me) this.refreshLook(); else this.agentOf(m.id)?.relook();
       this._rosterSig = null; this.save(); this.ui.renderHud();
     });
   }

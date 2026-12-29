@@ -71,7 +71,7 @@ export class Personnel {
       if (who === "me") this.ui.log("남은 재고가 없습니다 — 다른 직원이 장착 중입니다.", "bad"); return;
     }
     e[slot] = id;
-    if (who === "me") this.refreshLook(); else if (String(who).startsWith("g:")) this.guestByChar(e.id)?.relook(); else this.agentOf(e.id)?.relook();
+    
     this._rosterSig = null;
     this.save(); this.ui.renderHud();
   }
@@ -162,9 +162,6 @@ export class Personnel {
     const clean = (s) => String(s ?? "").replace(/[<>&"'`]/g, "").slice(0, 12);
     const m = this.memberOf(who); if (!m) return;
     m.look = sanitizeLook(look); if (clean(name)) m.name = clean(name);
-    if (who === "me") this.refreshLook();
-    else if (String(who).startsWith("g:")) this.guestByChar?.(String(who).slice(2))?.relook();
-    else this.agentOf(who)?.relook();
     this._rosterSig = null;
     this.save(); this.ui.renderHud();
   }

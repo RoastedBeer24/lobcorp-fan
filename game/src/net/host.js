@@ -87,7 +87,7 @@ export const hostMethods = {
     this.guestMap.set(peer, ga);
     if (back) {
       ga.hp = Math.min(ga.hp, back.hp); ga.sp = Math.min(ga.sp, back.sp);
-      if (back.dead) { ga.state = "dead"; ga.hp = 0; ga.img.setAngle(90); ga.wpn.setVisible(false); }   // no second corpse/death count
+      if (back.dead) { ga.state = "dead"; ga.hp = 0; }   // no second corpse/death count
       else if (back.panic) ga.startPanic(back.panic);
     }
     this.net.send(peer, { t: "welcome", key: `g${m.id}`, x: spot.x, y: spot.y, code: this.net.code });
@@ -103,7 +103,7 @@ export const hostMethods = {
     this.guestMap.delete(peer);
     // remember where they were for a reconnect later the same day
     (this.awayGuests ||= new Map()).set(ga.m.id, { day: this.G.day, started: this.dayToken, x: ga.x, y: ga.y, hp: ga.hp, sp: ga.sp, dead: !ga.alive, panic: ga.panic?.type || null });
-    for (const u of this.units) if (u.user === ga && !ga.gjob) { u.user = null; u.workInfo = null; this.drawGauge(u, null); }   // left while walking in
+    for (const u of this.units) if (u.user === ga && !ga.gjob) { u.user = null; u.workInfo = null; }   // left while walking in
     if (this.heartHeld?.who === ga) this.returnHeart(ga, true);
     ga.destroy();
     if (!silent) this.ui.log(`${ga.name} 직원이 나갔다.`, "dim");
@@ -185,7 +185,6 @@ export const hostMethods = {
     this.state.dead = true;
     this.workAct.abort(); this.workAct.hide();
     this.player.body.setVelocity(0, 0);
-    this.emp.setTexture("emp_dead");
     this.sfx("result_bad");
     this.ui.log(`<b>${this.G.employee.name} 직원 사망</b>${reason ? ` (${reason})` : ""} — 날이 끝날 때까지 관전합니다. 상호작용으로 관전 대상을 바꿀 수 있습니다.`, "bad");
     this.ui.result(`<div class="big bad">사망</div>다른 직원들이 업무를 이어갑니다.<br><span class="small9 dim">날이 끝나면 다시 출근합니다. 모두 사망하면 하루를 다시 시작합니다.</span>`, 5000);
@@ -205,7 +204,6 @@ export const hostMethods = {
       ga.m = m; m.dead = false;
       ga.panic = null; ga.state = "idle"; ga.disposed = false; ga.entering = false; ga.task = null; ga.gjob = null; ga.path = []; ga.onArrive = null;
       ga.hp = maxHp(m); ga.sp = maxSp(m);
-      ga.relook(); ga.img.setAngle(0); ga.wpn.setVisible(true);
       const x = LAYOUT.SPAWN.x + Math.round(Math.random() * 20 - 10), y = LAYOUT.SPAWN.y + Math.round(Math.random() * 8);
       ga.x = x; ga.y = y; ga.netPos = { x, y, f: 1, mv: false };
       this.net.send(ga.peer, { t: "dayStart", x, y });
@@ -241,7 +239,7 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, sp: b.data.breach_sprite || b.data.sprite, an: b.anim, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;

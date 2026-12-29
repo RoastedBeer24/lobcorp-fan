@@ -139,24 +139,6 @@ const PANIC_FACE = {
   justice: { eye: "#40d0d8", eyes: "tall", mouth: "grit", brow: true },       // 격리실 개방: glaring cyan
 };
 export const PANIC_LOOKS = Object.keys(PANIC_FACE);
-// texture set of one employee: stand + two walking frames for each look, one dead frame
-export const EMP_LOOKS = ["normal", "panic", ...PANIC_LOOKS.map((t) => `panic_${t}`), "dead"];
-export function buildEmpTextures(textures, prefix, m) {
-  for (const st of EMP_LOOKS) for (const step of st === "dead" ? [0] : [0, 1, 2]) {
-    const k = `${prefix}_${st}${step ? `_w${step}` : ""}`;
-    if (textures.exists(k)) textures.remove(k);
-    textures.addCanvas(k, drawEmployee(m.look, m.suit || "standard", m.gifts || null, st, m.armorStage || 0, step));
-  }
-}
-// texture key for this moment: look by panic type, walking frames stand → left step → stand → right step
-export function empFrame(prefix, { dead, panicType, moving, time, period = 170 }) {
-  if (dead) return `${prefix}_dead`;
-  const base = panicType ? (PANIC_FACE[panicType] ? `panic_${panicType}` : "panic") : "normal";
-  if (!moving) return `${prefix}_${base}`;
-  const f = Math.floor(time / period) % 4;
-  return `${prefix}_${base}${f === 0 ? "_w1" : f === 2 ? "_w2" : ""}`;
-}
-
 /** state: "normal" | "panic" | "panic_<type>" | "dead"; step: 0 stand, 1/2 walking frames */
 export function drawEmployee(look, suit = "standard", gifts = null, state = "normal", armorStage = 0, step = 0) {
   const pType = state.startsWith("panic_") ? state.slice(6) : state === "panic" ? "fortitude" : null;

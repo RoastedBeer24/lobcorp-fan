@@ -3,7 +3,6 @@
 import { Net } from "./net.js";
 import { Agent } from "../scenes/staff.js";
 import { ClerkAgent } from "../scenes/clerk.js";
-import { animBreacher, drawWarn } from "../scenes/breach.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
 import { saveGuestChar } from "../game/save.js";
 
@@ -69,7 +68,6 @@ export const clientMethods = {
         this.ui.forceClose(); this.ui.hideResult();
         this.state = { working: false, panic: null, dead: false };
         this.player.body.enable = true; this.player.body.reset(d.x, d.y);
-        this.emp.setTexture("emp_normal");
         this.started = true; this.sfx("day_start");
         return;
     }
@@ -90,22 +88,19 @@ export const clientMethods = {
       const u = this.units[i]; if (!u) return;
       u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty; u.overload = x.ov || 0; if (u.st) u.st.autoManage = !!x.am; u.takeable = x.takeable;
       u.workInfo = x.work; if (x.work) u.workEnd = now + x.work.left;
-      while ((u.cocoonsDrawn || 0) < x.cocoons) { this.addCocoon(u); u.cocoonsDrawn = (u.cocoonsDrawn || 0) + 1; }
-      if (u.data?.tool) { const held = !!d.heart; if (u._held === undefined) u.v.sprite.setVisible(!held); else if (u._held !== held) this.caseCycle(u, !held); u._held = held; }
-      else if (u.data) u.v.sprite.setVisible(!x.breach);
+      u.cocoons = x.cocoons || 0;
     });
     this.heartHeld = d.heart ? { who: d.heart.mine ? "me" : { name: d.heart.name }, mine: d.heart.mine, since: now - d.heart.since, attacked: d.heart.attacked, name: d.heart.name } : null;
     if (first) {
       this.state = { working: false, panic: null, dead: false, unit: null };
       this.player.body.enable = true;
       this.player.body.reset(this._spawn?.x ?? LAYOUT.SPAWN.x, this._spawn?.y ?? LAYOUT.SPAWN.y);
-      this.refreshLook();
       this.ui.hideTitle(); this.ui.forceClose();
       this.started = d.started;
       this.ui.log(`<b class="amber">${this.G.day}일차</b> — ${this.hostName}의 시설에 합류했습니다. 관리 업무는 호스트가 맡습니다.`);
       this.ui.renderHud();
       if (this._joinWait) { const w = this._joinWait; this._joinWait = null; w.res(); }
-    } else if (sigOf(this.G.employee) !== prevSig) this.refreshLook();
+    }
     this.ui.renderHud();
   },
 
@@ -125,7 +120,6 @@ export const clientMethods = {
         p.isHost = r.kind === "host"; p.isRemote = r.kind === "guest";
         if (r.kind === "npc") p.id = +r.i.slice(1);
         if (r.kind === "clerk") { p.isClerk = true; p.id = r.i.slice(1); }
-        if (r.kind !== "npc" && r.kind !== "clerk") p.mark.setColor("#4fc8d0");
         this.puppets.set(r.i, p);
       }
       p.m.name = r.name; p.m.stats = r.stats; p.m.effects = r.effects;
@@ -138,11 +132,7 @@ export const clientMethods = {
     for (const s of d.ents) {
       const p = this.puppets.get(s.i); if (!p) continue;
       p.tx = s.x; p.ty = s.y; p.facing = s.f; p.mv = s.mv; p.rn = s.rn; p.disposed = !!s.dp; p.hp = s.hp; p.sp = s.sp; p.task = s.tk ? { kind: s.tk } : null;
-      if (p._st !== s.st) {
-        p._st = s.st;
-        p.img.setTexture(`${p.key}_${s.st}`).setAngle(s.st === "dead" ? 90 : 0);
-        p.wpn.setVisible(s.st !== "dead"); if (s.st === "dead") { p.bars.clear(); p.mark.setText(""); }
-      }
+      p._st = s.st;
       p.state = s.st === "dead" ? "dead" : s.wk ? "work" : s.mv ? "move" : "idle";
       p.panic = s.pn ? { type: s.pn } : null;
       if (p._sw !== undefined && s.sw !== p._sw) p.swing(now);
@@ -154,17 +144,17 @@ export const clientMethods = {
       seen.add(b.i);
       let p = this.brPuppets.get(b.i);
       if (!p) {
-        p = { an: b.an, img: (b.an ? this.add.sprite(b.x, b.y, b.an, 0) : this.add.image(b.x, b.y, b.sp)).setOrigin(0.5, 1), bar: this.add.graphics().setDepth(10002), tele: this.add.rectangle(0, 0, 10, 10, 0xd8282c, 0).setDepth(9500), warn: this.add.graphics().setDepth(9501), mark: this.add.text(0, 0, "!", { fontFamily: "Galmuri11", fontSize: "12px", color: "#ff5040", stroke: "#1a0808", strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(10003).setVisible(false), x: b.x, y: b.y, alive: true, isBreacher: true };
+        p = { an: b.an, x: b.x, y: b.y, alive: true, isBreacher: true };
         this.brPuppets.set(b.i, p);
       }
       Object.assign(p, { tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, ph: b.ph, mv: b.mv, box: b.box, tl: b.tl, tt: b.tt, dir: b.dir, tlAt: this.time.now });
     }
-    for (const [i, p] of this.brPuppets) if (!seen.has(i)) { if (this.started && p.hp <= p.hpM * 0.15) this.breachCorpse(p.an, p.x, p.y, p.f < 0); p.img.destroy(); p.bar.destroy(); p.tele.destroy(); p.warn?.destroy(); p.mark?.destroy(); this.brPuppets.delete(i); }
+    for (const [i, p] of this.brPuppets) if (!seen.has(i)) { this.brPuppets.delete(i); }
     this.breachers = [...this.brPuppets.values()];
     const y = d.you, e = this.G?.employee; if (!y || !e) return;
     e.hp = y.hp; e.sp = y.sp;
     const st = y.st;
-    if (st !== this._mySt) { this._mySt = st; this.emp.setTexture(`emp_${st}`); if (st === "panic") { this.sfx("panic"); this.workAct.abort(); } }
+    if (st !== this._mySt) { this._mySt = st; if (st === "panic") { this.sfx("panic"); this.workAct.abort(); } }
     this.state.panic = y.pn ? { type: y.pn } : null;
     this.state.dead = st === "dead";
     this.state.working = y.working === "entering" ? "entering" : !!y.working;
@@ -181,17 +171,10 @@ export const clientMethods = {
     if (!rc) this.resolveSolids();
     for (const p of this.puppets.values()) {
       p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
-      p.draw(time, p.mv, p.panic?.type === "prudence" ? (Math.sin(time / 30) > 0 ? 0.5 : -0.5) : 0);
       if (p.rn && p.mv) this.runDust(p, p.x, p.y, p.facing);
     }
     for (const p of this.brPuppets.values()) {
       p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
-      animBreacher(p.img, p.an, p.ph, p.mv);
-      const bob = !p.an && p.mv ? (Math.floor(time / 200) % 2 ? -1 : 0) : 0;
-      p.img.setPosition(Math.round(p.x), Math.round(p.y + 3 + bob + (!p.an && p.ph === "windup" ? -3 : 0))).setFlipX(p.f < 0).setDepth(p.y + 2);
-      p.bar.clear();
-      drawWarn(p.warn, p.mark, p.ph, p.box, p.x, p.y, time, Math.max(0, (p.tl || 0) - (this.time.now - (p.tlAt || 0)) / 1000), p.tt || 0.6, p.dir);
-
     }
     if (!rc && time - (this._posT || 0) > 50) {
       this._posT = time;
@@ -201,27 +184,15 @@ export const clientMethods = {
     this.updateWorld(time, delta, px, py);
   },
 
-  // alarms, lights and the PE gauges from the host's state
+  // the alarm tint, and the meltdown clocks ticking between the host's updates
   clientVisuals(time) {
-    const stage = document.getElementById("stage");
-    stage.classList.toggle("alarm", this.units.some((u) => u.melt) || this.brPuppets.size > 0);
-    const blink = Math.floor(time / 300) % 2 === 0, dms = this.game.loop.delta || 16;
-    for (const u of this.units) {
-      const v = u.v, a = u.melt, locked = u.lock > time;
-      v.lamps.forEach((l, i) => l.setFillStyle((a && blink) || (u.breach && blink) || (locked && Math.floor(time / 700) % 2 === 0) ? (i % 2 ? 0xff6050 : 0xe8302a) : 0x3a1a1a));
-      v.lampGlow.setFillStyle(0xd8282c, a || u.breach ? (blink ? 0.14 : 0.04) : 0);
-      if (locked) v.meltFx.setFillStyle(0x101018, 0.45);
-      else if (a) { v.meltFx.setFillStyle(0xd8282c, Math.random() < 0.06 ? 0.38 : 0.16 + 0.1 * Math.sin(time / 140)); v.halo.setTint(0xff5040); a.left = Math.max(0, a.left - dms); }
-      else { v.meltFx.setFillStyle(0xd8282c, 0); v.halo.clearTint(); }
-      const cells = u.workInfo?.cells || null, sig = cells ? cells.join("") : "";
-      if (sig !== u._gaugeSig) { u._gaugeSig = sig; this.drawGauge(u, cells); }
-    }
+    document.getElementById("stage").classList.toggle("alarm", this.units.some((u) => u.melt) || this.brPuppets.size > 0);
+    const dms = this.game.loop.delta || 16; for (const u of this.units) if (u.melt && u.lock <= time) u.melt.left = Math.max(0, u.melt.left - dms);
   },
 
   leaveRoom(silent) {
     this.net?.close(); this.net = null;
     for (const p of this.puppets?.values() || []) p.destroy();
-    for (const p of this.brPuppets?.values() || []) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); p.warn?.destroy(); p.mark?.destroy(); }
     this.puppets = new Map(); this.npcs = []; this.brPuppets = new Map(); this.breachers = [];
     this.isClient = false; this.started = false; this.G = null; this.remoteCtl = null; this.netSpeed = 1; this.applySpeed?.();
     this.workAct.abort(); this.workAct.hide();

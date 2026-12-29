@@ -58,27 +58,9 @@ export class Dialogue {
     const o = d.k === `g${this.myChar?.id}` ? this.playerTarget() : this.puppets?.get(d.k);
     if (o) this.showSay(o, d.text, { clerk: d.c });
   }
-  bubble(o, text) {
-    (this._bubbles ||= new Map());
-    const key = o.isPlayer ? "me" : this.personKey(o), old = this._bubbles.get(key); if (old) old.t.destroy();
-    const t = this.add.text(0, 0, String(text), { fontFamily: "Galmuri9", fontSize: "8px", color: "#1a1420", backgroundColor: "#f4f1e8", padding: { x: 3, y: 2 }, wordWrap: { width: 96, useAdvancedWrap: true }, align: "center" })
-      .setOrigin(0.5, 1).setDepth(10004).setResolution(2);
-    this._bubbles.set(key, { t, o, until: this.time.now + 1800 + String(text).length * 70 });
-    this.placeBubbles();
-  }
-  placeBubbles() {
-    if (!this._bubbles) return;
-    const now = this.time.now, placed = [];
-    for (const [k, b] of this._bubbles) {
-      const gone = now > b.until || b.o.alive === false;
-      if (gone) { b.t.destroy(); this._bubbles.delete(k); continue; }
-      // stack above any bubble already placed that it would overlap (speakers standing side by side)
-      const w = b.t.width, h = b.t.height, x = Math.round(b.o.x); let y = Math.round(b.o.y - 22);
-      for (let moved = true; moved;) { moved = false; for (const r of placed) if (Math.abs(r.x - x) < (r.w + w) / 2 && y > r.y - r.h - 1 && y - h < r.y) { y = r.y - r.h - 2; moved = true; } }
-      placed.push({ x, y, w, h });
-      b.t.setPosition(x, y).setAlpha(Math.min(1, (b.until - now) / 300));
-    }
-  }
+  // what someone is saying right now; the 3D view draws the bubbles (view.js syncBubbles)
+  bubble(o, text) { (this._bubbles ||= new Map()).set(o.isPlayer ? "me" : this.personKey(o), { text: String(text), o, until: this.time.now + 1800 + String(text).length * 70 }); }
+  placeBubbles() { if (this._bubbles) for (const [k, b] of this._bubbles) if (this.time.now > b.until || b.o.alive === false) this._bubbles.delete(k); }
   // ---- colleagues chatting on their own (a hook from the idle life in staff.js) ----
   sceneMood(a, b) {
     const ev = this.recentEvent(a) || this.recentEvent(b);

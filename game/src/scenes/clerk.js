@@ -22,10 +22,7 @@ export class ClerkAgent extends Agent {
   constructor(scene, m, spot) {
     super(scene, m, spot);
     this.isClerk = true;
-    if (!m.pistol) this.wpn.setVisible(false);
   }
-  texKey() { return `clerk_look${this.m.lookIdx}${this.m.pistol ? "p" : ""}`; }
-  buildTextures() { if (!this.s.textures.exists(`${this.key}_normal`)) super.buildTextures(); }   // shared: built once per look
   get busy() { return this.state === "panic" || this.state === "dead"; }
   gun() { return this.m.gunUp ? CLERK_GUN.up : CLERK_GUN.base; }
   update(time, dt) {

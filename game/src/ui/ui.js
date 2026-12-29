@@ -634,7 +634,7 @@ export default class UI {
     $("lSave").onclick = () => {
       this.click(); keep(); const name = st.name.trim(), look = sanitizeLook(st.look);
       s.setLook(who, look, name);
-      if (s.isClient && who === "me") { Object.assign(m, { look: { ...look }, name: name || m.name }); if (s.myChar) { s.myChar.look = { ...look }; if (name) s.myChar.name = name; saveGuestChar(s.myChar); } s.refreshLook(); }
+      if (s.isClient && who === "me") { Object.assign(m, { look: { ...look }, name: name || m.name }); if (s.myChar) { s.myChar.look = { ...look }; if (name) s.myChar.name = name; saveGuestChar(s.myChar); } }
       this._look = null; this.openStaff();
     };
   }

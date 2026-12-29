@@ -6,15 +6,10 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/assets");
 const A = (file, w, h, id, o = {}) => ({ file, w, h, kind: "abno", id, ...o }), W = (file, w, h, id, o = {}) => ({ file, w, h, kind: "weapon", id, ...o }), MY = 1.0;   // the Murderer is drawn three-quarters, facing right
 const JOBS = [
-  A("one_sin", 21, 20, "one_sin", { noGlow: true }), A("spider_bud", 21, 29, "spider_bud"), A("armor", 25, 31, "armor"), A("heart", 15, 16, "heart", { part: "heart" }),
-  A("one_sin_portrait", 48, 44, "one_sin", { noGlow: true }), A("spider_bud_portrait", 40, 52, "spider_bud"), A("armor_portrait", 44, 50, "armor"), A("heart_portrait", 40, 44, "heart", { part: "heart" }), A("murderer_portrait", 44, 50, "murderer", { yaw: MY }),
-  A("old_faith", 18, 30, "old_faith"), A("old_faith_portrait", 34, 47, "old_faith"), A("wellcheers", 28, 28, "wellcheers"), A("wellcheers_portrait", 46, 43, "wellcheers"),
-  A("fairy_festival", 24, 28, "fairy_festival", { part: "body" }), A("fairy_festival_portrait", 42, 45, "fairy_festival", { part: "body" }), A("fairy_festival_idle", 32, 32, "fairy_festival", { frames: 12, anim: "fairy" }),
-  A("abno_176mhz", 32, 32, "mhz176", { frames: 16, anim: "time" }), A("abno_176mhz_portrait", 48, 48, "mhz176"),
-  A("murderer", 23, 28, "murderer", { yaw: MY }), { file: "murderer_breach", w: 35, h: 29, kind: "murderer", yaw: MY, phases: [["idle", 0]] },
-  { file: "murderer_br", w: 36, h: 33, kind: "murderer", yaw: MY, phases: [...[0, 1, 2, 3, 4, 5, 6].map((i) => ["move", 0, i * (Math.PI * 2 / 8 / 7)]), ...[0, 0.25, 0.5, 0.75, 1].map((k) => ["windup", k]), ...[0, 0.3, 0.6, 1].map((k) => ["recover", k]), ...[0, 1, 2, 3, 4, 5, 6].map((i) => ["defeat", i / 6])] },
-  W("baton", 5, 16, "baton"), W("penitence_weapon", 7, 18, "penitence"), W("w_redeyes", 10, 19, "redeyes"), W("w_regret", 11, 19, "regret"), W("w_daredevil", 6, 19, "daredevil", { yaw: Math.PI / 2 }), W("w_wingbeat", 10, 18, "wingbeat"), W("w_soda", 10, 8, "soda", { yaw: -Math.PI / 2 }),
-  // larger pictures of the same weapons for the UI (cards, lists)
+  // portraits of the abnormalities (terminal, extraction, lists)
+  A("one_sin_portrait", 48, 44, "one_sin"), A("spider_bud_portrait", 40, 52, "spider_bud"), A("armor_portrait", 44, 50, "armor"), A("heart_portrait", 40, 44, "heart", { part: "heart" }), A("murderer_portrait", 44, 50, "murderer", { yaw: MY }),
+  A("old_faith_portrait", 34, 47, "old_faith"), A("wellcheers_portrait", 46, 43, "wellcheers"), A("fairy_festival_portrait", 42, 45, "fairy_festival", { part: "body" }), A("abno_176mhz_portrait", 48, 48, "mhz176"),
+  // weapons (cards, lists)
   W("wi_baton", 20, 48, "baton", { yaw: Math.PI / 2 }), W("wi_penitence", 24, 48, "penitence"), W("wi_redeyes", 24, 48, "redeyes"), W("wi_regret", 28, 48, "regret"), W("wi_daredevil", 16, 48, "daredevil", { yaw: Math.PI / 2 }), W("wi_wingbeat", 26, 48, "wingbeat"), W("wi_soda", 44, 36, "soda", { yaw: -Math.PI / 2 }),
 ];
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

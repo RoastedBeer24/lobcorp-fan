@@ -28,14 +28,12 @@ export class Work {
     u.user = "me"; this.deployDone = true;
     this.player.body.enable = false;
     this.sfx("work_start");
-    u.v.doorImg.setTexture("door_open");
     if (!u.melt) this.bumpMeltdown(); // original: counts works started on units that are not melting down
     const ws = u.slot.workSpot, d = Phaser.Math.Distance.Between(this.player.x, this.player.y, ws.x, ws.y);
     this.tweens.add({
       targets: this.player, x: ws.x, y: ws.y, duration: Math.max(200, (d / 60) * 1000),
       onComplete: () => {
         this.player.body.reset(ws.x, ws.y); this.player.body.enable = true;
-        u.v.doorImg.setTexture("door_closed");
         if (this.onEnterUnit(u, "me", workId)) return;
         this.state.working = true;
         this.runWork(u, workId);
@@ -43,13 +41,6 @@ export class Work {
     });
   }
 
-  drawGauge(u, cells) {
-    const g = u.v.gauge; g.clear();
-    if (!cells) return;
-    const cw = cells.length > 12 ? 2 : 3, gap = 1, w = cells.length * (cw + gap) - gap, x0 = Math.round(u.slot.abno.x - w / 2), y0 = u.slot.abno.y - 22;
-    g.fillStyle(0x0c0c12).fillRect(x0 - 2, y0 - 2, w + 4, 8);
-    cells.forEach((c, i) => g.fillStyle(c === 1 ? 0x4fd17a : c === -1 ? 0xe8574a : 0x3a3b48).fillRect(x0 + i * (cw + gap), y0, cw, 4));
-  }
   // the work shown in the side panel: the local player's, else any running one
 
   // ---- work rules shared by the player, guests and NPCs ----
@@ -81,7 +72,6 @@ export class Work {
     let pe = 0, interrupted = false;
     u.workInfo = { unit: u.i, abno: D.name_ko, who: me ? null : who.name, name: w.ko, wid: workId, pe: 0, ne: 0, max, rate, left: avgBox * max, flavor: "", melt, cells };
     u.workEnd = this.time.now + avgBox * max;
-    this.drawGauge(u, cells);
     this.ui.log(`${me ? "" : `${who.name}: `}${D.name_ko} ${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}% → 작업 난이도 ${Math.round(diff.tier * 100)}%)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
     this.flavor(u, 0);
     u.workInfo.phrase = START_PHRASE;
@@ -100,7 +90,6 @@ export class Work {
       if (!live()) { interrupted = true; break; }
       if (cleared) { pe++; cells[i] = 1; this.spawnPeBox(u); }
       else { cells[i] = -1; this.workHurt(u, who); }
-      this.drawGauge(u, cells);
       u.workInfo.pe = pe; u.workInfo.ne = i + 1 - pe;
       u.workEnd = this.time.now + avgBox * (max - i - 1);
       if ([2, 4, 6, 8].includes(i + 1)) this.flavor(u, i + 1);
@@ -109,7 +98,7 @@ export class Work {
     if (me) {
       this.workAct.hide();
       if (this.state.working === true && this.state.unit === u) this.finishWork(u, workId, pe, interrupted, melt, "me");
-      else if (u.user === "me") { u.user = null; u.workInfo = null; this.drawGauge(u, null); }
+      else if (u.user === "me") { u.user = null; u.workInfo = null; }
       return;
     }
     if (who.gjob !== job) return;
@@ -128,10 +117,7 @@ export class Work {
     this.ui.log(`<span class="flavor">${line}</span>`);
   }
 
-  spawnPeBox(u) {
-    const b = this.add.image(u.slot.abno.x + Phaser.Math.Between(-6, 6), u.slot.abno.y - 4, "pebox").setDepth(10000).setAlpha(this.visibleToMe(u.slot.abno) ? 1 : 0);
-    this.tweens.add({ targets: b, y: b.y - 14, alpha: 0, duration: 700, ease: "Quad.out", onComplete: () => b.destroy() });
-  }
+  spawnPeBox(u) { this.view3d?.floatText(u.slot.abno.x, u.slot.abno.y, "PE", "#4fd17a"); }
 
   // shared end of a work, for the player ("me"), an NPC agent or a remote player
   finishWork(u, workId, pe, interrupted, melt, who = "me") {
@@ -184,7 +170,6 @@ export class Work {
     }
     u.workInfo = null; u.user = null;
     if (me) { this.state.working = false; this.state.unit = null; }
-    this.drawGauge(u, null);
     const died = !interrupted && this.onWorkDone(u, who, workId, result, lines, pe);
     this.sfx(`result_${result}`, "sfx", me ? 1 : 0.6);
     if (me || this.inRoomOrNear(u)) this.ui.result(lines.join("<br>"), me ? 3600 : 2400);
@@ -216,15 +201,14 @@ export class Work {
     for (const x of this.units) x.overload = 0;   // original: a meltdown clears the Qliphoth overload
     u.melt = { left: ms, level: this.meltdown.level, nextSiren: 0 };
     this.sfx("panic", "sfx", 0.8);
-    if (this.settings.shake) { this.cameras.main.flash(300, 160, 20, 20); this.cameras.main.shake(250, 0.003); }
-    u.v.halo.setTint(0xff5040);
+    this.shake(0.8);
     this.ui.log(`<b>${DEPTS[u.slot.floor].name} ${u.data.code} ${u.data.name_ko}에 클리포트 폭주 발생!</b> ${ms / 1000}초 안에 작업을 끝까지 마쳐야 진압됩니다.`, "bad");
     this.ui.result(`<div class="big bad">클리포트 폭주</div>${DEPTS[u.slot.floor].name} · ${u.data.name_ko} · ${ms / 1000}초 안에 작업을 완료하세요`, 4000);
     this.refreshAlarm(); this.ui.renderHud();
   }
   clearMeltdown(u, byWork) {
     if (!u.melt) return;
-    u.melt = null; u.v.halo.clearTint(); u.v.sprite.clearTint();
+    u.melt = null;
     if (byWork) this.ui.log(`작업을 마쳐 ${u.data.name_ko}의 클리포트 폭주를 진압했다.`, "good");
     this.refreshAlarm(); this.ui.renderHud();
   }
@@ -238,14 +222,9 @@ export class Work {
       const v = u.v, a = u.melt;
       const blink = Math.floor(time / 300) % 2 === 0;
       const lampOn = (a && blink) || (u.lock > time && Math.floor(time / 700) % 2 === 0) || (u.breach && blink);
-      v.lamps.forEach((l, i) => l.setFillStyle(lampOn ? (i % 2 ? 0xff6050 : 0xe8302a) : 0x3a1a1a));
-      v.lampGlow.setFillStyle(0xd8282c, a || u.breach ? (blink ? 0.14 : 0.04) : 0);
-      if (u.lock > time) { v.meltFx.setFillStyle(0x101018, 0.45); continue; }
-      if (!a) { v.meltFx.setFillStyle(0xd8282c, 0); continue; }
+      if (u.lock > time || !a) continue;
       const paused = !!u.user || this.cooldownLeft(u) > 0;
       if (!paused) a.left -= delta;
-      v.meltFx.setFillStyle(0xd8282c, Math.random() < 0.06 ? 0.38 : 0.16 + 0.1 * Math.sin(time / 140));
-      v.sprite.setTint(Math.sin(time / 200) > 0 ? 0xffb0a0 : 0xffffff);
       if (!paused && time > a.nextSiren) { a.nextSiren = time + 2600; this.sfx("pe_fail", "sfx", 0.35); }
       if (a.left <= 0) this.failMeltdown(u, a.level);
     }
@@ -255,35 +234,12 @@ export class Work {
     this.dayEnergy = Math.max(0, this.dayEnergy - loss);
     this.clearMeltdown(u, false);
     this.sfx("result_bad");
-    if (this.settings.shake) this.cameras.main.shake(400, 0.006);
+    this.shake(1);
     // original: the Qliphoth counter is emptied (abnormalities without one: only the energy loss)
     this.ui.log(`폭주 진압 실패 — 에너지 −${loss}.${u.qli != null ? ` ${u.data.name_ko}의 클리포트 카운터가 0이 됩니다.` : ""}`, "bad");
     if (u.qli != null) this.lowerQliphoth(u, u.qli, "폭주 진압 실패");
     else this.ui.result(`<div class="big bad">폭주 진압 실패</div>에너지 −${loss}`, 3500);
     this.ui.renderHud();
-  }
-
-  updateDoorSigns(time) {
-    const visCheck = time >= (this._signVisT || 0); if (visCheck) this._signVisT = time + 100;   // sight check 10×/s is plenty
-    for (const u of this.units) {
-      let txt = "", col = "#f0b429";
-      if (!u.data) txt = "";
-      else if (u.breach) { txt = "탈출!"; col = Math.floor(time / 300) % 2 ? "#e8574a" : "#ffb0a0"; }
-      else if (u.melt) { txt = `폭주 ${Math.ceil(u.melt.left / 1000)}초`; col = Math.floor(time / 400) % 2 ? "#e8574a" : "#ffb0a0"; }
-      else if (u.lock > time) { txt = `봉쇄 ${Math.ceil((u.lock - time) / 1000)}초`; col = "#e8574a"; }
-      else if (u.workInfo) { const s = Math.ceil((u.workEnd - time) / 1000); txt = s > 0 ? `작업 중 ${s}초` : "작업 중"; col = "#4fd17a"; }
-      else if (u.data.special === "heart" && this.heartHeld) { txt = "사용 중"; col = "#4fc8d0"; }
-      else if (this.cooldownLeft(u) > 0) txt = `작업 불가 ${Math.ceil(this.cooldownLeft(u) / 1000)}초`;
-      // text and colour only when they change: every Phaser setText/setColor redraws the text texture
-      if (u.v.sign.text !== txt) u.v.sign.setText(txt);
-      if (u.v._signCol !== col) { u.v._signCol = col; u.v.sign.setColor(col); }
-      // signs, lamps and the PE gauge sit above the dark layer: show them only when the door / the inside is in sight
-      if (visCheck) {
-        const doorVis = this.visibleToMe(u.slot.door), inVis = this.visibleToMe(u.slot.abno);
-        if (u.v._doorVis !== doorVis) { u.v._doorVis = doorVis; u.v.sign.setAlpha(doorVis ? 1 : 0); u.v.lamps.forEach((l) => l.setAlpha(doorVis ? 1 : 0)); u.v.lampGlow.setVisible(doorVis); }
-        if (u.v._inVis !== inVis) { u.v._inVis = inVis; u.v.gauge.setAlpha(inVis ? 1 : 0); }
-      }
-    }
   }
 
 }

@@ -13,7 +13,7 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`${S}._bubbles?.size`) > 0, "speech bubble over the speaker");
   expect(await g.ev(`${S}.memOf(${S}.npcs[1]).some(e => e.kind === 'heard')`), "the listener remembers what was said");
   // far away: not heard (no bubble, no log line)
-  await g.ev(`(() => { const s=${S}; s._bubbles?.forEach(b => b.t.destroy()); s._bubbles?.clear(); const [a,c]=s.npcs; a.x=40; a.y=s.player.y+300; c.x=60; c.y=a.y; })()`);
+  await g.ev(`(() => { const s=${S}; s._bubbles?.clear(); const [a,c]=s.npcs; a.x=40; a.y=s.player.y+300; c.x=60; c.y=a.y; })()`);
   const n1 = await flav();
   await g.ev(`${S}.say(${S}.npcs[0], "먼 곳의 말")`);
   expect(await flav() === n1 && !(await g.ev(`${S}._bubbles?.size`)), "out of hearing range: nothing shown");

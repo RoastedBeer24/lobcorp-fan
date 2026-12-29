@@ -28,7 +28,7 @@ export default async function ({ browser, mpUrl }) {
   await H.ev(`(() => { const s=${S}; s.G.employee.hp=0; s.die('테스트'); })()`); await H.page.waitForTimeout(600);
   expect(await H.ev(`${S}.spectateTarget() === ${G0}`), "dead host watches the living guest");
   await H.page.keyboard.press("Escape"); await H.page.waitForTimeout(100); await H.ev(`${S}.ui.forceClose()`); await H.page.waitForTimeout(300);
-  const cam = await H.ev(`[${S}.camTarget.x, ${G0}.x]`);
+  const cam = await H.ev(`[${S}.view3d.cam.position.x, ${G0}.x]`);
   expect(Math.abs(cam[0] - cam[1]) < 3, "camera follows the watched player");
   await H.ctx.close(); await C.ctx.close(); return [...H.errors, ...C.errors];
 }

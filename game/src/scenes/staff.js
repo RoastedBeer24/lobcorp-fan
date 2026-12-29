@@ -1,7 +1,6 @@
 // NPC employees: walking, working on the abnormality, panicking, suppressing panicked colleagues.
 // The scene owns the shared work/meltdown logic; an Agent only moves, decides and holds its HP/SP.
 import Phaser from "phaser";
-import { buildEmpTextures, empFrame, drawEmployee } from "../game/sprites.js";
 import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS, RISK_LV, DASH, dodgeChance } from "../game/rules.js";
 
 import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS, wanderPoint, ABNO_RADIUS } from "./layout.js";
@@ -21,23 +20,9 @@ export class Agent {
     this.state = "idle";        // idle | move | work | panic | dead
     this.path = []; this.onArrive = null;
     this.panic = null; this.lastSwing = 0; this.nextThink = 0; this.lastWork = 0;
-    this.key = this.texKey();
-    this.buildTextures();
-    this.img = scene.add.image(this.x, this.y, `${this.key}_normal`).setOrigin(0.5, 1);
-    this.wpn = scene.add.image(this.x, this.y, WEAPONS[m.weapon].sprite).setOrigin(0.5, m.weapon === "penitence" ? 0.9 : 0.85);
-    this.mark = scene.add.text(0, 0, "", { fontFamily: "Galmuri7", fontSize: "8px", color: "#e8574a", stroke: "#0c0c12", strokeThickness: 2 }).setOrigin(0.5, 1).setDepth(10002);
-    this.bars = scene.add.graphics().setDepth(10002);
     this.swingT = -1;
   }
-  texKey() { return `npc_${this.m.id}`; }
-  buildTextures() { buildEmpTextures(this.s.textures, this.key, this.m); }   // ids can repeat after a day retry: rebuilt each time
-  relook() {
-    if (this.state === "gone") return;
-    buildEmpTextures(this.s.textures, this.key, this.m);
-    this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
-    this.wpn.setTexture(WEAPONS[this.m.weapon || "baton"].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
-  }
-  destroy() { this.work?.ev?.remove(); this.work = null; this.state = "gone"; this.aura?.destroy(); this.aura = null; this.img.destroy(); this.wpn.destroy(); this.mark.destroy(); this.bars.destroy(); }
+  destroy() { this.work?.ev?.remove(); this.work = null; this.state = "gone"; }
   get name() { return this.m.name; }
   get alive() { return this.state !== "dead"; }
   get busy() { return this.state === "work" || this.state === "panic" || this.state === "dead" || this.task; }
@@ -75,7 +60,7 @@ export class Agent {
     dmg = Math.round(dmg * 10) / 10;
     if (kind === "hp") { this.hp = Math.max(0, this.hp - dmg); if (dmg > 0) this.s.hurtPerks?.(this, type); }
     else this.sp = Math.max(0, this.sp - dmg);
-    this.img.setTintFill(0xffffff); this.s.time.delayedCall(80, () => this.img.clearTint());
+    this.hitT = this.s.time.now;   // the 3D view flashes the model
     if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 20, `-${dmg}${label ? ` ${label}` : ""}`, type === "WHITE" ? "#f4f1e8" : type === "PALE" ? "#4fc8d0" : "#e8574a");
     if (this.hp <= 0) return this.die();
     if (kind === "sp" && this.sp <= 0 && !this.panic) this.startPanic();
@@ -84,7 +69,6 @@ export class Agent {
   suppressHit(amount) {
     if (!this.panic) return;
     this.sp = Math.min(maxSp(this.m), this.sp + amount);
-    this.img.setTintFill(0xa0d8ff); this.s.time.delayedCall(80, () => this.img.clearTint());
     if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 20, `+${amount}`, "#a0d8ff");
     if (this.sp >= maxSp(this.m)) this.endPanic(true);
   }
@@ -100,7 +84,6 @@ export class Agent {
     if (this.state === "work") this.s.npcWorkInterrupted(this);
     this.task = null;
     this.state = "panic"; this.path = []; this.onArrive = null;
-    this.img.setTexture(`${this.key}_panic`);
     this.s.onNpcPanic(this);
     // leave the containment unit first; a suicidal one stops at the unit's door (original)
     const ar = this.area();
@@ -110,7 +93,6 @@ export class Agent {
   endPanic(bySuppress) {
     this.panic = null; this.sp = maxSp(this.m);
     this.state = "idle"; this.path = [];
-    this.img.setTexture(`${this.key}_normal`);
     this.s.onNpcRecover(this, bySuppress);
     this.goHome();
   }
@@ -119,8 +101,6 @@ export class Agent {
     if (this.state === "work") this.s.npcWorkInterrupted(this);
     this.state = "dead"; this.panic = null; this.task = null; this.path = []; this.onArrive = null;
     this.m.dead = true;
-    this.img.setTexture(`${this.key}_dead`).setAngle(90);
-    this.wpn.setVisible(false); this.bars.clear(); this.mark.setText("");
     this.s.onNpcDeath(this);
   }
   goHome() { this.go(this.home, () => { this.state = "idle"; }); }
@@ -147,15 +127,15 @@ export class Agent {
     const s = this.s;
     if (this.state === "gone") return;
     if (this.state !== "work") this.wk = this.wkA = null;
-    if (this.state === "dead") { this.draw(time, false); return; }
+    if (this.state === "dead") { return; }
     let moving = false;
     if (this.sidestep) {   // dodge dash: overrides everything for a moment
       const d = this.sidestep, nx = this.x + d.vx * dt, ny = this.y + d.vy * dt;
       if (areaOf({ x: nx, y: ny }) === d.area) { this.x = nx; this.y = ny; }
       if (time > d.until) this.sidestep = null;
-      this.draw(time, true); return;
+      return;
     }
-    if (this.state === "work" && !this.isGuest && !this.panic) { this.actWork(time, dt); this.draw(time, true); return; }
+    if (this.state === "work" && !this.isGuest && !this.panic) { this.actWork(time, dt); return; }
     if (this.panic) this.updatePanic(time, dt);
     else if (this.state === "idle" || (this.state === "move" && this.wandering)) this.think(time);
     if (!this.panic && this.alive && (this.task?.kind === "fight" || this.task?.kind === "flee" || this.isClerk)) this.tryDodge(time);
@@ -173,8 +153,7 @@ export class Agent {
       this.lookT = s.time.now + rnd(700, 1900);
     }
     // shiver (suicide panic)
-    this.draw(time, moving, this.panic?.type === "prudence" ? (Math.sin(time / 30) > 0 ? 0.5 : -0.5) : 0);
-  }
+      }
 
   // idle: suppress a panicking colleague in the same area, otherwise wait
   think(time) {
@@ -339,29 +318,6 @@ export class Agent {
   }
 
   isPanicking() { return !!this.panic; }
-
-  draw(time, moving, shake = 0) {
-    if (this.disposed) { this.img.setVisible(false); this.wpn.setVisible(false); this.mark.setText(""); this.bars.clear(); this.aura?.setVisible(false); this.panicFx?.setVisible(false); this.fairyFx?.setVisible(false); return; }
-    const bob = moving ? (Math.floor(time / 170) % 2 ? -1 : 0) : 0;
-    const px = Math.round(this.x + shake), py = Math.round(this.y + 3 + bob);
-    const tk = empFrame(this.key, { dead: this.state === "dead", panicType: this.panic?.type, moving, time });
-    if (this.img.texture.key !== tk && this.s.textures.exists(tk)) this.img.setTexture(tk);
-    this.img.setPosition(px, py).setFlipX(this.facing < 0).setDepth(this.y + 2);
-    this.s.syncAura?.(this, this.m, px, py, this.y + 1, this.state !== "dead");
-    this.s.syncPanicFx?.(this, this.state !== "dead" && this.alive !== false ? this.panic?.type : null, px, py, this.y + 3);
-    this.s.syncFairyFx?.(this, this.state !== "dead" && !!this.s.fairyOn?.(this), px, py, this.y + 4);
-    if (this.state === "dead") return;
-    // floating baton, quick arc when swinging
-    const sp = this.swingT >= 0 ? (time - this.swingT) / 240 : 1;
-    if (sp < 1) {
-      const th = Phaser.Math.DegToRad(-110 + 170 * Phaser.Math.Easing.Cubic.Out(sp)), dx = this.facing * Math.cos(th), dy = Math.sin(th);
-      this.wpn.setPosition(px + dx * 7, py - 8 + dy * 7).setRotation(Math.atan2(dx, -dy)).setDepth(this.y + (dy < -0.3 ? 1 : 3));
-    } else {
-      this.wpn.setPosition(px + this.facing * 9, Math.round(py - 9 + Math.sin(time / 380 + this.bobPhase) * 1.2)).setRotation(0).setDepth(this.y + 3);
-    }
-    this.mark.setPosition(px, py - 16).setText(this.panic ? "!" : "");
-    this.bars.clear();   // health is shown by the scene's G.O rings (정보팀 research)
-  }
 }
 
 // A remote player on the host. Moves where its client says, except while the host drives it
@@ -370,27 +326,18 @@ export class GuestAgent extends Agent {
   constructor(scene, m, peer, spot) {
     super(scene, m, spot);
     this.peer = peer; this.isGuest = true; this.netPos = { x: spot.x, y: spot.y, f: 1, mv: false };
-    this.mark.setColor("#4fc8d0");
   }
-  texKey() { return `guest_${this.m.id}`; }
   get name() { return this.m.name; }
   hostDriven() { return !!this.panic || this.state === "dead" || this.entering; }
   think() { /* players decide for themselves */ }
   goHome() { this.state = "idle"; this.path = []; }
-  relook() {
-    if (this.state === "gone") return;
-    buildEmpTextures(this.s.textures, this.key, this.m);
-    this.img.setTexture(`${this.key}_${this.state === "dead" ? "dead" : this.panic ? "panic" : "normal"}`);
-    this.wpn.setTexture(WEAPONS[this.m.weapon].sprite).setOrigin(0.5, this.m.weapon === "penitence" ? 0.9 : 0.85);
-  }
   update(time, dt) {
     if (this.state === "gone") return;
     if (!this.hostDriven() && this.state !== "dead") {
       const n = this.netPos;
       this.x += (n.x - this.x) * 0.5; this.y += (n.y - this.y) * 0.5; this.facing = n.f;
       if (n.rn && n.mv) this.s.runDust(this, this.x, this.y, this.facing);   // a remote player running (host screen)
-      this.draw(time, n.mv);
-      return;
+            return;
     }
     super.update(time, dt);
   }

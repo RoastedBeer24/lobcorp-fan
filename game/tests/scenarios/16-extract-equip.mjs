@@ -30,7 +30,7 @@ export default async function ({ browser, url }) {
   await g.ev(`(() => { const s=${S}; s.ui._eqWho='${id}'; s.ui.openEquip(); })()`); await g.page.waitForTimeout(200);
   expect(await g.ev(`document.querySelectorAll('#modal .whoTabs button').length === 2 && document.querySelectorAll('#modal td img.ico').length >= 3`), "equip window: person tabs and item icons");
   await g.page.click('#modal [data-act="equip"][data-slot="weapon"][data-id="penitence"]'); await g.page.waitForTimeout(200);
-  expect(await g.ev(`${S}.G.staff[0].weapon === 'penitence' && ${S}.agentOf(${id}).wpn.texture.key === 'w_penitence'`), "NPC weapon equipped from the window and drawn");
+  expect(await g.ev(`${S}.G.staff[0].weapon === 'penitence' && ${S}.agentOf(${id}).m.weapon === 'penitence'`), "NPC weapon equipped from the window");
   // original: E.G.O is lost with the employee who dies wearing it
   await g.ev(`(() => { const s=${S}; s.agentOf(${id}).takeDamage('hp', 999, 'RED'); })()`); await g.page.waitForTimeout(200);
   expect(await g.ev(`${S}.G.stock.weapons.penitence === 0 && ${S}.G.stock.suits.penitence === 0`), "the dead NPC's E.G.O is gone from stock");
