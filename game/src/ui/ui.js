@@ -731,6 +731,7 @@ export default class UI {
       + `<button class="btn small" id="sFull">전체 화면 전환</button>`;
     if (tab === "keys") body = `<table class="t keys">${Object.keys(KEY_LABELS).map((k) => `<tr><th>${KEY_LABELS[k]}</th><td><kbd>${this.capturing === k ? "키를 누르세요…" : keyName(st.keys[k])}</kbd></td><td><button class="btn small" data-act="rebind" data-key="${k}">변경</button></td></tr>`).join("")}
         <tr><th>기본 공격</th><td colspan="2"><select id="sAtk"><option value="left" ${st.attackButton === "left" ? "selected" : ""}>마우스 왼쪽</option><option value="right" ${st.attackButton === "right" ? "selected" : ""}>마우스 오른쪽</option></select></td></tr></table>`
+      + `<div class="slider"><span>화면 시점</span><select id="sView"><option value="3d" ${st.view !== "2d" ? "selected" : ""}>1인칭 3D (기본)</option><option value="2d" ${st.view === "2d" ? "selected" : ""}>탑뷰 2D</option></select><span></span></div><p class="note">시점 변경은 새로고침 후 적용됩니다. 1인칭: 마우스로 둘러보기(화면 클릭), 좌클릭 공격, ←→ 키 회전.</p>`
       + `<div class="slider"><span>달리기 방식</span><select id="sRun"><option value="hold" ${st.runMode !== "toggle" ? "selected" : ""}>누르고 있는 동안 (기본)</option><option value="toggle" ${st.runMode === "toggle" ? "selected" : ""}>한 번 누르면 켜고 끄기</option></select><span></span></div>`
       + check("sArrows", "방향키로도 이동", st.arrows) + `<button class="btn small" data-act="resetKeys">기본값으로</button>`;
     if (tab === "game") body = check("sSolo", "혼자 할 때 패닉 자동 회복", st.soloPanicRecover, "원작에서는 다른 직원이 WHITE/BLACK 공격으로 정신력을 채워줘야 회복됩니다. 혼자 플레이할 때는 20초 뒤 스스로 회복합니다.")
@@ -760,6 +761,7 @@ export default class UI {
     bind("sArrows", (el) => { st.arrows = el.checked; }, "change");
     bind("sAtk", (el) => { st.attackButton = el.value; }, "change");
     bind("sSolo", (el) => { st.soloPanicRecover = el.checked; }, "change");
+    bind("sView", (el) => { st.view = el.value; }, "change");
     bind("sRun", (el) => { st.runMode = el.value; this.s.runOn = false; this.s.touch && (this.s.touch.run = false); document.getElementById("tRun")?.classList.remove("on"); }, "change");
     bind("sHints", (el) => { st.hints = el.checked; }, "change");
     bind("sBg", (el) => { st.bgKeep = el.checked; if (el.checked) primeKeepAlive(); }, "change");

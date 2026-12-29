@@ -137,7 +137,7 @@ export class Combat {
   startDash() {
     const now = this.time.now;
     if (!this.canAct() || this.state.working || now < (this.dashReady || 0)) return;
-    const d = this.moveDir && (this.moveDir.x || this.moveDir.y) ? this.moveDir : { x: this.facing, y: 0 }, n = Math.hypot(d.x, d.y) || 1;
+    const d = this.moveDir && (this.moveDir.x || this.moveDir.y) && !this.fpDir?.() ? this.moveDir : this.dashDir(), n = Math.hypot(d.x, d.y) || 1;
     const mul = this.isCarrying() ? 0.6 : 1;
     this.dash = { until: now + DASH.ms, vx: (d.x / n) * DASH.speed * mul, vy: (d.y / n) * DASH.speed * mul, ghostT: 0 };
     this.dodgeUntil = now + DASH.iframes; this.dashReady = now + DASH.cd;
@@ -145,6 +145,11 @@ export class Combat {
     this.playFx("dash", this.player.x, this.player.y, { flip: d.x < 0 || (!d.x && this.facing < 0), depth: this.player.y - 1, local: true });
     this.sfx("swing", "sfx", 0.35);
     if (this.isClient) this.net?.send("host", { t: "dash", f: this.facing });
+  }
+  // dash direction: the last walking direction; in first person the keys held right now, else straight ahead
+  dashDir() {
+    const fd = this.fpDir?.(); if (!fd) return { x: this.facing, y: 0 };
+    const v = this.player.body.velocity; return Math.hypot(v.x, v.y) > 5 ? { x: v.x, y: v.y } : fd;
   }
   // fading after-images while dashing
   dashGhost(time) {
@@ -168,7 +173,7 @@ export class Combat {
     this.swingN = (this.swingN || 0) + 1;
     this.sfx("swing", "sfx", 0.7);
     if (doorOnly) return;   // a 격리실 개방 panicker bashing a door hits nobody
-    this.time.delayedCall(90, () => (this.isClient ? this.net?.send("host", { t: "swing", x: targetX ?? this.player.x + this.facing * 10 }) : this.playerHits()));
+    this.time.delayedCall(90, () => (this.isClient ? this.net?.send("host", { t: "swing", x: targetX ?? this.player.x + this.facing * 10, d: this.fpDir?.() || undefined }) : this.playerHits()));
   }
 
   updateWeapon(time) {

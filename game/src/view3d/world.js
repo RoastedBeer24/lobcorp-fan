@@ -1,0 +1,140 @@
+// Builds one department floor in 3D from the game's own tile map (scenes/layout.js), so walls and doors are exactly
+// where the game's collisions are. Walls get three bands (kick plate, panels, dark trim); every surface that
+// decorates another sits at least 0.3 units proud of it (no coplanar faces → no flicker), and nothing below head
+// height sticks out more than 3.5 units from a wall (the player's body keeps the camera 5 units away).
+import * as THREE from "three";
+import { Batch } from "./kit.js";
+import { deptMats, COMMON, DEPT_PAL, mat } from "./tex.js";
+import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, ELEVATORS, REGEN_POS, END_TERM, DEPTS } from "../scenes/layout.js";
+
+export const WALL_H = 42;
+const solid = (ch) => ch === "#" || ch === "E" || ch === undefined;
+
+export function textPlane(text, w, h, color = "#f0b429", bg = "#14141a", px = 8) {
+  const c = document.createElement("canvas"); c.width = Math.round(w * px); c.height = Math.round(h * px);
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: bg === "none", depthWrite: bg !== "none" }));
+  m.userData.set = (s, col = color) => {
+    if (m.userData.text === s + col) return; m.userData.text = s + col;
+    const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); if (bg !== "none") { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
+    g.fillStyle = col; g.font = `${Math.round(c.height * 0.6)}px Galmuri11, monospace`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, c.width / 2, c.height / 2 + 1, c.width - 4); t.needsUpdate = true;
+  };
+  m.userData.set(text);
+  return m;
+}
+
+/** returns { group, lamps: [{x,y,z,color}], doors: {slotIndex: {L, R, x0}}, signs: {slotIndex: plane}, warn: {slotIndex: mesh} } */
+export function buildFloor(f) {
+  const B = new Batch(), D = deptMats(f), C = COMMON(), r0 = f * FLOOR_H, oz = r0 * T, H = WALL_H, lamps = [], extra = new THREE.Group();
+  const at = (tx, ty) => MAP[r0 + ty]?.[tx];
+  const isUnit = (tx, ty) => at(tx, ty) === "c" || at(tx, ty) === "D";
+  // ---- floors (runs of the same kind along a row) and one ceiling
+  for (let ty = 0; ty < FLOOR_H; ty++) for (let tx = 0; tx < MAP_W;) {
+    const ch = at(tx, ty); if (solid(ch)) { tx++; continue; }
+    const kind = ch === "c" || ch === "D" ? "u" : ty >= 9 && ty <= 12 ? "k" : "r"; let n = 1;
+    while (tx + n < MAP_W && !solid(at(tx + n, ty)) && (at(tx + n, ty) === "c" || at(tx + n, ty) === "D" ? "u" : ty >= 9 && ty <= 12 ? "k" : "r") === kind) n++;
+    B.box(kind === "u" ? C.unitFloor : kind === "k" ? D.deck : D.floor, tx * T, -2, oz + ty * T, n * T, 2, T, { skip: "bnsew" });
+    tx += n;
+  }
+  B.box(C.ceiling, 0, H, oz, MAP_W * T, 2, FLOOR_H * T, { skip: "tnsew" });
+  // ---- walls: every solid tile next to open floor, in three bands; unit-side faces get the padded lining
+  for (let ty = 0; ty < FLOOR_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
+    if (!solid(at(tx, ty))) continue;
+    const open = [[0, -1, "n"], [0, 1, "s"], [-1, 0, "w"], [1, 0, "e"]].filter(([dx, dy]) => !solid(at(tx + dx, ty + dy)) && at(tx + dx, ty + dy) !== undefined && tx + dx >= 0 && tx + dx < MAP_W && ty + dy >= 0 && ty + dy < FLOOR_H);
+    if (!open.length) continue;
+    const skip = "tb" + ["n", "s", "w", "e"].filter((s) => !open.some((o) => o[2] === s)).join(""), x = tx * T, z = oz + ty * T;
+    const unitSide = open.every(([dx, dy]) => isUnit(tx + dx, ty + dy));
+    if (unitSide) B.box(C.unitWall, x, 0, z, T, H, T, { skip });
+    else { B.box(D.base, x, 0, z, T, 10, T, { skip }).box(D.wall, x, 10, z, T, 22, T, { skip }).box(D.trim, x, 32, z, T, H - 32, T, { skip }); }
+    // a shallow rib on every other wall tile gives the long walls some relief (0.7 proud: under every wall prop)
+    if (!unitSide && (tx + ty) % 2 === 0) for (const [dx, dy, s] of open) { if (isUnit(tx + dx, ty + dy)) continue; const e = 0.7;
+      if (s === "n") B.box(D.trim, x + 6.5, 0, z - e, 3, 33, e, { skip: "bs" }); if (s === "s") B.box(D.trim, x + 6.5, 0, z + T, 3, 33, e, { skip: "bn" });
+      if (s === "w") B.box(D.trim, x - e, 0, z + 6.5, e, 33, 3, { skip: "be" }); if (s === "e") B.box(D.trim, x + T, 0, z + 6.5, e, 33, 3, { skip: "bw" }); }
+    // a mixed tile (corridor on one side, unit on the other): line the unit face
+    if (!unitSide) for (const [dx, dy, s] of open) if (isUnit(tx + dx, ty + dy)) { const e = 0.3; if (s === "n") B.box(C.unitWall, x, 0, z - e, T, H, e, { skip: "tbsew" }); if (s === "s") B.box(C.unitWall, x, 0, z + T, T, H, e, { skip: "tbnew" }); if (s === "w") B.box(C.unitWall, x - e, 0, z, e, H, T, { skip: "tbnse" }); if (s === "e") B.box(C.unitWall, x + T, 0, z, e, H, T, { skip: "tbnsw" }); }
+  }
+  const P = DEPT_PAL[f % 4];
+  const lamp = (x, z, m = D.lamp, color = P.lightHex, w = 22, d = 12) => { B.box(C.steelDark, x - w / 2 - 1, H - 2, z - d / 2 - 1, w + 2, 1.7, d + 2, { skip: "t" }).box(m, x - w / 2, H - 2.6, z - d / 2, w, 0.6, d, { skip: "t" }); lamps.push({ x, y: H - 6, z, color }); };
+  // ---- corridor (tile rows 9..12): pipes along both walls, beams, lights, props against the walls
+  const zN = oz + 9 * T, zS = oz + 13 * T;
+  for (const [z, dir] of [[zN, 1], [zS, -1]]) {
+    const w = dir > 0 ? z : z - 2.6;
+    B.box(D.pipe, T, 34.5, dir > 0 ? z + 0.4 : z - 3, (MAP_W - 2) * T, 2.6, 2.6).box(C.steel, T, 38.2, dir > 0 ? z + 0.4 : z - 2, (MAP_W - 2) * T, 1.6, 1.6);
+    for (let tx = 2; tx < MAP_W - 1; tx += 4) B.box(C.steelDark, tx * T - 1, 33.8, dir > 0 ? z + 0.3 : z - 3.3, 2, 6.4, 3);
+    void w;
+  }
+  for (let tx = 3; tx < MAP_W - 1; tx += 5) { B.box(C.steelDark, tx * T - 1.5, H - 4, zN, 3, 4, 4 * T, { skip: "tns" }); }
+  for (let tx = 5; tx < MAP_W - 2; tx += 5) lamp(tx * T + 8, oz + 11 * T);
+  // wall props between the doors (thin): monitors, a red pump, vents, shelves
+  const monitor = (x, z, face, w = 20, h = 12, y = 14) => { const d = 1.2; if (face === "s") B.box(C.steelDark, x - w / 2 - 1, y - 1, z, w + 2, h + 2, d).box(D.screen, x - w / 2, y, z + d, w, h, 0.4, { skip: "n" }); else B.box(C.steelDark, x - w / 2 - 1, y - 1, z - d, w + 2, h + 2, d).box(D.screen, x - w / 2, y, z - d - 0.4, w, h, 0.4, { skip: "s" }); lamps.push({ x, y: y + 6, z: z + (face === "s" ? 10 : -10), color: 0x50f090, weak: true }); };
+  const pump = (x, z) => { B.box(C.red, x - 3, 0, z + 0.3, 6, 22, 3.2).box(C.steelDark, x - 3.6, 22, z + 0.3, 7.2, 2, 3.4).box(C.red, x - 1.5, 24, z + 0.5, 3, 10.5, 2.6).box(C.steel, x + 3, 12, z + 0.8, 2.4, 2.4, 2.4).box(mat("lampRed"), x - 1, 15, z + 3.5, 2, 2, 0.4); };
+  const vent = (x, z, face) => { const zz = face === "s" ? z + 0.3 : z - 1.3; B.box(C.steelDark, x - 9, 22, zz, 18, 8, 1).box(C.dark, x - 7.5, 23.5, face === "s" ? zz + 1 : zz - 0.3, 6, 5, 0.3).box(C.dark, x + 1.5, 23.5, face === "s" ? zz + 1 : zz - 0.3, 6, 5, 0.3); };
+  const shelf = (x, z) => { B.box(C.steelDark, x - 12, 8, z - 3.3, 24, 16, 3).box(C.dark, x - 11, 9, z - 3.6, 22, 14, 0.3); for (let i = 0; i < 3; i++) B.box(C.steel, x - 11, 12.5 + i * 4, z - 3.9, 22, 0.6, 0.5); for (let i = 0; i < 5; i++) B.box(i % 2 ? D.pipe : C.locker, x - 9.5 + i * 4.2, 13.2 + (i % 3) * 4 - (i % 3 === 2 ? 4 : 0), z - 3.9, 2.4, 2.6, 0.5); };
+  monitor(10.5 * T, zN, "s"); pump(20.5 * T, zN); vent(8 * T, zN, "s"); monitor(21 * T, zN, "s", 14, 9, 22);
+  shelf(10.5 * T, zS); monitor(20.5 * T, zS, "n"); vent(28 * T, zS, "n"); vent(2.5 * T, zS, "n");
+  // elevator doors at both ends
+  for (const el of ELEVATORS.filter((e) => e.floor === f)) {
+    const x = el.side ? (MAP_W - 1) * T - 0.6 : T, sx = el.side ? -1 : 1, z0 = oz + 10 * T;
+    B.box(C.steelDark, x + (el.side ? -0.9 : 0), 0, z0 - 2, 0.9, 32, 2).box(C.steelDark, x + (el.side ? -0.9 : 0), 0, z0 + 2 * T, 0.9, 32, 2).box(C.steelDark, x + (el.side ? -0.9 : 0), 30, z0 - 2, 0.9, 3, 2 * T + 4)
+      .box(C.door, x + (el.side ? -0.5 : 0), 0, z0, 0.5, 30, T - 0.3).box(C.door, x + (el.side ? -0.5 : 0), 0, z0 + T + 0.3, 0.5, 30, T - 0.3).box(C.hazard, x + (el.side ? -14 : 0), 0, z0, 14, 0.3, 2 * T, { skip: "b" });
+    const s = textPlane("승강기", 18, 5, "#e8e6e0"); s.position.set(x + sx * 1.2, 36, z0 + T); s.rotation.y = sx * Math.PI / 2; extra.add(s);
+    lamps.push({ x: x + sx * 14, y: 28, z: z0 + T, color: P.lightHex, weak: true });
+  }
+  // open doorways: frames (corridor ↔ control room / main room, control room ↔ main room)
+  for (const [tx, ty, vertical] of [[5, 8, false], [15, 8, false], [10, 4, true]]) {
+    const x = tx * T, z = oz + ty * T;
+    if (!vertical) B.box(C.steelDark, x - 1, 0, z - 0.4, 1.4, 31, T + 0.8).box(C.steelDark, x + T - 0.4, 0, z - 0.4, 1.4, 31, T + 0.8).box(C.steelDark, x - 1, 30, z - 0.4, T + 2, H - 30, T + 0.8).box(C.hazard, x, 0, z, T, 0.3, T, { skip: "b" });
+    else B.box(C.steelDark, x - 0.4, 0, z - 1, T + 0.8, 31, 1.4).box(C.steelDark, x - 0.4, 0, z + T - 0.4, T + 0.8, 31, 1.4).box(C.steelDark, x - 0.4, 30, z - 1, T + 0.8, H - 30, T + 2).box(C.hazard, x, 0, z, T, 0.3, T, { skip: "b" });
+  }
+  // ---- control room / office (tiles 1..9 × 1..7): a wall of screens, desks along the wall, the day-end terminal
+  const zc = oz + T;
+  B.box(C.steelDark, 1.5 * T, 12, zc, 6 * T, 20, 1.4); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) B.box(D.screen, 1.5 * T + 2 + i * 31.5, 13.5 + j * 9, zc + 1.4, 29, 7.6, 0.4, { skip: "n" });
+  B.box(C.steelDark, 1.5 * T, 0, zc, 6 * T, 9, 3.4).box(C.steel, 1.5 * T, 9, zc, 6 * T, 0.8, 3.5).box(mat("lampGreen"), END_TERM.x - 4, 9.8, zc + 1, 8, 1.6, 2);
+  lamps.push({ x: 4.5 * T, y: 20, z: zc + 16, color: 0x50f090 });
+  lamp(5.5 * T, oz + 4.5 * T); vent(8 * T, oz + 8 * T, "n");
+  for (let i = 0; i < 3; i++) B.box(C.locker, T + 0.3, 0, oz + (2.2 + i * 1.6) * T, 3.2, 24, 1.4 * T).box(C.steelDark, T + 3.5, 14, oz + (2.2 + i * 1.6) * T + 9, 0.4, 3, 1);
+  B.box(D.pipe, T, 35, oz + T + 0.4, 9 * T, 2.6, 2.6);
+  // ---- main room / rest room (tiles 11..19): the regenerator, lockers, a bench line, a vending machine
+  const R = REGEN_POS(f), rx = R.x, rz = oz + T;
+  B.box(C.steelDark, rx - 9, 0, rz, 18, 3, 3.4).box(C.glassGreen, rx - 5, 3, rz + 0.4, 10, 24, 2.6).box(C.steel, rx - 7, 27, rz, 14, 3, 3.4).box(C.steelDark, rx - 1.5, 30, rz + 0.5, 3, H - 30, 2.4);
+  lamps.push({ x: rx, y: 14, z: rz + 14, color: 0x50f0a0 });
+  B.box(C.wood, 11.5 * T, 6, rz + 0.3, 4 * T, 1.4, 3.2).box(C.steelDark, 11.5 * T + 2, 0, rz + 0.6, 2, 6, 2.4).box(C.steelDark, 15.5 * T - 4, 0, rz + 0.6, 2, 6, 2.4);
+  B.box(C.red, 19 * T + 12.5, 0, oz + 5 * T, 3.2, 26, 14).box(mat("lampCold"), 19 * T + 12.2, 12, oz + 5 * T + 2, 0.3, 11, 10);
+  lamp(15.5 * T, oz + 4.5 * T); monitor(13 * T, oz + 8 * T, "n", 22, 10, 16); B.box(D.pipe, 11 * T, 35, oz + 8 * T - 3, 9 * T, 2.6, 2.6);
+  const sgn = textPlane(`${DEPTS[f].name}  ${f + 1}F`, 30, 6, DEPTS[f].color); sgn.position.set(15.5 * T + 8, 36, oz + 9 * T + 0.4); extra.add(sgn);
+  // ---- overhead detail in both rooms (all above head height): beams, a duct, a hanging screen cluster, banners
+  const band = mat(`band${f}`, { base: DEPTS[f].color, amt: 0.04 });
+  for (const x0 of [T, 11 * T]) {
+    for (let i = 1; i < 4; i++) B.box(C.steelDark, x0 + 0.3, H - 3.2, oz + (1 + i * 1.75) * T, 9 * T - 0.6, 3.2, 2.4, { skip: "t" });
+    B.box(C.steel, x0 + 2.2 * T, H - 7.4, oz + T + 0.3, 5, 4.2, 7 * T - 0.6).box(C.steelDark, x0 + 2.2 * T - 0.5, H - 7.9, oz + 3 * T, 6, 5.2, 1.6).box(C.steelDark, x0 + 2.2 * T - 0.5, H - 7.9, oz + 6 * T, 6, 5.2, 1.6);
+  }
+  { const cx = 5.5 * T, cz = oz + 5.6 * T; B.box(C.steelDark, cx - 1, 34, cz - 1, 2, H - 34, 2).box(C.steelDark, cx - 9, 27, cz - 6, 18, 7.4, 12).box(D.screen, cx - 8, 28, cz + 6, 16, 5.4, 0.3, { skip: "n" }).box(D.screen, cx - 8, 28, cz - 6.3, 16, 5.4, 0.3, { skip: "s" }).box(D.screen, cx + 9, 28, cz - 5, 0.3, 5.4, 10, { skip: "w" }).box(D.screen, cx - 9.3, 28, cz - 5, 0.3, 5.4, 10, { skip: "e" }); lamps.push({ x: cx, y: 24, z: cz, color: 0x50f090, weak: true }); }
+  for (const bx of [12.6 * T, 18.4 * T]) B.box(C.steelDark, bx - 5.5, H - 2.4, oz + 8 * T - 2.2, 11, 1.2, 1.2).box(band, bx - 5, 26.5, oz + 8 * T - 1.9, 10, H - 28.5, 0.5).box(C.dark, bx - 5, 25.5, oz + 8 * T - 1.9, 10, 1, 0.5);
+  // floor guide lines along the corridor in the department's colour
+  B.box(band, T, 0, zN + 6, (MAP_W - 2) * T, 0.16, 1.1, { skip: "b" }).box(band, T, 0, zS - 7.1, (MAP_W - 2) * T, 0.16, 1.1, { skip: "b" });
+  // ---- containment units: door frames, hazard sills, plate, chains, cold lamp, camera, console post outside
+  const doors = {}, signs = {}, warn = {};
+  for (let k = 0; k < UNITS_PER_FLOOR; k++) {
+    const i = f * UNITS_PER_FLOOR + k, sl = UNIT_SLOTS[i], dz = Math.floor(sl.door.y / T) * T, dx = sl.door.x - 8, out = sl.top ? 1 : -1;   // out: +z is the corridor side for top units
+    B.box(C.steelDark, dx - 1.6, 0, dz - 0.6, 1.6, 31, T + 1.2).box(C.steelDark, dx + T, 0, dz - 0.6, 1.6, 31, T + 1.2).box(C.steelDark, dx - 1.6, 30, dz - 0.6, T + 3.2, H - 30, T + 1.2)
+      .box(C.hazard, dx - 4, 0, sl.top ? dz + T : dz - 8, T + 8, 0.3, 8, { skip: "b" });
+    const zf = sl.top ? dz + T + 0.9 : dz - 0.9;   // the frame's corridor face
+    const lampM = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 2.4), new THREE.MeshBasicMaterial({ color: 0x551512 })); lampM.position.set(sl.door.x, 39.6, zf + out * 3.9); extra.add(lampM); warn[i] = lampM;
+    const sg = textPlane("", 26, 5.4); sg.position.set(sl.door.x, 34.6, zf + out * 3.3); B.box(C.steelDark, sl.door.x - 14.5, 31.2, sl.top ? dz + T : dz - 4, 29, 7, 4);   // a housing over the pipes, so the sign is never hidden
+    if (!sl.top) sg.rotation.y = Math.PI; extra.add(sg); signs[i] = sg;
+    // sliding door panels (animated): each with a porthole and a coloured band
+    const mk = (side) => { const b = new Batch(), w = T / 2; b.box(C.door, 0, 0, -1.2, w, 30, 2.4).box(mat(`band${f}`, { base: DEPTS[f].color, amt: 0.04 }), 0, 9, -1.5, w, 2.4, 3).box(C.steelDark, side < 0 ? w - 3.4 : 0.4, 18.5, -1.6, 3, 5, 3.2).box(C.glassGreen, side < 0 ? w - 2.9 : 0.9, 19.3, -1.75, 2, 3.4, 3.5); const g = b.build(); g.position.set(side < 0 ? dx : dx + w, 0, dz + T / 2); extra.add(g); return g; };
+    doors[i] = { L: mk(-1), R: mk(1), x0: dx, w: T / 2, open: 0 };
+    // console post just outside the door
+    const cx = sl.consoleImg.x + 4, cz = sl.top ? dz + T + 0.3 : dz - 3.5;
+    B.box(C.steelDark, cx - 3, 8, cz, 6, 9, 3.2).box(D.screen, cx - 2.3, 10.5, sl.top ? cz + 3.2 : cz - 0.4, 4.6, 5, 0.4).box(C.steelDark, cx - 0.8, 0, cz + 0.8, 1.6, 8, 1.6);
+    // inside
+    const ax = sl.abno.x, az = sl.abno.y, zin = sl.top ? oz + T : oz + 21 * T;   // the back wall's inner face
+    B.box(C.steelDark, ax - 16, 0, az - 16, 32, 0.6, 32, { skip: "b" }).box(C.hazard, ax - 16, 0.6, az - 16, 32, 0.25, 2.5, { skip: "b" }).box(C.hazard, ax - 16, 0.6, az + 13.5, 32, 0.25, 2.5, { skip: "b" })
+      .box(C.steelDark, ax - 13, 20, az, 1, H - 20, 1).box(C.steelDark, ax + 12, 20, az, 1, H - 20, 1)
+      .box(C.steel, sl.rect.x2 - T - 7, 31, sl.top ? zin + 0.3 : zin - 7.3, 6, 5, 7).box(mat("lampRed"), sl.rect.x2 - T - 5, 32.5, sl.top ? zin + 7.3 : zin - 7.7, 2, 2, 0.4);
+    lamp(ax, sl.workSpot.y, C.lampCold, 0xd0dcff, 18, 10);
+  }
+  const group = B.build(); group.add(extra);
+  return { group, lamps, doors, signs, warn };
+}

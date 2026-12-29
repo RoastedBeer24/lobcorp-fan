@@ -1,0 +1,290 @@
+// First-person 3D view of the facility. The game itself (rules, AI, collisions, networking, DOM UI) is unchanged and
+// keeps running in the Phaser scene; this only draws the same state from the player's eyes and turns mouse / touch
+// into looking around. World x → x, world y → z, 16 units per tile. Loaded on demand (three.js).
+import * as THREE from "three";
+import { buildFloor, textPlane, WALL_H } from "./world.js";
+import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, lookSig } from "./kit.js";
+import { DEPT_PAL } from "./tex.js";
+import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
+import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
+import { zoneRect } from "../scenes/sys/radio.js";
+
+const EYE = 19, RES_H = 500;
+const POST = {
+  uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, alarm: { value: 0 }, time: { value: 0 } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+  // ink outlines from depth edges, a vignette, a red pulse when hurt or while an alarm is on
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, alarm, time;
+    float lin(vec2 uv){ float z = texture2D(tD, uv).x * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
+    void main(){
+      vec3 c = texture2D(tC, vUv).rgb; float d = lin(vUv);
+      float e = abs(lin(vUv + vec2(px.x, 0.)) - d) + abs(lin(vUv - vec2(px.x, 0.)) - d) + abs(lin(vUv + vec2(0., px.y)) - d) + abs(lin(vUv - vec2(0., px.y)) - d);
+      float edge = smoothstep(0.03, 0.09, e / d) * (1. - smoothstep(110., 230., d));
+      c *= 1. - 0.8 * edge;
+      float r = length(vUv - .5), v = smoothstep(0.78, 0.3, r);
+      c *= mix(0.4, 1., v);
+      c += vec3(0.5, 0.02, 0.02) * (1. - v) * (hurt + alarm * (0.25 + 0.2 * sin(time * 6.)));
+      gl_FragColor = vec4(c, 1.);
+      #include <colorspace_fragment>
+    }`,
+};
+
+export class View3D {
+  constructor(scene) {
+    const s = (this.s = scene); this.active = true;
+    const host = document.getElementById("game"), cv = (this.canvas = document.createElement("canvas"));
+    cv.id = "view3d"; cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair;display:block";
+    host.appendChild(cv); s.game.canvas.style.visibility = "hidden";
+    this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: "high-performance" });
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x060608); this.scene.fog = new THREE.Fog(0x060608, 50, 280);
+    this.cam = new THREE.PerspectiveCamera(72, 1, 0.4, 700); this.scene.add(this.cam);
+    this.hemi = new THREE.HemisphereLight(0xa0a0a0, 0x202024, 0.75); this.scene.add(this.hemi);
+    this.lights = Array.from({ length: 7 }, () => { const l = new THREE.PointLight(0xffffff, 0, 150, 1); this.scene.add(l); return l; });
+    this.target = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4), magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    this.postMat = new THREE.ShaderMaterial(POST); this.postScene = new THREE.Scene(); this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMat));
+    this.floors = {}; this.curFloor = -1; this.yaw = 0; this.pitch = 0; this.locked = false;
+    this.ents = new Map(); this.brs = new Map(); this.abnos = {}; this.bubbles = new Map(); this.fxs = []; this.texts = []; this.zones = new Map(); this.corpses = [];
+    this.dyn = new THREE.Group(); this.scene.add(this.dyn);
+    this.tex = new THREE.TextureLoader(); this.fxBase = {}; this.hp = null; this.hurt = 0;
+    s.player.body.setSize(10, 10);   // keeps the camera clear of walls and wall props
+    this.bindInput(); this.hookScene(); this.buildMinimap();
+    new ResizeObserver(() => this.resize()).observe(cv); this.resize();
+    s.events.on("postupdate", (t, d) => this.update(t, d));
+    s.fpDir = () => (this.active ? { x: -Math.sin(this.yaw), y: -Math.cos(this.yaw) } : null);
+  }
+  resize() {
+    const w = this.canvas.clientWidth || 2, h = this.canvas.clientHeight || 2, k = Math.max(1, h / RES_H), W = Math.round(w / k), H = Math.round(h / k);
+    this.r.setSize(W, H, false); this.target.setSize(W, H); this.postMat.uniforms.px.value.set(1 / W, 1 / H);
+    this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+  }
+  // ---------- input: mouse look (pointer lock), touch drag look, attack with the mouse button ----------
+  bindInput() {
+    const cv = this.canvas, s = this.s; let drag = null;
+    cv.addEventListener("mousedown", (e) => {
+      if (s.ui.modalOpen) return;
+      if (!this.locked) { try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch { /* refused: drag to look */ } }
+      if (e.button === 0 && this.locked) s.atkHeld = true;
+    });
+    addEventListener("mouseup", () => { s.atkHeld = false; });
+    document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === cv; });
+    addEventListener("mousemove", (e) => { if (this.locked) this.look(e.movementX * 0.0025, e.movementY * 0.0025); });
+    cv.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || !this.locked) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, mouse: e.pointerType === "mouse" && e.button === 0 }; });
+    addEventListener("pointermove", (e) => { if (!drag || e.pointerId !== drag.id || this.locked) return; drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); this.look((e.clientX - drag.x) * 0.006, (e.clientY - drag.y) * 0.006); drag.x = e.clientX; drag.y = e.clientY; });
+    // where the mouse cannot be captured (some embedded frames): drag to look, a plain click attacks
+    addEventListener("pointerup", (e) => { if (!drag || e.pointerId !== drag.id) return; if (drag.mouse && drag.moved < 5 && !this.locked && !s.ui.modalOpen) s.startSwing(s.player.x + (s.fpDir().x >= 0 ? 10 : -10)); drag = null; });
+    cv.addEventListener("contextmenu", (e) => e.preventDefault());
+    addEventListener("keydown", (e) => { if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) return; if (e.code === "ArrowLeft" && !s.settings.arrows) this.yaw += 0.08; if (e.code === "ArrowRight" && !s.settings.arrows) this.yaw -= 0.08; });
+  }
+  look(dx, dy) { if (this.s.state.dead || this.s.state.working) return; this.yaw -= dx; this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - dy)); }
+  // walking input (screen-relative) → world axes
+  rotateInput(vx, vy) { const f = -vy, r = vx, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); return [-sn * f + cs * r, -cs * f - sn * r]; }
+
+  // ---------- the scene's effects and floating texts also appear here ----------
+  hookScene() {
+    const s = this.s, pf = s.playFx.bind(s), ft = s.floatTextAt.bind(s);
+    s.playFx = (name, x, y, o = {}) => { const r = pf(name, x, y, o); if (!(o.sight && !s.visibleToMe({ x, y }))) this.fx(name, x, y, o); return r; };
+    s.floatTextAt = (x, y, str, color) => { ft(x, y, str, color); if ((/^[+-]\d/.test(str) && !s.infoLevel("dmgnorm")) || !s.visibleToMe({ x, y: y + 20 })) return; this.floatText(x, y + 20, str, color); };
+  }
+  fx(name, x, y, o) {
+    const def = FXDEF[name]; if (!def) return;
+    const vs = FX_VARIANTS[name], v = vs ? (vs.includes(String(o.v)) ? String(o.v) : vs[0]) : null, key = v ? `fx_${name}_${v}` : `fx_${name}`, [frames, fw, fh] = def;
+    const base = (this.fxBase[key] ||= this.tex.load(`assets/fx/${key}.png`)), t = base.clone(); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+    const flat = name === "telegraph" || name === "radio_burst" || name === "soda_wave";
+    let m;
+    if (flat) { m = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.5, y); }
+    else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); m.scale.set(fw * 0.8, fh * 0.8, 1); m.position.set(x, name === "slam" || name === "run" || name === "dash" || name === "lift" ? fh * 0.4 : 13, y); }
+    m.renderOrder = 5; this.dyn.add(m); this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
+  }
+  floatText(x, z, str, color = "#e8e6e0") {
+    const p = textPlane(str, Math.max(10, str.length * 3.4), 5, color, "none", 10), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthTest: false }));
+    sp.scale.set(p.geometry.parameters.width, 5, 1); sp.position.set(x, 24, z); sp.renderOrder = 9; this.dyn.add(sp); this.texts.push({ m: sp, age: 0 });
+  }
+
+  // ---------- minimap (the overview the top-down view used to give) ----------
+  buildMinimap() {
+    const c = (this.mini = document.createElement("canvas")); c.width = MAP_W * 4; c.height = FLOOR_H * 4; c.id = "mini3d";
+    c.style.cssText = "position:absolute;right:6px;top:6px;width:" + MAP_W * 4 + "px;height:" + FLOOR_H * 4 + "px;image-rendering:pixelated;border:1px solid #3a3b48;background:#0c0c10cc;z-index:2;pointer-events:none";
+    document.getElementById("stage").appendChild(c);
+    const x = (this.cross = document.createElement("div")); x.style.cssText = "position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#e8e6e0aa;z-index:2;pointer-events:none"; document.getElementById("stage").appendChild(x);
+  }
+  drawMinimap(f) {
+    const g = this.mini.getContext("2d"), s = this.s, r0 = f * FLOOR_H, k = 4 / T, oy = r0 * T;
+    g.clearRect(0, 0, this.mini.width, this.mini.height);
+    for (let y = 0; y < FLOOR_H; y++) for (let x = 0; x < MAP_W; x++) { const ch = MAP[r0 + y][x]; if (ch === "#") continue; g.fillStyle = ch === "E" ? "#f0b429" : ch === "c" ? "#23252e" : ch === "D" ? "#5a5f70" : "#34374a"; g.fillRect(x * 4, y * 4, 4, 4); }
+    for (let i = f * UNITS_PER_FLOOR; i < (f + 1) * UNITS_PER_FLOOR; i++) { const u = s.units[i]; if (!u?.data) continue; g.fillStyle = u.breach ? "#ff4030" : u.melt ? (Math.floor(performance.now() / 300) % 2 ? "#ff4030" : "#7a1c18") : u.user || u.busy ? "#4fd17a" : "#8a8c9c"; g.fillRect(u.slot.door.x * k - 3, (u.slot.door.y - oy) * k - 3, 6, 6); }
+    const dot = (o, c, r = 2) => { g.fillStyle = c; g.fillRect(o.x * k - r / 2, (o.y - oy) * k - r / 2, r, r); };
+    for (const a of this.people()) if (a.alive !== false && floorOf(a) === f && s.visibleToMe(a)) dot(a, a.panic ? "#e8574a" : a.isClerk ? "#8a8c9c" : "#e8e6e0");
+    for (const b of this.breachList()) if (b.alive !== false && floorOf(b) === f && s.visibleToMe(b)) dot(b, "#ff4030", 4);
+    const p = s.player; g.save(); g.translate(p.x * k, (p.y - oy) * k); g.rotate(-this.yaw); g.fillStyle = "#f0b429"; g.beginPath(); g.moveTo(0, -4); g.lineTo(3, 3); g.lineTo(-3, 3); g.fill(); g.restore();
+  }
+  breachList() { const s = this.s; return s.isClient ? [...(s.brPuppets?.values() || [])] : s.breachers || []; }
+  people() { const s = this.s; return s.isClient ? [...(s.puppets?.values() || [])] : s.agents || []; }
+
+  // ---------- per frame ----------
+  floorData(f) { if (!this.floors[f]) { const d = buildFloor(f); d.group.visible = false; this.scene.add(d.group); this.floors[f] = d; } return this.floors[f]; }
+  update(time, delta) {
+    const s = this.s; if (!this.active || !s.player) return;
+    const dt = Math.min(0.05, delta / 1000), t = time / 1000, p = s.player, f = floorOf(p), e = s.G?.employee;
+    if (s.ui.modalOpen && this.locked) document.exitPointerLock?.();
+    if (f !== this.curFloor) {
+      if (this.floors[this.curFloor]) this.floors[this.curFloor].group.visible = false;
+      this.curFloor = f; this.floorData(f).group.visible = true;
+      const P = DEPT_PAL[f % 4]; this.hemi.color.setHex(P.amb); this.scene.fog.color.setHex(P.fog); this.scene.background.setHex(P.fog);
+    }
+    const F = this.floorData(f);
+    // camera
+    const working = s.state.working && s.state.unit;
+    if (working) { const a = s.state.unit.slot.abno, want = Math.atan2(-(a.x - p.x), -(a.y - p.y)); let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 5); this.pitch += (-0.05 - this.pitch) * Math.min(1, dt * 5); }
+    const moving = p.body && (Math.abs(p.body.velocity.x) + Math.abs(p.body.velocity.y) > 5), bob = moving && !s.state.dead ? Math.abs(Math.sin(t * 9)) * 0.5 : 0;
+    this.deadK = (this.deadK || 0) + ((s.state.dead ? 1 : 0) - (this.deadK || 0)) * Math.min(1, dt * 3);
+    this.cam.position.set(p.x, EYE + bob - this.deadK * 15, p.y);
+    const shake = s.state.panic ? Math.sin(t * 23) * 0.03 : 0;
+    this.cam.rotation.set(this.pitch * (1 - this.deadK) - this.deadK * 0.9 + shake, this.yaw + shake, this.deadK * 0.5, "YXZ");
+    this.cam.fov += ((s.dash && time < s.dash.until ? 84 : 72) - this.cam.fov) * Math.min(1, dt * 10); this.cam.updateProjectionMatrix();
+    if (e) { if (this.hp != null && e.hp < this.hp - 0.01) this.hurt = 1; this.hp = e.hp; } this.hurt = Math.max(0, this.hurt - dt * 2);
+    // lights: the nearest lamps of this floor take the light pool
+    const near = F.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.z - p.y) })).sort((a, b) => a.d - b.d).slice(0, this.lights.length);
+    this.lights.forEach((L, i) => { const n = near[i]; if (!n) { L.intensity = 0; return; } L.position.set(n.l.x, n.l.y, n.l.z); L.color.setHex(n.l.color); L.intensity = n.l.weak ? 11 : 44; L.distance = n.l.weak ? 70 : 190; });
+    // units: doors, signs, warning lamps, the abnormality inside
+    let alarm = 0;
+    for (let i = f * UNITS_PER_FLOOR; i < (f + 1) * UNITS_PER_FLOOR; i++) {
+      const u = s.units[i], d = F.doors[i], sl = UNIT_SLOTS[i]; if (!u || !d) continue;
+      const open = u.v?.doorImg?.texture?.key === "door_open" || (s.state.working === "entering" && s.state.unit === u) ? 1 : 0;
+      d.open += (open - d.open) * Math.min(1, dt * 7); d.L.position.x = d.x0 - d.w * 0.92 * d.open; d.R.position.x = d.x0 + d.w + d.w * 0.92 * d.open;
+      const D = u.data, blink = Math.floor(t * 3) % 2;
+      if (D && (u.melt || u.breach)) alarm = 1;
+      F.warn[i].material.color.setHex(D && (u.melt || u.breach) ? (blink ? 0xff4030 : 0x551512) : 0x33100e);
+      const w = u.workInfo;
+      F.signs[i].userData.set(!D ? "비어 있음" : u.breach ? `${D.code} 탈출!` : u.melt ? `${D.code} 폭주 ${Math.ceil(((typeof u.melt === "object" ? u.melt.left : +u.melt) || 0) / 1000)}초` : w ? `${D.code} PE ${w.pe} NE ${w.ne}/${w.max}` : D.code, !D ? "#6a6c7c" : u.breach || u.melt ? "#ff5040" : w ? "#4fd17a" : "#f0b429");
+      this.syncAbno(i, u, sl, t);
+    }
+    for (const k of Object.keys(this.abnos)) if (Math.floor(k / UNITS_PER_FLOOR) !== f) this.abnos[k].o.visible = false;
+    this.syncPeople(t, dt, f); this.syncBreachers(t, dt, f, time); this.syncBubbles(); this.syncZones(f, t); this.syncCorpses(f);
+    // effects and floating texts
+    for (let i = this.fxs.length - 1; i >= 0; i--) {
+      const x = this.fxs[i], img = x.base.image; x.age += dt; if (!img?.width) continue;
+      if (!x.up) { x.t.needsUpdate = true; x.up = true; }
+      const fr = Math.floor(x.age * 30); if (fr >= x.frames) { this.dyn.remove(x.m); x.m.material.dispose(); x.t.dispose(); this.fxs.splice(i, 1); continue; }
+      const cols = Math.floor(img.width / x.fw), rows = Math.ceil(x.frames / cols); x.t.repeat.set(1 / cols, 1 / rows); x.t.offset.set((fr % cols) / cols, 1 - (Math.floor(fr / cols) + 1) / rows);
+    }
+    for (let i = this.texts.length - 1; i >= 0; i--) { const x = this.texts[i]; x.age += dt; x.m.position.y += dt * 9; x.m.material.opacity = Math.max(0, 1 - x.age / 0.9); if (x.age > 0.9) { this.dyn.remove(x.m); x.m.material.map.dispose(); x.m.material.dispose(); this.texts.splice(i, 1); } }
+    this.syncHand(time, moving, t);
+    if (time > (this._miniT || 0)) { this._miniT = time + 150; this.drawMinimap(f); }
+    this.cross.style.display = s.started && !s.ui.modalOpen ? "block" : "none"; this.mini.style.display = s.started ? "block" : "none";
+    // render with the post pass
+    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; U.hurt.value = this.hurt * 0.8; U.alarm.value = alarm; U.time.value = t;
+    this.r.setRenderTarget(this.target); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
+  }
+  syncHand(time, moving, t) {
+    const s = this.s, id = s.G?.employee?.weapon || "baton";
+    if (this.handId !== id) { if (this.hand) this.cam.remove(this.hand); this.hand = weaponModel(id); this.hand.scale.setScalar(0.34); this.cam.add(this.hand); this.handId = id; }
+    const h = this.hand; h.visible = s.started && !s.state.dead && !s.state.working;
+    let k = 0; if (s.swing) k = Math.sin(Math.min(1, (time - s.swing.start) / s.swing.dur) * Math.PI);
+    h.position.set(4.6 - k * 2.2, -5.4 + (moving ? Math.sin(t * 9) * 0.2 : 0) + k * 1.2, -8 - k * 2); h.rotation.set(-0.35 - k * 1.4, 0.3, -0.25 + k * 0.5);
+  }
+  syncAbno(i, u, sl, t) {
+    const D = u.data, want = D && !u.breach ? D.id : null; let a = this.abnos[i];
+    if (a && a.id !== want) { this.dyn.remove(a.o); delete this.abnos[i]; a = null; }
+    if (!want) return;
+    if (!a) {
+      let o;
+      if (D.id === "murderer") { o = murdererModel(); o.rotation.y = sl.top ? 0 : Math.PI; }
+      else {   // not modelled yet: the abnormality's own picture, standing in the room
+        const tx = this.tex.load(`assets/${D.portrait || D.sprite}.png`, (x) => { const k = 26 / x.image.height; o.scale.set(x.image.width * k, 26, 1); }); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace;
+        o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, alphaTest: 0.4 })); o.scale.set(26, 26, 1);
+      }
+      this.dyn.add(o); a = this.abnos[i] = { id: want, o, model: D.id === "murderer" };
+    }
+    a.o.visible = true;
+    if (a.model) { a.o.position.set(sl.abno.x, 0.6, sl.abno.y); poseMurderer(a.o, t + i, "idle"); } else a.o.position.set(sl.abno.x, 14 + Math.sin(t * 1.5 + i) * 0.6, sl.abno.y);
+  }
+  syncPeople(t, dt, f) {
+    const s = this.s, seen = new Set(), me = s.player;
+    for (const a of this.people()) {
+      if (a.state === "gone") continue; seen.add(a);
+      let r = this.ents.get(a); const sig = lookSig(a.m);
+      if (!r || r.sig !== sig) {
+        if (r) this.dyn.remove(r.o);
+        const o = employeeModel(a.m), tag = textPlane(`${a.isClerk ? "사무직 " : ""}${a.name || ""}`, 30, 4.4, a.isClerk ? "#a8a6b8" : "#e8e6e0", "none", 9), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.material.map, transparent: true, depthWrite: false }));
+        sp.scale.set(17, 2.5, 1); sp.position.y = 25.5; o.add(sp);
+        this.dyn.add(o); r = { o, sig, x: a.x, z: a.y, h: r?.h ?? Math.random() * 6, walk: 0, tag: sp }; this.ents.set(a, r);
+      }
+      const vis = floorOf(a) === f && !a.disposed && Math.hypot(a.x - me.x, a.y - me.y) > 5.5; r.o.visible = vis;   // nobody is drawn with the camera inside them if (!vis) { r.x = a.x; r.z = a.y; continue; }
+      const dx = a.x - r.x, dz = a.y - r.z, sp = Math.hypot(dx, dz) / Math.max(dt, 0.001); r.x = a.x; r.z = a.y;
+      const dead = a.state === "dead" || a.alive === false;
+      let want = r.h;
+      if (sp > 4 && !dead) want = Math.atan2(dx, dz);
+      else if (a.chat?.with) want = Math.atan2(a.chat.with.x - a.x, a.chat.with.y - a.y);
+      else if (a.task?.target && a.task.target.x != null) want = Math.atan2(a.task.target.x - a.x, a.task.target.y - a.y);
+      else if (a.state === "work") { const u = s.units.find((x) => x.user === a); if (u) want = Math.atan2(u.slot.abno.x - a.x, u.slot.abno.y - a.y); }
+      let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 10);
+      r.walk += ((sp > 4 ? 1 : 0) - r.walk) * Math.min(1, dt * 10);
+      const sw = a.swingT >= 0 ? (s.time.now - a.swingT) / 260 : -1;
+      poseEmployee(r.o, t + r.h, { walk: dead ? 0 : r.walk, swing: sw, panic: !!a.panic && !dead, work: a.state === "work", dead });
+      r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
+      r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
+      r.tag.visible = !dead && Math.hypot(a.x - me.x, a.y - me.y) < 70;
+    }
+    for (const [a, r] of this.ents) if (!seen.has(a)) { this.dyn.remove(r.o); this.ents.delete(a); }
+  }
+  syncBreachers(t, dt, f, time) {
+    const s = this.s, seen = new Set();
+    for (const b of this.breachList()) {
+      if (b.alive === false) continue; seen.add(b);
+      let r = this.brs.get(b);
+      if (!r) {
+        const o = murdererModel(), zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.4, depthWrite: false })); zone.rotation.x = -Math.PI / 2; zone.renderOrder = 4;
+        const ex = textPlane("!", 5, 7, "#ff5040", "none", 10), mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: ex.material.map, transparent: true, depthTest: false })); mark.scale.set(5, 7, 1); mark.position.y = 38; o.add(mark);
+        const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xe8574a, depthTest: false })); bar.position.y = 33.5; o.add(bar);
+        this.dyn.add(o); this.dyn.add(zone); r = { o, zone, mark, bar, x: b.x, z: b.y, h: 0, ph: "", at: 0 }; this.brs.set(b, r);
+      }
+      const vis = floorOf(b) === f && Math.hypot(b.x - s.player.x, b.y - s.player.y) > 6; r.o.visible = vis; if (!vis) { r.zone.visible = false; continue; }
+      const ph = b.phase ?? b.ph ?? "move", dx = b.x - r.x, dz = b.y - r.z; r.x = b.x; r.z = b.y;
+      if (ph !== r.ph) { r.ph = ph; r.at = t; }
+      const box = b.threat ? b.threat()?.box : b.box, dir = b.lunge?.dir || b.dir;
+      let want = r.h; if (Math.hypot(dx, dz) > 0.05) want = Math.atan2(dx, dz); if ((ph === "lwind" || ph === "lunge") && dir) want = Math.atan2(dir.x, dir.y); else if (ph === "windup" || ph === "recover") want = (b.facing ?? b.f ?? 1) > 0 ? Math.PI / 2 : -Math.PI / 2;
+      let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 12);
+      const dur = { windup: 0.6, recover: 0.35, lwind: 0.75 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
+      poseMurderer(r.o, t, ph === "move" ? (moving ? "move" : "idle") : ph, Math.min(1, (t - r.at) / dur));
+      r.o.position.set(b.x, 0, b.y); r.o.rotation.y = r.h;
+      const warn = (ph === "windup" || ph === "lwind") && box; r.zone.visible = r.mark.visible = !!warn;
+      if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
+      const hm = b.hpMax ?? b.hpM ?? 1; r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
+    }
+    for (const [b, r] of this.brs) if (!seen.has(b)) { this.dyn.remove(r.o); this.dyn.remove(r.zone); this.brs.delete(b); }
+  }
+  syncBubbles() {
+    const s = this.s, live = new Set();
+    for (const [k, b] of s._bubbles || []) {
+      live.add(k); let r = this.bubbles.get(k); const text = b.t.text;
+      if (!r || r.text !== text) {
+        if (r) { this.dyn.remove(r.m); r.m.material.map.dispose(); }
+        const c = document.createElement("canvas"), g = c.getContext("2d"); g.font = "20px Galmuri11, monospace";
+        const lines = []; let cur = ""; for (const ch of text) { if (g.measureText(cur + ch).width > 230 && cur) { lines.push(cur); cur = ch; } else cur += ch; } if (cur) lines.push(cur);
+        c.width = 256; c.height = lines.length * 26 + 12; g.fillStyle = "#f4f1e8"; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = "#1a1420"; g.lineWidth = 3; g.strokeRect(1.5, 1.5, c.width - 3, c.height - 3);
+        g.font = "20px Galmuri11, monospace"; g.fillStyle = "#1a1420"; g.textAlign = "center"; g.textBaseline = "middle"; lines.forEach((l, i) => g.fillText(l, 128, 19 + i * 26));
+        const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false })); m.scale.set(32, (32 * c.height) / 256, 1); m.renderOrder = 8;
+        this.dyn.add(m); r = { m, text, h: (32 * c.height) / 256 }; this.bubbles.set(k, r);
+      }
+      r.m.position.set(b.o.x, 30 + r.h / 2, b.o.y); r.m.visible = k !== "me";
+    }
+    for (const [k, r] of this.bubbles) if (!live.has(k)) { this.dyn.remove(r.m); r.m.material.map.dispose(); r.m.material.dispose(); this.bubbles.delete(k); }
+  }
+  // 1.76 MHz noise zones: a flickering red sheet over the floor of the corrupted area
+  syncZones(f, t) {
+    const s = this.s, ids = new Set(s.radioFx ? [...s.radioFx.keys()] : []);
+    for (const id of ids) {
+      if (this.zones.has(id)) continue; const z = zoneRect(id); if (!z) continue;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(z.x2 - z.x1, z.y2 - z.y1), new THREE.MeshBasicMaterial({ color: 0xff3828, transparent: true, opacity: 0.25, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((z.x1 + z.x2) / 2, 0.45, (z.y1 + z.y2) / 2); m.renderOrder = 3;
+      this.dyn.add(m); this.zones.set(id, m);
+    }
+    for (const [id, m] of this.zones) { if (!ids.has(id)) { this.dyn.remove(m); this.zones.delete(id); } else m.material.opacity = 0.18 + 0.14 * Math.abs(Math.sin(t * 7 + m.position.x)); }
+  }
+  syncCorpses(f) {
+    const s = this.s, list = (s.isClient ? s.netCorpses || [] : (s.corpses || []).filter((c) => !c.who || this.ents.get(c.who) == null)).filter((c) => !c.carrier && !c.carried && floorOf(c) === f);
+    while (this.corpses.length < list.length) { const o = employeeModel({ look: {}, suit: "standard" }); o.userData.weapon.visible = false; poseEmployee(o, 0, { dead: true }); o.rotation.set(-Math.PI / 2, 0, 0, "YXZ"); this.dyn.add(o); this.corpses.push(o); }
+    this.corpses.forEach((o, i) => { const c = list[i]; o.visible = !!c; if (c) o.position.set(c.x, 2.4, c.y); });
+  }
+}
+void WALL_H; void T;

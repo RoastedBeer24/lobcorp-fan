@@ -11,6 +11,8 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const clean = (s, n = 12) => String(s ?? "").replace(/[<>&"'`]/g, "").slice(0, n) || "직원";
 const SNAP_MS = 66, STATE_MS = 400;
 
+const unitDir = (d) => { const x = +d?.x, y = +d?.y, n = Math.hypot(x, y); return n > 0.5 && n < 2 ? { x: x / n, y: y / n } : null; };   // a guest's look direction (first person)
+
 export const hostMethods = {
   async openRoom() {
     if (this.isClient) return null;
@@ -48,7 +50,7 @@ export const hostMethods = {
       case "swing":
         if (ga && ga.alive && !ga.hostDriven()) {
           ga.swing(this.time.now, +d.x);
-          this.time.delayedCall(90, () => ga.alive && this.hitsFrom({ x: ga.x, y: ga.y, facing: ga.facing, wp: WEAPONS[ga.m.weapon], dmg: weaponDmg(ga.m), murder: false, self: ga, name: ga.name }));
+          this.time.delayedCall(90, () => ga.alive && this.hitsFrom({ x: ga.x, y: ga.y, facing: ga.facing, wp: WEAPONS[ga.m.weapon], dmg: weaponDmg(ga.m), murder: false, self: ga, name: ga.name, dir: unitDir(d.d) }));
         }
         return;
       case "dash": if (ga && ga.alive) { ga.dodgeUntil = this.time.now + 260; this.playFx("dash", ga.x, ga.y, { flip: d.f < 0, depth: ga.y - 1, local: true }); } return;

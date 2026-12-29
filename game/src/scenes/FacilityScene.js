@@ -76,6 +76,9 @@ export default class FacilityScene extends Phaser.Scene {
     this.buildPlayer();
     this.buildLabels();
     this.setupInput();
+    // first-person 3D view (default); the top-down 2D view stays as a setting, and automated tests keep 2D unless asked
+    const qv = new URLSearchParams(location.search).get("view"), want3d = qv ? qv === "3d" : this.settings.view !== "2d" && !navigator.webdriver;
+    if (want3d) import("../view3d/view.js").then((m) => { this.view3d = new m.View3D(this); }).catch((e) => console.error("3D view failed, staying in 2D", e));
     this.setupCamera();
     this.ui = new UI(this);
     setupTouch(this);
@@ -513,10 +516,11 @@ export default class FacilityScene extends Phaser.Scene {
       vx = (k.right.isDown || (ar && k.arrowRIGHT.isDown) ? 1 : 0) - (k.left.isDown || (ar && k.arrowLEFT.isDown) ? 1 : 0);
       vy = (k.down.isDown || (ar && k.arrowDOWN.isDown) ? 1 : 0) - (k.up.isDown || (ar && k.arrowUP.isDown) ? 1 : 0);
       if (this.touch && (this.touch.x || this.touch.y)) { vx = this.touch.x; vy = this.touch.y; }   // virtual joystick
+      if (this.view3d?.active) [vx, vy] = this.view3d.rotateInput(vx, vy);   // first person: forward is where you look
     }
     if (this.atkHeld && this.canAct() && !this.state.working) {
       // holding the attack button keeps attacking at the weapon's pace (touch button: toward where you face)
-      const tx = this.touch?.atk ? this.player.x + this.facing * 10 : this.input.activePointer.positionToCamera(this.cameras.main).x;
+      const fd = this.fpDir?.(), tx = fd ? this.player.x + (fd.x >= 0 ? 10 : -10) : this.touch?.atk ? this.player.x + this.facing * 10 : this.input.activePointer.positionToCamera(this.cameras.main).x;
       this.startSwing(tx);
     }
     // run: held (default) or toggled (setting) — keyboard and the touch button follow the same mode
