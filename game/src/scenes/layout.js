@@ -67,6 +67,14 @@ export const MAIN_F = (f) => R(10, 1, 20, 8, f);   // includes the side doorway 
 export const CTRL = CTRL_F(0), MAIN = MAIN_F(0);
 export const SPAWN = P(6.5, 4.5, 0);                 // the shift starts in the control room (F1)
 export const END_TERM = { x: 3 * T + 8, y: 1 * T + 14 };
+// solid furniture standing in the rooms — the one list both the collisions and the 3D view are built from.
+// x: centre, y: the front (south) edge, w × d: footprint
+export const FURNITURE = (f) => { const o = oy(f); return [
+  { kind: "bench", x: 13 * T + 4, y: 3 * T + 8 + o, w: 26, d: 6 }, { kind: "table", x: 17 * T + 8, y: 4 * T + 6 + o, w: 18, d: 6 }, { kind: "bench", x: 13 * T + 4, y: 6 * T + 8 + o, w: 26, d: 6 },
+  ...(f > 0 ? [{ kind: "table", x: 5 * T + 8, y: 4 * T + 2 + o, w: 18, d: 6 }] : []),   // department office
+]; };
+// how much room a contained abnormality takes (nobody walks through it); default 11
+export const ABNO_RADIUS = { wellcheers: 19, mhz176: 15, spider_bud: 12, armor: 12 };
 export const REGEN_POS = (f) => ({ x: 18 * T + 4, y: 1 * T + 10 + oy(f) });
 // elevators at both ends of each corridor (interaction point and where you step out)
 export const ELEVATORS = Array.from({ length: FLOORS }, (_, f) => [{ floor: f, side: 0, x: 1.4 * T, y: 11 * T + oy(f), door: P(0.5, 11, f) }, { floor: f, side: 1, x: (MAP_W - 1.4) * T, y: 11 * T + oy(f), door: P(MAP_W - 0.5, 11, f) }]).flat();

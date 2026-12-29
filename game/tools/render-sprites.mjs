@@ -42,7 +42,7 @@ const res = await page.evaluate((JOBS) => {
     if (J.kind === "abno") { const def = ABNO3D[J.id]; obj = def.make(); pose = (i) => { const t = J.anim === "time" ? i / 12 : J.anim === "fairy" ? i * (Math.PI * 2 / 14 / 6) : 0.4; def.pose(obj, t, null, null); if (J.anim === "fairy") { const P = obj.userData.parts; P.body.position.y = 20 + Math.sin((i / J.frames) * Math.PI * 2); P.orbit.position.y = 20; P.orbit.rotation.y = (i / J.frames) * Math.PI * 2 / 3; } }; }
     else if (J.kind === "weapon") { obj = weaponModel(J.id); pose = () => {}; }
     else { obj = murdererModel(false); pose = (i) => { const [ph, k, t] = J.phases[i]; if (ph === "defeat") { poseMurderer(obj, 0, "stagger", 0); const P = obj.userData.parts; P.torso.rotation.set(0.3 + k * 1.15, 0, 0); P.head.rotation.set(0.3 + k * 0.5, 0, 0); } else poseMurderer(obj, t ?? 0.3, ph, k); }; }
-    if (J.noGlow) obj.traverse((m) => { if (m.isMesh && m.material.transparent && m.material.opacity < 0.4) m.visible = false; });
+    obj.traverse((m) => { if (m.userData.glow) m.visible = false; });
     let shown = obj; if (J.part) { shown = obj.userData.parts[J.part]; }
     holder.add(obj); if (J.part) obj.traverse((m) => { if (m.isMesh) { let p = m, inside = false; while (p) { if (p === shown) inside = true; p = p.parent; } if (!inside) m.visible = false; } });
     holder.rotation.y = J.yaw || 0;

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { Batch } from "./kit.js";
 import { deptMats, COMMON, DEPT_PAL, mat } from "./tex.js";
-import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, ELEVATORS, REGEN_POS, END_TERM, DEPTS } from "../scenes/layout.js";
+import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, ELEVATORS, REGEN_POS, END_TERM, DEPTS, FURNITURE } from "../scenes/layout.js";
 
 export const WALL_H = 42;
 const solid = (ch) => ch === "#" || ch === "E" || ch === undefined;
@@ -88,7 +88,10 @@ export function buildFloor(f) {
   }
   // ---- control room / office (tiles 1..9 × 1..7): a wall of screens, desks along the wall, the day-end terminal
   const zc = oz + T;
-  B.box(C.steelDark, 1.5 * T, 12, zc, 6 * T, 20, 1.4); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) B.box(D.screen, 1.5 * T + 2 + i * 31.5, 13.5 + j * 9, zc + 1.4, 29, 7.6, 0.4, { skip: "n" });
+  // the CCTV wall: one screen per unit of this department (view.js draws the live pictures), the unit's code under each
+  const cctv = []; B.box(C.steelDark, 1.5 * T, 11, zc, 6 * T, 22, 1.4);
+  for (let k = 0; k < UNITS_PER_FLOOR; k++) { const sx = 1.5 * T + 1.4 + k * 23.6, scr = new THREE.Mesh(new THREE.PlaneGeometry(22, 13.75), new THREE.MeshBasicMaterial({ color: 0x0c1410 })); scr.position.set(sx + 11, 23.6, zc + 1.75); extra.add(scr);
+    B.box(C.dark, sx - 0.4, 16.3, zc + 1.4, 22.8, 14.6, 0.2, { skip: "n" }); const tag = textPlane("", 22, 3.4, "#58f090", "#0c1410", 6); tag.position.set(sx + 11, 13.6, zc + 1.6); extra.add(tag); cctv.push({ scr, tag, i: f * UNITS_PER_FLOOR + k }); }
   B.box(C.steelDark, 1.5 * T, 0, zc, 6 * T, 9, 3.4).box(C.steel, 1.5 * T, 9, zc, 6 * T, 0.8, 3.5).box(mat("lampGreen"), END_TERM.x - 4, 9.8, zc + 1, 8, 1.6, 2);
   lamps.push({ x: 4.5 * T, y: 20, z: zc + 16, color: 0x50f090 });
   lamp(5.5 * T, oz + 4.5 * T); vent(8 * T, oz + 8 * T, "n");
@@ -158,7 +161,10 @@ export function buildFloor(f) {
     const sg = textPlane("", 26, 5.4); sg.position.set(sl.door.x, 34.6, zf + out * 3.3); B.box(C.steelDark, sl.door.x - 14.5, 31.2, sl.top ? dz + T : dz - 4, 29, 7, 4);   // a housing over the pipes, so the sign is never hidden
     if (!sl.top) sg.rotation.y = Math.PI; extra.add(sg); signs[i] = sg;
     // sliding door panels (animated): each with a porthole and a coloured band
-    const mk = (side) => { const b = new Batch(), w = T / 2; b.box(C.door, 0, 0, -1.2, w, 30, 2.4).box(mat(`band${f}`, { base: DEPTS[f].color, amt: 0.04 }), 0, 9, -1.5, w, 2.4, 3).box(C.steelDark, side < 0 ? w - 3.4 : 0.4, 18.5, -1.6, 3, 5, 3.2).box(C.glassGreen, side < 0 ? w - 2.9 : 0.9, 19.3, -1.75, 2, 3.4, 3.5); const g = b.build(); g.position.set(side < 0 ? dx : dx + w, 0, dz + T / 2); extra.add(g); return g; };
+    const mk = (side) => { const b = new Batch(), w = T / 2; const L = side < 0, gl = mat("doorGlass", { base: "#a8e8d8", emissive: true, alpha: 0.14 });
+      // each leaf is a frame around half of the observation window (y 14.5..24.5, open toward the seam), glazed
+      b.box(C.door, 0, 0, -1.2, w, 14.5, 2.4).box(C.door, 0, 24.5, -1.2, w, 5.5, 2.4).box(C.door, L ? 0 : w - 1.8, 14.5, -1.2, 1.8, 10, 2.4).box(mat(`band${f}`, { base: DEPTS[f].color, amt: 0.04 }), 0, 9, -1.5, w, 2.4, 3)
+        .box(C.steelDark, L ? 1.4 : 0, 14, -1.5, w - 1.4, 0.7, 3).box(C.steelDark, L ? 1.4 : 0, 24.3, -1.5, w - 1.4, 0.7, 3).box(C.steelDark, L ? 1.4 : w - 2.1, 14.7, -1.5, 0.7, 9.6, 3).box(gl, L ? 2.1 : 0, 14.7, -0.2, w - 2.1, 9.6, 0.4); const g = b.build(); g.position.set(side < 0 ? dx : dx + w, 0, dz + T / 2); extra.add(g); return g; };
     doors[i] = { L: mk(-1), R: mk(1), x0: dx, w: T / 2, open: 0 };
     // console post just outside the door
     const cx = sl.consoleImg.x + 4, cz = sl.top ? dz + T + 0.3 : dz - 3.5;
@@ -166,10 +172,15 @@ export function buildFloor(f) {
     // inside
     const ax = sl.abno.x, az = sl.abno.y, zin = sl.top ? oz + T : oz + 21 * T;   // the back wall's inner face
     B.box(C.steelDark, ax - 16, 0, az - 16, 32, 0.6, 32, { skip: "b" }).box(C.hazard, ax - 16, 0.6, az - 16, 32, 0.25, 2.5, { skip: "b" }).box(C.hazard, ax - 16, 0.6, az + 13.5, 32, 0.25, 2.5, { skip: "b" })
-      .box(C.steelDark, ax - 13, 20, az, 1, H - 20, 1).box(C.steelDark, ax + 12, 20, az, 1, H - 20, 1)
+      .box(C.steelDark, ax - 13, 29, az, 1, H - 29, 1).box(C.steelDark, ax + 12, 29, az, 1, H - 29, 1)
       .box(C.steel, sl.rect.x2 - T - 7, 31, sl.top ? zin + 0.3 : zin - 7.3, 6, 5, 7).box(mat("lampRed"), sl.rect.x2 - T - 5, 32.5, sl.top ? zin + 7.3 : zin - 7.7, 2, 2, 0.4);
     lamp(ax, sl.workSpot.y, C.lampCold, 0xd0dcff, 18, 10);
   }
+  // ---- solid furniture, exactly on its collision footprint (layout.FURNITURE)
+  for (const it of FURNITURE(f)) { const x = it.x - it.w / 2, z = it.y - it.d;
+    if (it.kind === "bench") B.box(C.wood, x, 6, z, it.w, 1.4, it.d).box(C.steelDark, x + 1.5, 0, z + 0.8, 1.6, 6, it.d - 1.6).box(C.steelDark, x + it.w - 3.1, 0, z + 0.8, 1.6, 6, it.d - 1.6).box(C.steelDark, x + 3.1, 2.4, z + it.d / 2 - 0.5, it.w - 6.2, 0.8, 1);
+    else B.box(C.wood, x, 9.6, z, it.w, 1.2, it.d).box(C.steelDark, x + 0.6, 0, z + 0.6, 1.2, 9.6, 1.2).box(C.steelDark, x + it.w - 1.8, 0, z + 0.6, 1.2, 9.6, 1.2).box(C.steelDark, x + 0.6, 0, z + it.d - 1.8, 1.2, 9.6, 1.2).box(C.steelDark, x + it.w - 1.8, 0, z + it.d - 1.8, 1.2, 9.6, 1.2)
+      .box(mat("r_white", { base: "#e8e6e0", amt: 0.03 }), x + 2, 10.8, z + 1.2, 5, 0.25, 3.4).box(mat("r_paperY", { base: "#e8d88a" }), x + 8, 10.8, z + 1.8, 3.4, 0.25, 2.6).box(band, x + it.w - 4.4, 10.8, z + 2, 1.8, 2, 1.8); }
   const group = B.build(); group.add(extra);
-  return { group, lamps, doors, signs, warn };
+  return { group, lamps, doors, signs, warn, cctv };
 }

@@ -174,8 +174,22 @@ export class View3D {
     if (time > (this._miniT || 0)) { this._miniT = time + 150; this.drawMinimap(f); }
     this.cross.style.display = s.started && !s.ui.modalOpen ? "block" : "none"; this.mini.style.display = s.started ? "block" : "none";
     // render with the post pass
+    this.syncCctv(F, f, p);
     const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; U.hurt.value = this.hurt * 0.8; U.alarm.value = alarm; U.time.value = t;
     this.r.setRenderTarget(this.target); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
+  }
+  // CCTV: while you stand in a control room, its screens show this department's units, one refreshed per frame
+  syncCctv(F, f, p) {
+    const s = this.s, tx = p.x / T, ty = p.y / T - f * FLOOR_H; if (!(tx > 1 && tx < 10 && ty > 1 && ty < 8)) return;
+    this.cctvCam ||= new THREE.PerspectiveCamera(74, 1.6, 0.5, 400);
+    const n = (this._cctvN = ((this._cctvN || 0) + 1) % F.cctv.length), c = F.cctv[n], sl = UNIT_SLOTS[c.i], u = s.units[c.i];
+    if (!c.rt) { c.rt = new THREE.WebGLRenderTarget(176, 110, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }); c.scr.material.map = c.rt.texture; c.scr.material.color.setHex(0xb8ffd8); c.scr.material.needsUpdate = true; }
+    c.tag.userData.set(u?.data ? `${u.data.code}${u.breach ? " 탈출" : ""}` : "— 비어 있음 —", u?.breach ? "#ff5040" : "#58f090");
+    const back = sl.top ? sl.rect.y1 + T + 3 : sl.rect.y2 - T - 3, cam = this.cctvCam;   // high on the wall behind the door, looking down the room
+    cam.position.set(sl.abno.x + 44, 37, sl.top ? sl.rect.y2 - 2 * T - 4 : sl.rect.y1 + 2 * T + 4); cam.lookAt(sl.abno.x, 13, (sl.abno.y + back) / 2);
+    const hi = this.hemi.intensity, hv = this.hand?.visible; this.hemi.intensity = 2.6; if (this.hand) this.hand.visible = false; const fog = this.scene.fog; this.scene.fog = null;
+    this.r.setRenderTarget(c.rt); this.r.render(this.scene, cam); this.r.setRenderTarget(null);
+    this.hemi.intensity = hi; if (this.hand) this.hand.visible = hv; this.scene.fog = fog;
   }
   syncHand(time, moving, t) {
     const s = this.s, id = s.G?.employee?.weapon || "baton";

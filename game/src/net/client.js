@@ -177,6 +177,7 @@ export const clientMethods = {
     const rc = this.remoteCtl;
     if (rc) this.player.body.reset(rc.x, rc.y);
     const { px, py, moving } = this.movePlayer(time, rc ? { mv: rc.mv } : null);
+    if (!rc) this.resolveSolids();
     for (const p of this.puppets.values()) {
       p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35;
       p.draw(time, p.mv, p.panic?.type === "prudence" ? (Math.sin(time / 30) > 0 ? 0.5 : -0.5) : 0);

@@ -5,7 +5,7 @@ import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, ran
 import { drawEmployee, previewURL, randomLook, buildEmpTextures, empFrame } from "../game/sprites.js";
 import { Agent } from "./staff.js";
 import { Breacher } from "./breach.js";
-import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
+import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS, FURNITURE, ABNO_RADIUS, MAP_W,
   floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase, canSee, sightPolygon } from "./layout.js";
 import { setSpeed, getSpeed, setBackgroundKeep } from "../game/clock.js";
 import { employeeSight, abnoSight } from "../game/sight.js";
@@ -279,10 +279,7 @@ export default class FacilityScene extends Phaser.Scene {
     };
     for (let f = 0; f < FLOORS; f++) {
       const o = f * FLOOR_H * T, rp = REGEN_POS(f);
-      place("bench", 13 * T + 4, 3 * T + 8 + o, 26, 6);
-      place("table", 17 * T + 8, 4 * T + 6 + o, 18, 6);
-      place("bench", 13 * T + 4, 6 * T + 8 + o, 26, 6);
-      if (f > 0) place("table", 5 * T + 8, 4 * T + 2 + o, 18, 6);   // department office
+      for (const it of FURNITURE(f)) place(it.kind, it.x, it.y, it.w, it.d);
       this.add.image(rp.x, rp.y, "regen").setDepth(rp.y + 9);
     }
     this.regenGauge = this.add.graphics().setDepth(10000);
@@ -500,8 +497,23 @@ export default class FacilityScene extends Phaser.Scene {
     if (this.isClient) { this.clientUpdate(time, delta); return; }
     if (!this.G) return;
     const { px, py } = this.movePlayer(time);
+    this.resolveSolids();
     this.hostTick?.(time);
     this.updateWorld(time, delta, px, py);
+  }
+
+  // Nobody walks through anybody: the player is pushed out of other people (4.5 + 4.5), escaped abnormalities and the
+  // abnormality in a unit. Doorway tiles are exempt for people, so nobody standing in one can wall a room off.
+  resolveSolids() {
+    const p = this.player, b = p.body; if (!b?.enable || this.state.dead || !this.started) return;
+    const tileAt = (x, y) => MAP[Math.floor(y / T)]?.[Math.floor(x / T)], open = (x, y) => { const c = tileAt(x, y); return c && c !== "#" && c !== "E"; };
+    const ch = tileAt(p.x, p.y), row = Math.floor(p.y / T) % FLOOR_H, inDoor = ch === "D" || row === 8 || (row === 4 && Math.floor(p.x / T) === 10);
+    let x = p.x, y = p.y;
+    const push = (o, r) => { const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy); if (d >= r || floorOf(o) !== floorOf(p)) return; const k = d > 0.01 ? (r - d) / d : 0; x += d > 0.01 ? dx * k : r; y += dy * k; };
+    if (!inDoor) for (const a of this.isClient ? this.puppets?.values() || [] : this.agents) if (a.alive !== false && a.state !== "dead" && a.state !== "gone") push(a, 9);
+    for (const br of this.isClient ? this.brPuppets?.values() || [] : this.breachers) if (br.alive !== false) push(br, 13);
+    for (const u of this.units) if (u.data && !u.breach && !u.data.tool) push(u.slot.abno, (ABNO_RADIUS[u.data.id] || 11) + 5);
+    if ((x !== p.x || y !== p.y) && open(x + Math.sign(x - p.x) * 5, y) && open(x, y + Math.sign(y - p.y) * 5)) { const v = b.velocity.clone(); b.reset(x, y); b.setVelocity(v.x, v.y); }
   }
 
   // local movement + sprite; on a guest, a host-driven state (entering, panic, dead) snaps to the host's position
