@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 전환 시안</title>
+<meta name="claude:search" content="팬게임 프로토타입의 3D 전환 시안. 블록 모델로 만든 시설 일부(복도와 격리실)를 1인칭으로 걸어 보거나 위에서 내려다보고, 환상체·직원·장비 모델을 돌려 볼 수 있다. 어두운 산업풍 복셀 픽셀 화면.">
+<style>
+@font-face { font-family: "Galmuri11"; src: url("./assets/Galmuri11.woff2") format("woff2"); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #07070a; color: #e8e6e0; font: 13px/1.5 "Galmuri11", monospace; overflow: hidden; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
+nav { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 2; }
+nav button { font: inherit; color: #e8e6e0; background: #16161ccc; border: 2px solid #3a3b48; padding: 0 12px; min-height: 40px; cursor: pointer; }
+nav button.on { border-color: #f0b429; color: #f0b429; } nav button:focus-visible { outline: 2px solid #f0b429; }
+nav .sp { flex: 1; }
+#hint { position: fixed; left: 8px; right: 8px; bottom: 8px; padding: 6px 10px; background: #101016cc; border: 1px solid #3a3b48; z-index: 2; }
+#cross { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: #e8e6e0aa; z-index: 1; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><div id="cross"></div>
+<nav aria-label="보기 전환">
+  <button data-v="fp">1인칭 걸어보기</button><button data-v="top">위에서 보기</button><button data-v="abno">환상체</button><button data-v="emp">직원</button><button data-v="gear">장비</button>
+  <span class="sp"></span><button id="px" class="on">픽셀 화면</button>
+</nav>
+<div id="hint"></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
