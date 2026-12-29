@@ -43,7 +43,7 @@ import { screenInfo } from "./touch.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // sprites as icons: weapons (their own sprite), suits/gifts (the wearer drawn with it), employees (their look)
-export const weaponImg = (id) => `assets/${id === "baton" ? "baton" : id === "penitence" ? "penitence_weapon" : `w_${id}`}.png`;
+export const weaponImg = (id) => `assets/wi_${id}.png`;   // UI pictures (tools/render-sprites.mjs); the small in-hand sprites are w_*.png
 const GIFT_ICON = { penitence: "gift_penitence", noise: "gift_noise", wingbeat: "gift_wingbeat", soda: "gift_soda" };   // gifts that have their own item sprite
 const wIcon = (id) => `<img class="ico" src="${weaponImg(id)}" alt="">`;
 const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;

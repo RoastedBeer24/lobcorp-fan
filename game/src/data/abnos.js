@@ -9,11 +9,11 @@ const H = "high", C = "common", L = "low";
 const W = (rates) => P(rates.map((r) => (r >= 55 ? H : r >= 35 ? C : L)), rates);
 
 export const ABNOS = {
-  one_sin: { ...ONE_SIN, sprite: "one_sin", halo: true, gift_unlock: 1 },
+  one_sin: { ...ONE_SIN, sprite: "one_sin", portrait: "one_sin_portrait", halo: true, gift_unlock: 1 },
 
   spider_bud: {
     id: "spider_bud", code: "T-02-43", name_ko: "거미봉오리", name_en: "Spider Bud", risk: "TETH", escape: false, qliphoth_max: null,
-    sprite: "spider_bud", work_damage: { type: "RED", min: 2, max: 3 }, pe_box_max: 14, box_speed: 0.3, work_cooldown_ms: 10000,
+    sprite: "spider_bud", portrait: "spider_bud_portrait", work_damage: { type: "RED", min: 2, max: 3 }, pe_box_max: 14, box_speed: 0.3, work_cooldown_ms: 10000,
     outcome: { good: [15, 99], normal: [7, 14], bad: [0, 6] },
     work_preference: { instinct: P([H, H, H, H, H], [60, 60, 65, 65, 65]), insight: P([L, L, L, L, L], [-50, -50, -50, -50, -50]),
       attachment: P([C, C, C, C, C], [50, 50, 55, 55, 55]), repression: P([C, C, C, C, C], [40, 40, 45, 45, 45]) },
@@ -38,7 +38,7 @@ export const ABNOS = {
 
   murderer: {
     id: "murderer", code: "T-01-54", name_ko: "버려진 살인마", name_en: "Forsaken Murderer", risk: "TETH", escape: true, qliphoth_max: 1,
-    sprite: "murderer", breach_sprite: "murderer_breach", breach_anim: "murderer_br", work_damage: { type: "RED", min: 2, max: 3 }, pe_box_max: 14, box_speed: 0.3, work_cooldown_ms: 15000,
+    sprite: "murderer", portrait: "murderer_portrait", breach_sprite: "murderer_breach", breach_anim: "murderer_br", work_damage: { type: "RED", min: 2, max: 3 }, pe_box_max: 14, box_speed: 0.3, work_cooldown_ms: 15000,
     outcome: { good: [11, 14], normal: [7, 10], bad: [0, 6] },
     work_preference: { instinct: P([H, H, C, C, C], [60, 60, 50, 50, 50]), insight: P([C, C, L, L, L], [40, 40, 30, 30, 30]),
       attachment: P([C, C, C, C, C], [50, 50, 40, 40, 40]), repression: P([L, L, L, L, L], [30, 20, 0, -80, -80]) },
@@ -66,7 +66,7 @@ export const ABNOS = {
 
   armor: {
     id: "armor", code: "O-05-61", name_ko: "부서져 가는 갑옷", name_en: "Crumbling Armor", risk: "TETH", escape: false, qliphoth_max: null,
-    sprite: "armor", work_damage: { type: "RED", min: 2, max: 4 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 10000,
+    sprite: "armor", portrait: "armor_portrait", work_damage: { type: "RED", min: 2, max: 4 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 10000,
     outcome: { good: [11, 12], normal: [6, 10], bad: [0, 5] },
     work_preference: { instinct: P([C, C, C, C, H], [50, 50, 55, 55, 60]), insight: P([C, C, C, C, C], [40, 40, 40, 40, 40]),
       attachment: P([L, L, L, L, L], [0, 0, 0, 0, 0]), repression: P([H, H, H, H, H], [60, 60, 65, 65, 70]) },
@@ -190,7 +190,7 @@ export const ABNOS = {
   heart: {
     id: "heart", code: "T-09-77", name_ko: "열망하는 심장", name_en: "The Heart of Aspiration", risk: "TETH", escape: false, qliphoth_max: null, tool: true,
     extract_line: "과한 열망은 그릇된 흥분을 초래했다.",
-    sprite: "heart", pe_box_max: 0, work_cooldown_ms: 0, special: "heart",
+    sprite: "heart", portrait: "heart_portrait", pe_box_max: 0, work_cooldown_ms: 0, special: "heart",
     info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
     guidelines: ["열망하는 심장을 장착한 직원은 체력과 공격 속도가 오른다.",
       "아무것도 공격하지 않은 채 반납하면 이성을 잃고 주변의 모든 것을 공격한다.",

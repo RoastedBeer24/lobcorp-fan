@@ -91,23 +91,23 @@ const BODY = {
   },
   penitence: {
     rows: ["..OAjWWWjAO..", ".OSAaJWJaASO.", ".OSJAAJAAJSO.", "..OJAAJAAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
-    pal: { J: "#2a3460", j: "#425084", W: "#eeeef2", A: "#7c2a28", a: "#a03e36", P: "#242a52" },
+    pal: { J: "#1e2a4a", j: "#34406a", W: "#eeeef2", A: "#6a2428", a: "#8a3434", P: "#1c2440" },
   },
-  redeyes: {   // dark coat with red eye studs
+  redeyes: {   // black cloak with red marks, a red tie
     rows: ["..OJjWRWjJO..", ".OSJAJRJAJSO.", ".OSJJJRJJJSO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
-    pal: { J: "#1e1a22", j: "#3a2a34", W: "#2a2a30", R: "#e8302a", A: "#e8302a", P: "#161218" },
+    pal: { J: "#17131c", j: "#2a2430", W: "#eeeef2", R: "#c42c34", A: "#e8302a", P: "#121016" },
   },
   regret: {    // cream straitjacket with black straps
     rows: ["..OJjWWWjJO..", ".OSJAJJJAJSO.", ".OSAAAAAAASO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
-    pal: { J: "#d8c8a0", j: "#eadcb8", W: "#c8b890", A: "#2a2a30", P: "#5a5040" },
+    pal: { J: "#cdbd9c", j: "#e0d2b4", W: "#eeeef2", A: "#1a1a20", P: "#1a1a20" },
   },
   wingbeat: {  // 날갯짓 (요정의 축제): Gemini-drawn
     rows: ["..OABCCBADO..", ".OSDBBEBDDSO.", ".OSDABBBDDSO.", "..ODDBBDDDO..", "..OFFFOFFFO..", "..OOOO.OOOO.."],
-    pal: { A: "#b4f2e8", B: "#76d4c8", C: "#d8f8f6", D: "#469994", E: "#4ab85c", F: "#24242e" },
+    pal: { A: "#b8c8c2", B: "#5ccab0", C: "#eeeef2", D: "#4ab89e", E: "#f4e020", F: "#4ab89e" },
   },
   soda: {      // 소다 (뚜껑 따인 웰치어스): Gemini-drawn
     rows: ["..OABCCCBAO..", ".OSBBDDBBBSO.", ".OSBBEEBBFSO.", "..OGBBBBBGO..", "..OHHHOHHHO..", "..OOOO.OOOO.."],
-    pal: { A: "#b2b6c4", B: "#626672", C: "#7e828e", D: "#984caa", E: "#56c8d8", F: "#4e525e", G: "#e4c242", H: "#24242e" },
+    pal: { A: "#c8721c", B: "#e08a2a", C: "#eeeef2", D: "#6a2ac8", E: "#f0c8f0", F: "#c8721c", G: "#e08a2a", H: "#2c2a78" },
   },
   clerk: {     // 사무직: grey jacket over a light shirt
     rows: ["..OJjWWWjJO..", ".OSJJWNWJJSO.", ".OSJJJNJJJSO.", "..OJJJJJJJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
@@ -115,11 +115,11 @@ const BODY = {
   },
   noise: {     // 1.76 MHz 잡음: a coat of frozen static (Gemini-drawn, converted to rows)
     rows: ["..OABCBDBAO..", ".OSOOAOOAOSO.", ".OSBACBADESO.", "..OACBACBAO..", "..OFAOBOABO..", "..OOOO.OOOO.."],
-    pal: { A: "#3a3a48", B: "#6a6a78", C: "#a8a6b8", D: "#e8e6f0", E: "#e8574a", F: "#4fc8d0" },
+    pal: { A: "#5cb8a0", B: "#4a8a7c", C: "#e84a9a", D: "#3ad84a", E: "#7a3ac8", F: "#f0d040" },
   },
-  daredevil: { // rusted armour plates with a pale sash
+  daredevil: { // black armour with the red mark on the chest
     rows: ["..OJjWWWjJO..", ".OSJAJBJAJSO.", ".OSJJBJBJJSO.", "..OJAJJJAJO..", "..OPPPOPPPO..", "..OOOO.OOOO.."],
-    pal: { J: "#5a2a30", j: "#7a3a40", W: "#c8c8d0", A: "#3a1a1e", B: "#e8b0c0", P: "#2a1a1e" },
+    pal: { J: "#1a1a20", j: "#2a2a34", W: "#eeeef2", A: "#2a2a34", B: "#d8282c", P: "#141418" },
   },
 };
 const FLAME = ["#3a6ae8", "#7ac8f0", "#f09a29", "#e8574a"];   // 북돋아진 용기 blue → 무모해진 용기 sky / orange / red
@@ -240,10 +240,10 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
   }
   if (g.hat === "penitence") GIFT_CROWN.forEach((r, i) => [...r].forEach((ch, x) => { if (ch === "T") px(x, 1 + i, "#843024"); if (ch === "t") px(x, 1 + i, "#541c18"); }));
   if (g.hat === "armor") { const f = FLAME[Math.min(3, armorStage)]; px(6, 0, f); px(5, 1, f); px(6, 1, "#fff6c8"); px(7, 1, f); }
-  if (g.eye === "redeyes" && state !== "dead") { px(4, 6, "#e8302a"); px(8, 6, "#e8302a"); }
+  if (g.eye === "redeyes" && state !== "dead") { px(4, 6, "#8a8c9c"); px(8, 6, "#8a8c9c"); px(5, 6, "#1e1c28"); px(6, 6, "#1e1c28"); px(7, 6, "#1e1c28"); }   // 적안: grey-lensed glasses
   if (g.brooch === "noise") [["#1e1c28", "#6a6a78", "#1e1c28"], ["#6a6a78", "#4fc8d0", "#a8a6b8"], ["#1e1c28", "#a8a6b8", "#1e1c28"]].forEach((r, i) => r.forEach((c, j) => px(7 + j, 10 + i, c)));   // 노이즈 brooch on the chest
   if (g.hand === "wingbeat") { px(0, 10, "#d8f8f6"); px(12, 10, "#d8f8f6"); px(0, 11, "#7ee8f0"); px(12, 11, "#7ee8f0"); }   // 날갯짓: tiny wings at the hands (Gemini)
-  if (g.mouth2 === "soda") { px(10, 7, "#b2b6c4"); px(11, 7, "#eceef4"); px(10, 8, "#984caa"); px(11, 8, "#56c8d8"); }   // 소다: a can held up (Gemini)
+  if (g.mouth2 === "soda") { px(5, 8, "#1e1c28"); px(7, 8, "#1e1c28"); }   // 소다: a can held up (Gemini)
   if (g.mouth === "regret") { px(5, 7, "#2a2a30"); px(6, 7, "#d8c8a0"); px(7, 7, "#2a2a30"); }
   return c;
 }

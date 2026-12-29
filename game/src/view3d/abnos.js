@@ -2,6 +2,7 @@
 // One entry per abnormality id: { make() → model root, pose(root, t, unit, scene) }. A new abnormality is one entry;
 // anything without one falls back to its 2D picture (see view.js). Models face +z and stand on y = 0; the unit's
 // ceiling is at WALL_H (42), so hanging ones start there.
+import * as THREE from "three";
 import { Model, murdererModel, poseMurderer } from "./kit.js";
 import { mat } from "./tex.js";
 
@@ -13,139 +14,149 @@ const ball = (M, p, m, cx, cy, cz, r) => { const a = r * 0.7, c = r * 0.86, d = 
 const rnd = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 const bone = () => mat("w_bone", { base: "#e8e0cc", amt: 0.04 }), dark = () => mat("dark"), steel = () => mat("steel"), steelD = () => mat("steelDark");
 
-// 단 한 번의 악과 수백 가지의 선행: a skull crowned with thorns on a floating navy cross
+// 단 한 번의 악과 수백 가지의 선행: a grinning skull run through by a dark cross, a crown of thorns, a pale glow behind
 function oneSin() {
-  const M = new Model(), navy = mat("a_cross", { base: "#2a3466", pat: "wood", amt: 0.07 }), nd = mat("a_crossD", { base: "#1a2046", amt: 0.06 }), b = bone(), bs = mat("a_boneS", { base: "#b8ae98", amt: 0.05 }), dk = dark(), th = mat("w_thorn", { base: "#541c18", amt: 0.1 }), thr = mat("a_thornR", { base: "#9a3428", amt: 0.08 });
-  M.part("float", [0, 20, 0]);
-  M.box("float", navy, -2.4, 5, -1.7, 4.8, 31, 3.4).box("float", navy, -12, 23, -1.7, 24, 4.8, 3.4)
-    .box("float", nd, -2.9, 4, -2.2, 5.8, 1.6, 4.4).box("float", nd, -2.9, 35.4, -2.2, 5.8, 1.4, 4.4).box("float", nd, -13, 22.5, -2.2, 1.4, 5.8, 4.4).box("float", nd, 11.6, 22.5, -2.2, 1.4, 5.8, 4.4)
-    .box("float", nd, -1, 8, 1.7, 2, 12, 0.3).box("float", nd, -9.5, 24.9, 1.7, 5, 1, 0.3).box("float", nd, 4.5, 24.9, 1.7, 5, 1, 0.3);
-  // the skull, in front of the crossing
-  M.box("float", b, -5, 21.6, 1.7, 10, 8.4, 7).box("float", b, -4.2, 29.8, 2.3, 8.4, 1.2, 5.8).box("float", b, -3.4, 18, 2.6, 6.8, 3.8, 5.4).box("float", bs, -5.2, 21.6, 1.9, 1, 3, 6.6).box("float", bs, 4.2, 21.6, 1.9, 1, 3, 6.6)
-    .box("float", dk, -3.7, 23.4, 8.7, 2.9, 3.2, 0.25).box("float", dk, 0.8, 23.4, 8.7, 2.9, 3.2, 0.25).box("float", dk, -0.7, 21.4, 8.7, 1.4, 1.7, 0.25).box("float", dk, -3, 19.9, 8, 6, 0.4, 0.25)
-    .box("float", mat("lampRed"), -2.6, 24.4, 8.8, 0.8, 0.8, 0.2).box("float", mat("lampRed"), 1.9, 24.4, 8.8, 0.8, 0.8, 0.2);
-  for (let i = 0; i < 5; i++) M.box("float", dk, -2.5 + i * 1.15, 18.2, 8, 0.3, 1.8, 0.2);
-  // crown of thorns
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * 5.9, z = 5.2 + Math.sin(a) * 4.4; M.box("float", i % 2 ? thr : th, x - 0.9, 27.6 + (i % 3) * 0.3, z - 0.9, 1.8, 1.5, 1.8); if (i % 2) M.box("float", th, x * 1.16 - 0.4, 28.2, 5.2 + (z - 5.2) * 1.2 - 0.4, 0.8, 2.2 + (i % 4) * 0.4, 0.8, { r: [Math.sin(a) * 25, 0, -Math.cos(a) * 25] }); }
+  const M = new Model(), navy = mat("a_cross", { base: "#1c2450", pat: "wood", amt: 0.07 }), nd = mat("a_crossD", { base: "#10162e", amt: 0.06 }), b = bone(), bs = mat("a_boneS", { base: "#b8ae98", amt: 0.05 }), dk = dark(), th = mat("w_thorn", { base: "#5a1c18", amt: 0.1 }), thr = mat("a_thornR", { base: "#9a2c24", amt: 0.08 }), glow = mat("a_halo", { base: "#fff2b8", emissive: true, alpha: 0.22 });
+  M.part("float", [0, 20, 0]).part("jaw", [0, 16.5, 1], "float");
+  // the cross: short arms with flared, notched ends, coming out of the skull
+  const end = (x, y, w, h, vert) => { M.box("float", navy, x, y, -1.9, w, h, 3.8).box("float", nd, vert ? x + w / 2 - 0.7 : (x < 0 ? x - 0.05 : x + w - 0.75), vert ? (y > 20 ? y + h - 0.75 : y - 0.05) : y + h / 2 - 0.7, -2, vert ? 1.4 : 0.8, vert ? 0.8 : 1.4, 4); };
+  M.box("float", navy, -2, 29, -1.5, 4, 7, 3).box("float", navy, -14.5, 21.6, -1.5, 8, 4, 3).box("float", navy, 6.5, 21.6, -1.5, 8, 4, 3).box("float", navy, -1.8, 5.5, -1.5, 3.6, 7, 3);
+  end(-3.4, 36, 6.8, 2.6, true); end(-3, 3.4, 6, 2.2, true); end(-17, 20.2, 2.6, 6.8, false); end(14.4, 20.2, 2.6, 6.8, false);
+  // skull
+  M.box("float", b, -7, 18.5, -5.5, 14, 10.5, 12.5).box("float", b, -5.8, 29, -4.4, 11.6, 1.6, 10.4).box("float", b, -5.2, 15, -3.4, 10.4, 3.6, 10).box("float", bs, -7.2, 18.5, -3, 0.6, 5, 8).box("float", bs, 6.6, 18.5, -3, 0.6, 5, 8)
+    .box("float", dk, -5.4, 20.4, 7, 4.2, 4.6, 0.3).box("float", dk, 1.2, 20.4, 7, 4.2, 4.6, 0.3).box("float", dk, -1, 17.8, 7, 2, 2.4, 0.3).box("float", dk, -4.6, 15.2, 6.6, 9.2, 0.5, 0.3);
+  for (let i = 0; i < 6; i++) M.box("float", dk, -3.5 + i * 1.4, 15.6, 6.6, 0.3, 1.9, 0.3);
+  M.box("jaw", b, -4.4, 11.6, -2.6, 8.8, 2.8, 8.6).box("jaw", dk, -3.8, 14, -1.6, 7.6, 0.8, 7.2); for (let i = 0; i < 5; i++) M.box("jaw", dk, -2.8 + i * 1.4, 12.8, 6, 0.3, 1.6, 0.3);
+  // crown of thorns: two twisted bands across the brow, spikes all round
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, x = Math.cos(a) * 8, z = 0.8 + Math.sin(a) * 7.2, up = (i % 2) * 1.1; M.box("float", i % 3 ? thr : th, x - 1.1, 25 + up, z - 1.1, 2.2, 1.5, 2.2); if (i % 2 === 0) M.box("float", th, x * 1.14 - 0.35, 25.4, 0.8 + (z - 0.8) * 1.14 - 0.35, 0.7, 2.6, 0.7, { r: [Math.sin(a) * 50, 0, -Math.cos(a) * 50] }); }
+  M.box("float", thr, -7.3, 25.2, -5.8, 14.6, 1.1, 13.1).box("float", th, -7.5, 26.4, -6, 15, 0.7, 13.5);
+  M.box("float", glow, -11, 9, -8, 22, 26, 0.3).box("float", glow, -14, 13, -8.4, 28, 18, 0.3).box("float", glow, -8, 6, -8.8, 16, 32, 0.3);
   return M.build();
 }
-// 거미봉오리: a dark bud hanging from its thread, weeping red eyes; white cocoons around it
+// 거미봉오리: a dark mass hanging from the ceiling, staring out of bloodshot eyes; black legs and white cocoons around it
 function spiderBud() {
-  const M = new Model(), pu = mat("a_bud", { base: "#2a1c3a", pat: "iron", amt: 0.1 }), pd = mat("a_budD", { base: "#181024", amt: 0.08 }), rim = mat("a_budRim", { base: "#8ac8a0", amt: 0.05 }), eye = mat("lampRed"), web = mat("a_web", { base: "#d8d4c8", pat: "wrap", amt: 0.05 });
+  const M = new Model(), pu = mat("a_bud", { base: "#241a34", pat: "iron", amt: 0.1 }), pd = mat("a_budD", { base: "#120c1c", amt: 0.08 }), wh = mat("a_eyeW", { base: "#eeeae4", amt: 0.03 }), eye = mat("lampRed"), rd = mat("a_eyeR", { base: "#8a1418" }), web = mat("a_web", { base: "#d8d4c8", pat: "wrap", amt: 0.05 });
   M.part("bud", [0, TOP, 0]).part("c0", [-13, TOP, -4]).part("c1", [12, TOP, -6]).part("c2", [9, TOP, 9]);
-  const L = [[6, 2.5, 5], [8.5, 3.5, 10], [12, 5, 15], [17, 5, 17.5], [22, 4.5, 15.5], [26.5, 3.5, 11.5], [30, 3, 7], [33, 2.5, 4]];
+  const L = [[7, 2.5, 5], [9.5, 3.5, 10], [13, 5, 15], [18, 5, 17.5], [23, 4.5, 16], [27.5, 4, 13], [31.5, 4.5, 10], [36, TOP - 36, 7]];
   for (const [y, h, w] of L) M.box("bud", pu, -w / 2, y, -w / 2, w, h, w);
-  M.box("bud", pd, -1, 3.5, -1, 2, 2.5, 2).box("bud", web, -0.35, 35.5, -0.35, 0.7, TOP - 35.5, 0.7);
-  for (const [x, y, s, f] of [[-3.5, 18, 3.4, "s"], [2.6, 23.4, 2.4, "s"], [1.8, 12.6, 2.2, "s"], [-5, 24, 1.8, "s"], [0, 20, 3, "e"], [-2, 13, 2.2, "e"], [1, 25, 2, "w"], [-1, 15, 2.6, "w"], [-2, 21, 2.6, "n"], [3, 15, 2, "n"]]) {
-    const w = y < 12 || y > 26 ? 5.8 : y < 17 || y > 22 ? 7.75 : 8.75;
-    if (f === "s") M.box("bud", rim, x - 0.4, y - 0.4, w, s + 0.8, s + 0.8, 0.25).box("bud", eye, x, y, w + 0.25, s, s, 0.25).box("bud", pd, x + s * 0.3, y + s * 0.2, w + 0.5, s * 0.4, s * 0.6, 0.12);
-    else if (f === "n") M.box("bud", rim, x - 0.4, y - 0.4, -w - 0.25, s + 0.8, s + 0.8, 0.25).box("bud", eye, x, y, -w - 0.5, s, s, 0.25);
-    else if (f === "e") M.box("bud", rim, w, y - 0.4, x - 0.4, 0.25, s + 0.8, s + 0.8).box("bud", eye, w + 0.25, y, x, 0.25, s, s);
-    else M.box("bud", rim, -w - 0.25, y - 0.4, x - 0.4, 0.25, s + 0.8, s + 0.8).box("bud", eye, -w - 0.5, y, x, 0.25, s, s);
-  }
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.4, x = Math.cos(a), z = Math.sin(a); M.box("bud", pd, x * 3 - 0.45, 31, z * 3 - 0.45, 0.9, 7, 0.9, { r: [z * 48, 0, -x * 48], p: [x * 3, 34, z * 3] }).box("bud", pd, x * 8.4 - 0.4, 24.5, z * 8.4 - 0.4, 0.8, 7, 0.8, { r: [-z * 14, 0, x * 14] }); }
+  M.box("bud", pd, -1, 4.5, -1, 2, 2.5, 2);
+  const E = (x, y, s, f) => { const w = y < 13 || y > 27 ? 5.6 : y < 18 || y > 23 ? 7.75 : 8.75, i = s * 0.56, q = s * 0.22;
+    if (f === "s") M.box("bud", wh, x, y, w, s, s, 0.3).box("bud", rd, x + (s - i) / 2, y + (s - i) / 2, w + 0.3, i, i, 0.2).box("bud", eye, x + (s - i) / 2 + 0.3, y + (s - i) / 2 + 0.3, w + 0.5, i - 0.6, i - 0.6, 0.12).box("bud", pd, x + s / 2 - q / 2, y + s / 2 - q / 2, w + 0.62, q, q, 0.1);
+    else if (f === "n") M.box("bud", wh, x, y, -w - 0.3, s, s, 0.3).box("bud", rd, x + (s - i) / 2, y + (s - i) / 2, -w - 0.5, i, i, 0.2);
+    else if (f === "e") M.box("bud", wh, w, y, x, 0.3, s, s).box("bud", rd, w + 0.3, y + (s - i) / 2, x + (s - i) / 2, 0.2, i, i).box("bud", pd, w + 0.5, y + s / 2 - q / 2, x + s / 2 - q / 2, 0.1, q, q);
+    else M.box("bud", wh, -w - 0.3, y, x, 0.3, s, s).box("bud", rd, -w - 0.5, y + (s - i) / 2, x + (s - i) / 2, 0.2, i, i).box("bud", pd, -w - 0.6, y + s / 2 - q / 2, x + s / 2 - q / 2, 0.1, q, q); };
+  [[-5.5, 18.4, 5.4, "s"], [1.6, 23.6, 3.4, "s"], [1.4, 13.4, 3, "s"], [-4.6, 25, 2.4, "s"], [3.6, 19, 2.2, "s"], [-2.5, 19.4, 4.6, "e"], [-3, 13.6, 2.6, "e"], [2, 25, 2.4, "e"], [-1.5, 19, 4.2, "w"], [1.4, 14, 2.6, "w"], [-3, 20, 3.6, "n"], [2.4, 15, 2.4, "n"]].forEach((q) => E(...q));
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.4, x = Math.cos(a), z = Math.sin(a); M.box("bud", pd, x * 3.5 - 0.5, 30, z * 3.5 - 0.5, 1, 9, 1, { r: [z * 52, 0, -x * 52], p: [x * 3.5, 36, z * 3.5] }).box("bud", pd, x * 10 - 0.4, 17.5, z * 10 - 0.4, 0.8, 12, 0.8, { r: [-z * 12, 0, x * 12] }).box("bud", pd, x * 9 - 0.3, 12.6, z * 9 - 0.3, 0.6, 5.4, 0.6, { r: [-z * 30, 0, x * 30] }); }
+  for (let i = 0; i < 7; i++) { const a = i * 2.2 + 1, r = 13 + (i % 3) * 2.5; M.box("bud", pd, Math.cos(a) * r, 26 - (i % 4) * 4, Math.sin(a) * r, 0.45, TOP - 26 + (i % 4) * 4, 0.45); }
   [["c0", -13, -4, 19, 4.4], ["c1", 12, -6, 25, 3.6], ["c2", 9, 9, 14, 3.2]].forEach(([p, x, z, y, w]) => M.box(p, web, x - w / 2, y, z - w / 2, w, w * 1.8, w).box(p, web, x - w * 0.36, y - 1, z - w * 0.36, w * 0.72, w * 1.8 + 2, w * 0.72).box(p, web, x - 0.25, y + w * 1.8, z - 0.25, 0.5, TOP - y - w * 1.8, 0.5).box(p, pd, x - w / 2 - 0.1, y + w * 0.7, z - w / 2 - 0.1, w + 0.2, 0.5, w + 0.2));
   return M.build();
 }
-// 부서져 가는 갑옷: an empty suit of black lacquered armour kneeling behind its sword
+// 부서져 가는 갑옷: black armour sitting in a spreading skirt of plates, a white crescent on the helmet, a red mark on the chest
 function armor() {
-  const M = new Model(), lac = mat("a_lac", { base: "#1c1c22", amt: 0.08 }), lac2 = mat("a_lac2", { base: "#2c2c36", pat: "plate", amt: 0.06 }), red = mat("w_dd_r", { base: "#b02a2a", amt: 0.05 }), br = mat("w_dd_br", { base: "#c8a040", amt: 0.06 }), b = bone(), dk = dark();
-  M.part("torso", [0, 6, 0]).part("head", [0, 19, 0], "torso");
-  // folded legs and the skirt plates
-  M.box("root", lac, -8, 0, -8, 6.5, 4.5, 15).box("root", lac, 1.5, 0, -8, 6.5, 4.5, 15).box("root", lac2, -8.6, 0, 4, 7.6, 3, 4).box("root", lac2, 1, 0, 4, 7.6, 3, 4);
-  for (const x of [-8.4, -2.7, 3]) M.box("root", lac2, x, 3.4, 2.4, 5.4, 4.6, 1.2, { r: [-22, 0, 0] }).box("root", red, x, 5.6, 3.3, 5.4, 0.5, 0.3, { r: [-22, 0, 0], p: [x + 2.7, 5.7, 3] }).box("root", red, x, 4.2, 3.9, 5.4, 0.5, 0.3, { r: [-22, 0, 0], p: [x + 2.7, 5.7, 3] });
-  // cuirass, cords, the red crest on the chest
-  M.box("torso", lac, -6.5, 6, -4.5, 13, 12, 8.5).box("torso", lac2, -6.8, 6, -4.8, 13.6, 2, 9.1).box("torso", red, -6.7, 10.4, -4.7, 13.4, 0.6, 8.9).box("torso", red, -6.7, 13.4, -4.7, 13.4, 0.6, 8.9).box("torso", red, -6.7, 16, -4.7, 13.4, 0.6, 8.9)
-    .box("torso", red, -2.4, 11.4, 4, 4.8, 1.6, 0.35).box("torso", red, -0.8, 9.9, 4, 1.6, 4.6, 0.35).box("torso", br, -0.6, 17, 4, 1.2, 1, 0.3).box("torso", dk, -3.4, 17.6, -3, 6.8, 1.2, 6);
-  // shoulder guards and arms resting on the thighs
-  for (const sx of [-1, 1]) { const x0 = sx < 0 ? -11.6 : 6.8; M.box("torso", lac2, x0, 11, -4, 4.8, 7.4, 8, { r: [0, 0, sx * 10] }).box("torso", red, x0 - 0.1, 14.4, -4.1, 5, 0.6, 8.2, { r: [0, 0, sx * 10], p: [x0 + 2.4, 14.7, 0] }).box("torso", br, x0 - 0.1, 11, -4.1, 5, 0.6, 8.2, { r: [0, 0, sx * 10], p: [x0 + 2.4, 14.7, 0] })
-    .box("torso", lac, sx < 0 ? -10 : 6.8, 5.4, -1.5, 3.2, 7, 4.4).box("torso", lac2, sx < 0 ? -9.8 : 6.6, 4.4, 1, 3.2, 2.6, 6); }
-  // helmet: bowl, brim, neck guard, the pale horns; nothing inside but a faint light
-  M.box("head", lac, -5, 20.6, -5, 10, 5.4, 10).box("head", lac, -4, 26, -4, 8, 1.4, 8).box("head", lac2, -5.8, 20.2, 4, 11.6, 1.2, 3).box("head", br, -1, 21.6, 5, 2, 3.2, 0.4)
-    .box("head", lac2, -7, 16.6, -7, 14, 4.4, 3.4, { r: [14, 0, 0] }).box("head", lac2, -7.4, 16.6, -4.6, 2.6, 4.4, 8).box("head", lac2, 4.8, 16.6, -4.6, 2.6, 4.4, 8).box("head", red, -7.5, 18.4, -4.7, 2.8, 0.5, 8.2).box("head", red, 4.7, 18.4, -4.7, 2.8, 0.5, 8.2)
-    .box("head", dk, -3.6, 17, 3, 7.2, 3.6, 1.6).box("head", mat("lampCold"), -2.2, 18.6, 4.6, 1, 0.6, 0.15).box("head", mat("lampCold"), 1.2, 18.6, 4.6, 1, 0.6, 0.15)
-    .box("head", b, -1.8, 24.6, 4.4, 1.6, 8.6, 1.2, { r: [0, 0, 28], p: [-1, 24.6, 5] }).box("head", b, 0.2, 24.6, 4.4, 1.6, 8.6, 1.2, { r: [0, 0, -28], p: [1, 24.6, 5] }).box("head", b, -5.6, 31.2, 4.5, 1.1, 3, 1, { r: [0, 0, 10] }).box("head", b, 4.5, 31.2, 4.5, 1.1, 3, 1, { r: [0, 0, -10] });
-  // the sword laid before it
-  M.box("root", mat("w_dd_b", { base: "#d4d8e4", amt: 0.04 }), -10.5, 0.2, 11.4, 15, 0.4, 1.2).box("root", br, 4.5, 0.1, 10.8, 0.7, 0.7, 2.4).box("root", mat("w_dd_g", { base: "#1e2440", pat: "wrap" }), 5.2, 0.15, 11.4, 5.2, 0.7, 1.2);
+  const M = new Model(), lac = mat("a_lac", { base: "#1a1a20", amt: 0.08 }), lac2 = mat("a_lac2", { base: "#2a2a34", pat: "plate", amt: 0.06 }), red = mat("a_armRed", { base: "#d8282c", emissive: true, amt: 0.04 }), b = bone(), dk = dark(), blue = mat("a_armBlue", { base: "#58b8ff", emissive: true });
+  M.part("torso", [0, 9, 0]).part("head", [0, 22, 0], "torso");
+  // the skirt: tiers of lamellar plates, wider toward the floor
+  [[0, 3.4, 22], [3.2, 3.2, 19.5], [6.2, 3, 17], [9, 2.6, 14.5]].forEach(([y, h, w], i) => { M.box("root", i % 2 ? lac2 : lac, -w / 2, y, -w / 2, w, h, w); for (let k = 0; k < 5; k++) M.box("root", dk, -w / 2 + (k + 0.5) * (w / 5) - 0.2, y + 0.2, w / 2, 0.4, h - 0.4, 0.15); });
+  // cuirass with the red crest
+  M.box("torso", lac, -6.4, 11, -4.5, 12.8, 10.5, 9).box("torso", lac2, -6.8, 11, -4.9, 13.6, 1.6, 9.8).box("torso", lac2, -6.7, 19.6, -4.8, 13.4, 1.9, 9.6).box("torso", dk, -3, 21.4, -2.8, 6, 1, 5.6);
+  [[-1.6, 14.2, 3.2, 3.2], [-3.4, 16.4, 2, 1.8], [1.6, 16.6, 2, 1.6], [-2.8, 13, 1.4, 1.4], [1.6, 12.8, 1.6, 1.6], [-0.5, 17.2, 1, 1.8], [-4.2, 14.6, 1, 1], [3.4, 14.8, 1, 1]].forEach(([x, y, w, h]) => M.box("torso", red, x, y, 4.5, w, h, 0.3));
+  // layered shoulder guards and long plated arms resting by the skirt
+  for (const sx of [-1, 1]) { const o = (x, w) => (sx < 0 ? -x - w : x);
+    M.box("torso", lac2, o(5.6, 6.4), 17.4, -4.2, 6.4, 3.4, 8.4, { r: [0, 0, sx * -8] }).box("torso", lac, o(6.4, 6), 14.6, -3.8, 6, 3, 7.6, { r: [0, 0, sx * -14] });
+    for (let i = 0; i < 4; i++) M.box("torso", i % 2 ? lac : lac2, o(8.2 + i * 0.5, 4.2), 11.4 - i * 2.6, -2.4, 4.2, 2.9, 5);
+    M.box("torso", lac2, o(9.6, 4.4), 1.4, -1.6, 4.4, 2.4, 6.4); }
+  // helmet: bowl, brim, wide neck guard, the white crescent and a blue point of light
+  M.box("head", lac, -5, 23.6, -5, 10, 5.6, 10).box("head", lac, -4, 29.2, -4, 8, 1.4, 8).box("head", lac2, -5.8, 23.2, 4, 11.6, 1.3, 2.8)
+    .box("head", lac2, -7.6, 20.4, -6.4, 15.2, 3.6, 3).box("head", lac2, -7.8, 20.4, -4, 2.8, 3.6, 8.4).box("head", lac2, 5, 20.4, -4, 2.8, 3.6, 8.4).box("head", dk, -3.8, 20.6, 3, 7.6, 2.8, 1.6)
+    .box("head", blue, -0.6, 26.6, 5, 1.2, 1.2, 0.3).box("head", b, -1.6, 28.6, 4.6, 3.2, 2.4, 1.2);
+  for (const sx of [-1, 1]) [[1.2, 29.4, 4.2, 1.8, 62], [4.2, 31.2, 4, 1.5, 30], [5.9, 34.4, 3.6, 1.2, 4], [5.8, 37.6, 2.4, 0.9, -16]].forEach(([x, y, len, w, r]) => M.box("head", b, sx * x - w / 2, y, 4.6, w, len, 1.1, { r: [0, 0, -sx * r], p: [sx * x, y, 5.1] }));
   return M.build();
 }
-// 1.76 MHz: not a thing but a signal — a restless cloud of static and scan lines
+// 1.76 MHz: nothing stands in the unit — the room itself is full of static
 function mhz() {
-  const M = new Model(), R = rnd(176), cols = ["#f0f0f8", "#b8b8c8", "#7a7a8a", "#44444e", "#e8574a", "#4fc8d0"];
-  for (let g = 0; g < 5; g++) M.part(`n${g}`, [0, 19, 0]);
-  for (let i = 0; i < 84; i++) {
-    const a = R() * Math.PI * 2, e = Math.acos(R() * 2 - 1), r = Math.cbrt(R()), x = Math.sin(e) * Math.cos(a) * 14 * r, y = 19 + Math.cos(e) * 9.5 * r, z = Math.sin(e) * Math.sin(a) * 9 * r;
-    const c = R() < 0.07 ? 4 + (i % 2) : Math.floor(R() * R() * 4), line = R() < 0.3, w = line ? 4 + R() * 12 : 0.8 + R() * 2.6, h = line ? 0.45 : 0.8 + R() * 2.2;
-    M.box(`n${i % 5}`, mat(`n_c${c}`, { base: cols[c], emissive: c !== 3 }), x - w / 2, y - h / 2, z - 0.6, w, h, line ? 0.5 : 0.8 + R() * 1.6);
-  }
-  ball(M, "n0", mat("n_core", { base: "#0c0c12" }), 0, 19, 0, 4.2);
-  return M.build();
+  const root = new THREE.Group(), P = { root };
+  const c = document.createElement("canvas"), g = c.getContext("2d"), R = rnd(176); c.width = 160; c.height = 112; g.fillStyle = "#15160f"; g.fillRect(0, 0, 160, 112);
+  for (let y = 0; y < 112; y++) for (let x = 0; x < 160; x += 2) { const v = R(); if (v < 0.42) continue; const k = Math.floor(70 + R() * 150); g.fillStyle = `rgb(${k},${k},${Math.floor(k * 0.92)})`; g.fillRect(x + (y % 2), y, 1 + (v > 0.9 ? 3 : 0), 1); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(230,230,220,${0.15 + R() * 0.3})`; g.fillRect(0, Math.floor(R() * 112), 160, 1); }
+  [[-5, 1, 30, 25], [1, 0.55, 26, 21], [7, 0.4, 22, 18]].forEach(([z, op, w, h], i) => {
+    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1 - i * 0.2, 1 - i * 0.2);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: i > 0, opacity: op, side: THREE.DoubleSide, depthWrite: i === 0 })); m.position.set(0, 15.5, z); m.renderOrder = 2 + i; root.add(m); P[`p${i}`] = m; });
+  root.userData.parts = P; return root;
 }
-// 요정의 축제: a small queen with glassy wings and her court circling her
+// 요정의 축제: a mint-green fairy on four veined wings, glowing, her little ones circling
 function fairy() {
-  const M = new Model(), tl = mat("f_body", { base: "#8ee8dc", amt: 0.04 }), td = mat("f_bodyD", { base: "#4cb8ac", amt: 0.05 }), w = mat("w_wb_w", { base: "#d8f8f6", emissive: true, alpha: 0.85 }), wv = mat("f_vein", { base: "#7ee8f0", emissive: true, alpha: 0.85 }), dk = dark(), pk = mat("f_pink", { base: "#f08aa0" }), sp = mat("f_spark", { base: "#e8fffc", emissive: true });
-  M.part("body", [0, 21, 0]).part("wingL", [-2, 22, -1.6], "body").part("wingR", [2, 22, -1.6], "body").part("orbit", [0, 21, 0]);
-  ball(M, "body", tl, 0, 26, 0, 4.2);
-  M.box("body", dk, -2.2, 25.6, 3.9, 1, 1.5, 0.3).box("body", dk, 1.2, 25.6, 3.9, 1, 1.5, 0.3).box("body", pk, -3.2, 24.3, 3.6, 1.2, 0.8, 0.3).box("body", pk, 2, 24.3, 3.6, 1.2, 0.8, 0.3).box("body", pk, -0.5, 24.2, 4, 1, 0.5, 0.25)
-    .box("body", td, -1.6, 30, -0.3, 0.6, 3, 0.6, { r: [0, 0, 18] }).box("body", td, 1, 30, -0.3, 0.6, 3, 0.6, { r: [0, 0, -18] }).box("body", sp, -2.9, 32.6, -0.5, 1, 1, 1).box("body", sp, 1.9, 32.6, -0.5, 1, 1, 1)
-    .box("body", tl, -2.8, 16.4, -2.2, 5.6, 6, 4.4).box("body", td, -2.2, 13.4, -1.8, 4.4, 3.2, 3.6).box("body", td, -1.4, 10.6, -1.4, 3, 3, 2.8).box("body", td, -0.2, 8.6, -1.1, 2.4, 2.2, 2.2).box("body", td, 1.4, 7.8, -0.9, 2.6, 1.6, 1.8).box("body", td, 3.2, 8.8, -0.8, 1.4, 2.2, 1.6)
-    .box("body", tl, -4.6, 18.4, -1, 1.8, 3.4, 2).box("body", tl, 2.8, 18.4, -1, 1.8, 3.4, 2);
-  for (const [p, s] of [["wingL", -1], ["wingR", 1]]) { const x = (a, wd) => (s < 0 ? -2 - a - wd : 2 + a);
-    M.box(p, w, x(0, 11), 22, -1.8, 11, 7.5, 0.35).box(p, w, x(2, 8), 29.5, -1.8, 8, 2.4, 0.35).box(p, w, x(0, 8), 15.4, -1.8, 8, 6, 0.35).box(p, w, x(1, 5), 12.6, -1.8, 5, 2.8, 0.35)
-      .box(p, wv, x(0, 10), 25.4, -1.4, 10, 0.5, 0.15).box(p, wv, x(0, 7), 18.2, -1.4, 7, 0.5, 0.15).box(p, wv, x(5, 0.5), 22.4, -1.4, 0.5, 6.6, 0.15); }
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2, x = Math.cos(a) * 13, z = Math.sin(a) * 13, y = 21 + [3, -4, 6][i]; ball(M, "orbit", tl, x, y, z, 1.5); M.box("orbit", td, x - 0.7, y - 3.4, z - 0.7, 1.4, 2.2, 1.4).box("orbit", w, x + 1, y - 1.5, z - 0.2, 3.2, 3, 0.3).box("orbit", w, x - 4.2, y - 1.5, z - 0.2, 3.2, 3, 0.3); }
-  for (let i = 0; i < 7; i++) { const a = i * 2.4, r = 8 + (i % 3) * 4, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 12 + ((i * 5) % 19); M.box("orbit", sp, x - 0.3, y - 1.1, z - 0.3, 0.6, 2.2, 0.6).box("orbit", sp, x - 1.1, y - 0.3, z - 0.3, 2.2, 0.6, 0.6); }
+  const M = new Model(), tl = mat("f_body", { base: "#9ae8cc", amt: 0.04 }), td = mat("f_bodyD", { base: "#5cc0a0", amt: 0.05 }), hair = mat("f_hair", { base: "#b8f4dc", pat: "hair", amt: 0.06 }), w = mat("f_wing", { base: "#d0fff0", emissive: true, alpha: 0.6 }), wv = mat("f_vein", { base: "#6ad8b8", emissive: true, alpha: 0.9 }), dk = dark(), gold = mat("f_gold", { base: "#f0d040", emissive: true }), sp = mat("f_spark", { base: "#e8fffc", emissive: true });
+  M.part("body", [0, 20, 0]).part("wingL", [-1.6, 23, -1.6], "body").part("wingR", [1.6, 23, -1.6], "body").part("orbit", [0, 20, 0]);
+  // head with two buns, a small face
+  M.box("body", tl, -2.6, 26, -2.4, 5.2, 5, 4.8).box("body", hair, -2.9, 29.4, -2.7, 5.8, 2, 5.4).box("body", hair, -2.9, 26.6, -2.8, 5.8, 3.2, 1.6).box("body", hair, -5.4, 29.6, -1.4, 2.8, 2.8, 2.8).box("body", hair, 2.6, 29.6, -1.4, 2.8, 2.8, 2.8).box("body", hair, -2.4, 29, 2.2, 3.4, 1.3, 0.5)
+    .box("body", dk, -1.7, 27.6, 2.4, 0.9, 1.2, 0.2).box("body", dk, 0.8, 27.6, 2.4, 0.9, 1.2, 0.2).box("body", td, -0.5, 26.5, 2.4, 1, 0.4, 0.2)
+    // torso, hips, bare legs trailing, arms held out
+    .box("body", tl, -0.8, 25, -0.8, 1.6, 1.2, 1.6).box("body", tl, -2.2, 20.4, -1.5, 4.4, 4.8, 3).box("body", td, -2.4, 22.4, -1.7, 4.8, 1.4, 3.4).box("body", tl, -2.8, 17, -1.8, 5.6, 3.6, 3.6).box("body", td, -2.9, 19.6, -1.9, 5.8, 0.8, 3.8)
+    .box("body", tl, -2.4, 11.4, -1, 2, 5.8, 2, { r: [-14, 0, 4] }).box("body", tl, 0.4, 11, -0.6, 2, 6.2, 2, { r: [10, 0, -4] }).box("body", tl, -2.5, 7, 0.2, 1.7, 4.8, 1.7, { r: [22, 0, 0] }).box("body", tl, 0.6, 6.4, -1.6, 1.7, 5, 1.7, { r: [-8, 0, 0] })
+    .box("body", gold, -2.7, 8.4, 0.3, 2.1, 0.7, 2.1, { r: [22, 0, 0] }).box("body", gold, 0.4, 7.6, -1.6, 2.1, 0.7, 2.1)
+    .box("body", tl, -7.4, 22.4, -0.7, 5.4, 1.4, 1.4, { r: [0, 0, -14] }).box("body", tl, 2, 22.4, -0.7, 5.4, 1.4, 1.4, { r: [0, 0, 14] }).box("body", gold, -6.9, 21.5, -0.9, 0.8, 1.8, 1.8, { r: [0, 0, -14] }).box("body", gold, 6.1, 21.5, -0.9, 0.8, 1.8, 1.8, { r: [0, 0, 14] });
+  for (const [p, s] of [["wingL", -1], ["wingR", 1]]) { const X = (a, wd) => (s < 0 ? -1.6 - a - wd : 1.6 + a);
+    // upper wing sweeps up and out, lower wing down; long ovals built from three strips each, with veins
+    [[0, 24, 6, 4], [5, 25, 6, 6.5], [10, 27, 5, 6]].forEach(([a, y, wd, h]) => M.box(p, w, X(a, wd), y, -1.9, wd, h, 0.3)); [[0, 17.5, 5, 5], [4, 14.5, 5, 7], [8, 12.5, 4, 6]].forEach(([a, y, wd, h]) => M.box(p, w, X(a, wd), y, -1.9, wd, h, 0.3));
+    M.box(p, wv, X(0, 14), 27.4, -1.6, 14, 0.4, 0.15, { r: [0, 0, s * 12], p: [s * 1.6, 27.4, -1.6] }).box(p, wv, X(0, 11), 18, -1.6, 11, 0.4, 0.15, { r: [0, 0, s * -22], p: [s * 1.6, 18, -1.6] }).box(p, wv, X(6, 0.4), 25.4, -1.6, 0.4, 6, 0.15).box(p, wv, X(11, 0.4), 27.4, -1.6, 0.4, 5.2, 0.15).box(p, wv, X(5, 0.4), 15, -1.6, 0.4, 6, 0.15); }
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2, x = Math.cos(a) * 14, z = Math.sin(a) * 14, y = 20 + [4, -5, 7][i]; M.box("orbit", tl, x - 1, y, z - 1, 2, 2, 2).box("orbit", td, x - 0.6, y - 2.6, z - 0.6, 1.2, 2.6, 1.2).box("orbit", w, x + 0.8, y - 1.4, z - 0.2, 3.4, 3, 0.25).box("orbit", w, x - 4.2, y - 1.4, z - 0.2, 3.4, 3, 0.25); }
+  for (let i = 0; i < 8; i++) { const a = i * 2.4, r = 8 + (i % 3) * 4, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 10 + ((i * 5) % 22); M.box("orbit", sp, x - 0.25, y - 1, z - 0.25, 0.5, 2, 0.5).box("orbit", sp, x - 1, y - 0.25, z - 0.25, 2, 0.5, 0.5); }
   return M.build();
 }
-// 뚜껑 따인 웰치어스: a humming vending machine and its two shrimp attendants
+// 뚜껑 따인 웰치어스: a white vending machine plastered with purple cans, and two shrimp in overalls and rubber boots
 function wellcheers() {
-  const M = new Model(), body = mat("v_body", { base: "#7a7e8c", pat: "plate", amt: 0.05 }), bd = mat("v_bodyD", { base: "#3a3c48", amt: 0.06 }), pu = mat("w_soda2", { base: "#984caa", emissive: true }), cy = mat("w_soda3", { base: "#56c8d8", emissive: true }), glass = mat("v_glass", { base: "#141a24" }), dk = dark();
-  M.box("root", body, -7, 0, -6, 14, 27, 10).box("root", bd, -7.3, 0, -6.3, 14.6, 1.6, 10.6).box("root", bd, -7.3, 26, -6.3, 14.6, 1.6, 10.6).box("root", cy, -6, 22.6, 4, 12, 2.8, 0.3).box("root", pu, -5, 23.4, 4.3, 5.4, 1.2, 0.2)
-    .box("root", glass, -6, 9.6, 4, 8.2, 12, 0.3).box("root", bd, 3, 9.6, 4, 3.2, 12, 0.3).box("root", pu, 3.5, 18.4, 4.3, 2.2, 2.4, 0.2).box("root", dk, 3.9, 15.6, 4.3, 1.4, 0.5, 0.2).box("root", glass, -5, 2.6, 4, 8, 4, 0.3).box("root", pu, -2.4, 3, 4.3, 3, 1.5, 0.6);
-  const cans = ["#56c8d8", "#e8574a", "#984caa", "#4fd17a", "#f0b429"];
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) M.box("root", mat(`v_can${(r + c * 2) % 5}`, { base: cans[(r + c * 2) % 5], emissive: true }), -5.3 + c * 1.85, 10.4 + r * 2.8, 4.3, 1.2, 1.9, 0.2);
-  for (let i = 0; i < 3; i++) M.box("root", mat(`v_can${i}`, { base: cans[i], emissive: true }), 3.6 + (i % 2) * 1.2, 12 + i * 1.1, 4.3, 0.8, 0.7, 0.2);
-  M.box("root", mat("steel"), 1.5, 27.6, -1, 2.6, 3.6, 2.6).box("root", pu, 1.4, 28.4, -1.1, 2.8, 1.6, 2.8).box("root", dk, 2.2, 31.2, -0.3, 1.2, 0.15, 1.2);
-  const sh = mat("s_shell", { base: "#f08a5a", amt: 0.06 }), shd = mat("s_shellD", { base: "#c8603a", amt: 0.06 }), suit = mat("s_suit", { base: "#5a5e6c", pat: "cloth" }), boot = mat("s_boot", { base: "#f0c020" }), wh = mat("s_shirt", { base: "#eeeef2" });
-  for (const [p, sx] of [["shL", -1], ["shR", 1]]) { const x = sx * 13.5; M.part(p, [x, 0, 1]).part(p + "H", [x, 13, 1], p);
-    M.box(p, boot, x - 2.6, 0, -0.6, 2.2, 3, 3.6).box(p, boot, x + 0.4, 0, -0.6, 2.2, 3, 3.6).box(p, suit, x - 2.4, 3, -0.2, 2, 3, 2.4).box(p, suit, x + 0.4, 3, -0.2, 2, 3, 2.4).box(p, suit, x - 3, 6, -0.8, 6, 7, 3.6).box(p, wh, x - 0.8, 9, 2.8, 1.6, 4, 0.25).box(p, pu, x - 0.3, 8.6, 3, 0.6, 3.6, 0.2)
-      .box(p, suit, x - 4.4, 7, 0, 1.4, 5.4, 2).box(p, suit, x + 3, 7, 0, 1.4, 5.4, 2).box(p, sh, x - 4.4, 5.6, 0.1, 1.4, 1.4, 1.8).box(p, sh, x + 3, 5.6, 0.1, 1.4, 1.4, 1.8);
-    M.box(p + "H", sh, x - 2.6, 13, -1.6, 5.2, 5.4, 5.2).box(p + "H", shd, x - 2.8, 16.4, -1.8, 5.6, 1, 5.6).box(p + "H", shd, x - 2.8, 14.4, -1.8, 5.6, 0.7, 5.6).box(p + "H", sh, x - 1.2, 13.4, 3.6, 2.4, 2.4, 2.2).box(p + "H", dk, x - 2.9, 15.4, 2, 0.4, 1.2, 1.2).box(p + "H", dk, x + 2.5, 15.4, 2, 0.4, 1.2, 1.2)
-      .box(p + "H", shd, x - 1.6, 18.4, 0.6, 0.6, 6, 0.6, { r: [-20, 0, 14] }).box(p + "H", shd, x + 1, 18.4, 0.6, 0.6, 6, 0.6, { r: [-20, 0, -14] }); }
+  const M = new Model(), body = mat("v_white", { base: "#e4e2dc", pat: "plate", amt: 0.04 }), bd = mat("v_bodyD", { base: "#2a2a32", amt: 0.06 }), pu = mat("v_purple", { base: "#7a34c8", emissive: true, amt: 0.05 }), pk = mat("v_pink", { base: "#f0c8f0", emissive: true }), grn = mat("v_free", { base: "#b8f03a", emissive: true }), red = mat("v_red", { base: "#e8282c", emissive: true }), dk = dark(), cy = mat("w_soda3", { base: "#56c8d8", emissive: true });
+  M.box("root", body, -7.5, 0, -6, 15, 30, 10).box("root", bd, -7.7, 0, -6.2, 15.4, 1.4, 10.4).box("root", bd, -7.7, 29.4, -6.2, 15.4, 1, 10.4)
+    // left column of can posters, the big poster, the FREE! sign, the dispenser with one can, the red arrow
+    .box("root", bd, -6.6, 5, 4, 4, 23, 0.3).box("root", pu, 0.4, 19.6, 4, 6, 8.4, 0.3).box("root", pk, 1.2, 24.4, 4.3, 4.4, 2.2, 0.15).box("root", pk, 1.6, 21.4, 4.3, 3.6, 1.4, 0.15).box("root", cy, 1.2, 20.2, 4.3, 4.4, 0.7, 0.15)
+    .box("root", grn, -1.6, 16.6, 4, 8.2, 2.4, 0.3).box("root", bd, -1.4, 9.4, 4, 7.8, 6.6, 0.3).box("root", pu, 1.4, 10, 4.3, 2.4, 4.4, 0.6).box("root", pk, 1.7, 11.6, 4.9, 1.8, 1.4, 0.1)
+    .box("root", red, 1.8, 4, 4, 1.6, 4, 0.3).box("root", red, 0.6, 6.4, 4, 4, 1.2, 0.3).box("root", red, 1.4, 7.4, 4, 2.4, 0.9, 0.3).box("root", red, -1.2, 2, 4, 6, 1.4, 0.3);
+  for (let i = 0; i < 4; i++) M.box("root", pu, -6, 6 + i * 5.5, 4.3, 2.8, 4.4, 0.2).box("root", pk, -5.6, 7.8 + i * 5.5, 4.5, 2, 1.2, 0.1);
+  const sh = mat("s_shell", { base: "#f08a1e", amt: 0.05 }), shd = mat("s_shellD", { base: "#c84a14", amt: 0.06 }), ov = mat("s_overall", { base: "#2a3460", pat: "cloth" }), boot = mat("s_boot", { base: "#f0d020" });
+  for (const [p, sx] of [["shL", -1], ["shR", 1]]) { const x = sx * 14.5; M.part(p, [x, 0, 0]).part(p + "H", [x, 19, 0], p);
+    M.box(p, boot, x - 3.4, 0, -1.4, 2.8, 4, 4.8).box(p, boot, x + 0.6, 0, -1.4, 2.8, 4, 4.8).box(p, ov, x - 3.4, 4, -1.6, 2.9, 5, 3.6).box(p, ov, x + 0.5, 4, -1.6, 2.9, 5, 3.6).box(p, ov, x - 3.8, 9, -2.2, 7.6, 6.4, 4.8)
+      .box(p, sh, x - 3.6, 15.4, -2, 7.2, 4.2, 4.4).box(p, ov, x - 2.8, 15.4, 2.4, 1.2, 4.2, 0.3).box(p, ov, x + 1.6, 15.4, 2.4, 1.2, 4.2, 0.3).box(p, ov, x - 2.8, 15.4, -2.3, 1.2, 4.2, 0.3).box(p, ov, x + 1.6, 15.4, -2.3, 1.2, 4.2, 0.3)
+      .box(p, sh, x - 5.4, 8.4, -1, 1.7, 10, 2.4).box(p, sh, x + 3.7, 8.4, -1, 1.7, 10, 2.4);
+    // the head: a long striped carapace reaching forward into a pointed snout, a black eye each side, two whiskers
+    M.box(p + "H", sh, x - 3, 19, -3, 6, 6.6, 6.4).box(p + "H", sh, x - 2.4, 20.6, 3.4, 4.8, 4.4, 4).box(p + "H", sh, x - 1.6, 21.4, 7.4, 3.2, 2.8, 3.6).box(p + "H", sh, x - 0.8, 22, 11, 1.6, 1.6, 3)
+      .box(p + "H", shd, x - 3.2, 19.6, -2.4, 6.4, 6.2, 1.2).box(p + "H", shd, x - 3.2, 19.6, 0.2, 6.4, 6.2, 1.2).box(p + "H", shd, x - 0.5, 25.6, -3, 1, 1.2, 14.6)
+      .box(p + "H", dk, x - 2.7, 22.6, 4.6, 0.4, 1.6, 1.6).box(p + "H", dk, x + 2.3, 22.6, 4.6, 0.4, 1.6, 1.6).box(p + "H", dk, x - 1.2, 16.4, 9, 0.35, 5, 0.35, { r: [20, 0, 10] }).box(p + "H", dk, x + 0.8, 16.4, 9, 0.35, 5, 0.35, { r: [20, 0, -10] }); }
   return M.build();
 }
-// 오래전의 믿음과 약속: a pale clamp on rods from the ceiling, holding a blue glass orb
+// 오래전의 믿음과 약속: a dark glass ball full of stars, held in a ring of grey interlocking pieces, hanging on three threads
 function oldFaith() {
-  const M = new Model(), wh = mat("o_white", { base: "#e8e4dc", pat: "plate", amt: 0.04 }), whd = mat("o_whiteD", { base: "#b8b2a6", amt: 0.05 }), st = steel(), sd = steelD(), orb = mat("o_orb", { base: "#8ac8f0", emissive: true, amt: 0.05 }), hi = mat("o_orbHi", { base: "#e8f6ff", emissive: true }), cy = mat("lampCold");
+  const M = new Model(), gr = mat("o_grey", { base: "#9a9ca8", pat: "iron", amt: 0.08 }), gd = mat("o_greyD", { base: "#5a5c68", amt: 0.07 }), orb = mat("o_orbN", { base: "#0c1020", amt: 0.06 }), star = mat("o_star", { base: "#f4f8ff", emissive: true }), neb = mat("o_neb", { base: "#5a6a9a", emissive: true, alpha: 0.5 }), dk = dark();
   M.part("rig", [0, TOP, 0]).part("orb", [0, 19, 0], "rig");
-  M.box("rig", sd, -4.4, 30, -0.7, 1.4, TOP - 30, 1.4).box("rig", sd, 3, 30, -0.7, 1.4, TOP - 30, 1.4).box("rig", st, -5.4, 34, -1.2, 10.8, 1.2, 2.4);
-  for (const [y, f] of [[24.6, 1], [8.6, -1]]) { M.box("rig", wh, -7.5, y, -4.5, 15, 5, 9).box("rig", whd, -7.8, y + (f > 0 ? 4.2 : 0), -4.8, 15.6, 0.9, 9.6).box("rig", wh, -11.4, y + 1, -3, 4, 3.2, 6).box("rig", wh, 7.4, y + 1, -3, 4, 3.2, 6).box("rig", sd, -10.6, y + 1.9, 3, 1.4, 1.4, 0.4).box("rig", sd, 9.2, y + 1.9, 3, 1.4, 1.4, 0.4)
-    .box("rig", cy, -5.6, y + 2, 4.5, 1.4, 1, 0.25).box("rig", cy, 4.2, y + 2, 4.5, 1.4, 1, 0.25).box("rig", sd, -0.4, y + 0.6, 4.5, 0.8, 3.8, 0.25).box("rig", whd, -4.5, f > 0 ? y - 1.4 : y + 5, -3, 9, 1.4, 6); for (const x of [-6.6, 5.6]) M.box("rig", sd, x, y + 0.5, 4.5, 1, 1, 0.3).box("rig", sd, x, y + 3.5, 4.5, 1, 1, 0.3); }
-  M.box("rig", whd, -2.2, 5.6, -2.2, 4.4, 3, 4.4).box("rig", sd, -1.1, 2.6, -1.1, 2.2, 3, 2.2).box("rig", sd, -0.45, 0.8, -0.45, 0.9, 1.8, 0.9);
-  ball(M, "orb", orb, 0, 19, 0, 6.4); M.box("orb", hi, -3.6, 21.2, 5.2, 1.8, 2.2, 0.5).box("orb", hi, -1.4, 23.4, 5, 1, 0.8, 0.4);
+  for (const [x, z] of [[-5, 0], [5.4, 0.6], [0, -1]]) M.box("rig", dk, x - 0.2, 26.5, z - 0.2, 0.4, TOP - 26.5, 0.4).box("rig", gr, x - 0.7, 26, z - 0.7, 1.4, 1.4, 1.4);
+  ball(M, "orb", orb, 0, 19, 0, 7); M.box("orb", star, -3.8, 21.4, 6.2, 3.4, 2.6, 0.4).box("orb", star, -1.2, 20.4, 6.6, 2, 1.4, 0.4).box("orb", neb, -4.4, 15, 6, 8, 5, 0.3).box("orb", neb, -6.9, 17, -2, 0.3, 5, 5).box("orb", neb, 6.6, 16, -3, 0.3, 6, 6);
+  [[2.4, 17.2, 6.9], [-3, 16, 6.6], [0.6, 22.6, 6.5], [4, 20.4, 5.8], [-1.2, 14.2, 6], [3.2, 14.6, 5.6]].forEach(([x, y, z], i) => M.box("orb", star, x, y, z, 0.6 + (i % 2) * 0.4, 0.6 + (i % 2) * 0.4, 0.3));
+  // the ring: jigsaw-like pieces around the ball (a "C" open toward the lower right), knobs and notches, two curls
+  for (let i = 0; i < 13; i++) { const a = (i / 16) * Math.PI * 2 + 0.2, x = Math.cos(a) * 8.6, y = 19 + Math.sin(a) * 8.6, s = 3.4 + (i % 3) * 0.7; M.box("rig", i % 4 === 3 ? gd : gr, x - s / 2, y - s / 2, -2.2 - (i % 2) * 0.5, s, s, 4.4 + (i % 2)); M.box("rig", gr, x * 1.22 - 0.9, 19 + (y - 19) * 1.22 - 0.9, -1, 1.8, 1.8, 2); if (i % 3 === 0) M.box("rig", dk, x * 0.98 - 0.6, 19 + (y - 19) * 0.98 - 0.6, 2.3 + (i % 2) * 0.5, 1.2, 1.2, 0.2); }
+  M.box("rig", gd, -12.5, 17.5, -0.5, 3.4, 0.8, 1).box("rig", gd, -13.2, 15.6, -0.5, 0.8, 2.6, 1).box("rig", gd, -12.6, 15.2, -0.5, 2, 0.8, 1).box("rig", gd, 8.4, 12.4, -0.5, 0.8, 2.6, 1).box("rig", gd, 8.4, 12, -0.5, 2.6, 0.8, 1);
   return M.build();
 }
-// 열망하는 심장: a red heart beating on its stand
+// 열망하는 심장: a red heart with a dark, glowing hollow, floating between the two plates of its machine
 function heart() {
-  const M = new Model(), red = mat("h_red", { base: "#b01c24", pat: "iron", amt: 0.1 }), rd = mat("h_redD", { base: "#701018", amt: 0.08 }), hi = mat("h_hi", { base: "#e84a4a", amt: 0.05 }), sd = steelD();
-  M.part("heart", [0, 18, 0]);
-  M.box("root", sd, -6, 0, -6, 12, 1.6, 12).box("root", steel(), -1.2, 1.6, -1.2, 2.4, 7.4, 2.4).box("root", sd, -4, 9, -4, 8, 1.2, 8);
-  M.box("heart", red, -7, 18.4, -3.4, 6.6, 6.6, 6.8).box("heart", red, 0.4, 18.4, -3.4, 6.6, 6.6, 6.8).box("heart", red, -6.4, 14.4, -3.2, 12.8, 4.4, 6.4).box("heart", red, -4.6, 11.8, -2.8, 9.2, 3, 5.6).box("heart", red, -2.4, 10.2, -2.2, 4.8, 2, 4.4)
-    .box("heart", rd, -1.4, 24.4, -1.6, 2.8, 3.4, 3.2).box("heart", rd, 2.6, 24.6, -1.2, 2, 2.2, 2.4).box("heart", rd, -0.3, 13, 3.2, 0.7, 8, 0.3).box("heart", rd, -4.4, 16.6, 3.3, 4.2, 0.6, 0.3).box("heart", rd, 1.6, 20.4, 3.4, 3.4, 0.6, 0.3)
-    .box("heart", hi, -5.6, 21.4, 3.4, 2, 2.4, 0.3).box("heart", hi, 2, 22.2, 3.4, 1.4, 1.4, 0.3);
+  const M = new Model(), red = mat("h_red", { base: "#c81c24", pat: "iron", amt: 0.1 }), rd = mat("h_redD", { base: "#70101a", amt: 0.08 }), hi = mat("h_hi", { base: "#ff5a50", emissive: true, amt: 0.05 }), core = mat("h_core", { base: "#2a060c", amt: 0.05 }), sd = steelD(), st = steel(), blue = mat("h_blue", { base: "#4aa8ff", emissive: true });
+  M.part("heart", [0, 20, 0]);
+  M.box("root", sd, -8, 0, -6, 16, 2, 12).box("root", st, -6.5, 2, -5, 13, 3, 10).box("root", sd, -5, 5, -4, 10, 1.2, 8).box("root", blue, -4, 6.2, -3, 8, 0.5, 6).box("root", blue, -6.6, 3, 5, 13.2, 0.8, 0.2)
+    .box("root", sd, -8, TOP - 3, -6, 16, 3, 12).box("root", st, -6.5, TOP - 6.5, -5, 13, 3.5, 10).box("root", sd, -5, TOP - 8, -4, 10, 1.5, 8).box("root", blue, -4, TOP - 8.5, -3, 8, 0.5, 6).box("root", st, -1.2, TOP - 13, -1.2, 2.4, 4.6, 2.4);
+  M.box("heart", red, -7.4, 20.6, -3.6, 7, 6.8, 7.2).box("heart", red, 0.4, 20.2, -3.6, 7, 6.6, 7.2).box("heart", red, -6.8, 16.4, -3.4, 13.6, 4.6, 6.8).box("heart", red, -5, 13.4, -3, 10, 3.2, 6).box("heart", red, -2.8, 11.4, -2.4, 5.6, 2.2, 4.8).box("heart", red, -1.2, 10, -1.6, 2.4, 1.6, 3.2)
+    .box("heart", rd, -2.6, 26.6, -1.8, 2.6, 3.6, 3.2).box("heart", rd, 1, 26.2, -1.4, 2.4, 3, 2.6).box("heart", rd, 4.4, 25.4, -1, 1.8, 2.6, 2).box("heart", rd, -3, 29.6, -1.4, 1.6, 0.8, 2.4)
+    .box("heart", core, -3.2, 16.2, 3.6, 6.4, 5.4, 0.3).box("heart", rd, -2.2, 15.4, 3.6, 4.4, 0.9, 0.35).box("heart", rd, -2.2, 21.4, 3.6, 4.4, 0.9, 0.35).box("heart", hi, -1, 18, 3.9, 2, 1.8, 0.2).box("heart", hi, -6.2, 23.4, 3.6, 2, 2.6, 0.2).box("heart", rd, 3.6, 13.6, 3.2, 0.7, 6, 0.3).box("heart", rd, -5.6, 14.6, 3.3, 0.7, 4.4, 0.3);
   return M.build();
 }
 
 const sway = (o, t, a = 0.04, sp = 0.9) => { o.rotation.z = Math.sin(t * sp) * a; o.rotation.x = Math.cos(t * sp * 0.8) * a * 0.7; };
 export const ABNO3D = {
-  one_sin: { make: oneSin, pose(r, t) { const f = r.userData.parts.float; f.position.y = 20 + Math.sin(t * 1.2) * 1.2; f.rotation.y = Math.sin(t * 0.5) * 0.12; } },
+  one_sin: { make: oneSin, pose(r, t) { const P = r.userData.parts, f = P.float; f.position.y = 20 + Math.sin(t * 1.2) * 1.2; f.rotation.y = Math.sin(t * 0.5) * 0.12; P.jaw.rotation.x = 0.16 + Math.sin(t * 0.9) * 0.05; } },
   spider_bud: { make: spiderBud, pose(r, t) { const P = r.userData.parts; sway(P.bud, t, 0.035); sway(P.c0, t + 1, 0.07, 1.3); sway(P.c1, t + 2, 0.06, 1.1); sway(P.c2, t + 3, 0.08, 1.5); } },
-  murderer: { make: () => murdererModel(true), pose(r, t) { poseMurderer(r, t, "idle"); } },
-  armor: { make: armor, pose(r, t) { const P = r.userData.parts; P.torso.rotation.x = 0.06 + Math.sin(t * 0.8) * 0.012; P.head.rotation.x = 0.2 + Math.sin(t * 0.6) * 0.03; } },
-  mhz176: { make: mhz, pose(r, t) { const P = r.userData.parts, k = Math.floor(t * 18); for (let g = 0; g < 5; g++) { const n = P[`n${g}`], h = Math.sin((k + g * 7) * 12.9898) * 43758.5453, a = h - Math.floor(h), b = (a * 7.13) % 1; n.position.x = (a - 0.5) * (g ? 3.4 : 0.6); n.position.y = 19 + (b - 0.5) * (g ? 1.6 : 0.4); n.scale.x = g && a > 0.86 ? 1.5 : 1; n.visible = !(g && b > 0.9); } } },
-  fairy_festival: { make: fairy, pose(r, t) { const P = r.userData.parts, f = Math.sin(t * 13) * 0.5; P.body.position.y = 21 + Math.sin(t * 1.8) * 1.3; P.wingL.rotation.y = 0.25 + f; P.wingR.rotation.y = -0.25 - f; P.orbit.rotation.y = t * 0.7; P.orbit.position.y = 21 + Math.sin(t * 1.1) * 0.8; } },
-  wellcheers: { make: wellcheers, pose(r, t) { const P = r.userData.parts; P.shL.position.y = Math.abs(Math.sin(t * 2.2)) * 0.5; P.shR.position.y = Math.abs(Math.sin(t * 2.2 + 1.4)) * 0.5; P.shLH.rotation.z = Math.sin(t * 1.4) * 0.12; P.shRH.rotation.z = Math.sin(t * 1.4 + 2) * 0.12; P.shLH.rotation.y = 0.35; P.shRH.rotation.y = -0.35; } },
+  murderer: { make: () => murdererModel(true), pose(r, t) { poseMurderer(r, t, "idle"); const P = r.userData.parts; P.head.rotation.x += 0.5; P.torso.rotation.x += 0.18; } },
+  armor: { make: armor, pose(r, t) { const P = r.userData.parts; P.torso.rotation.x = 0.05 + Math.sin(t * 0.8) * 0.012; P.head.rotation.x = 0.16 + Math.sin(t * 0.6) * 0.03; } },
+  mhz176: { make: mhz, pose(r, t) { const P = r.userData.parts, k = Math.floor(t * 20); for (let i = 0; i < 3; i++) { const h = Math.sin((k + i * 31) * 12.9898) * 43758.5453, a = h - Math.floor(h), m = P[`p${i}`]; m.material.map.offset.set(a, (a * 7.31) % 1); if (i) { m.position.x = (a - 0.5) * 2.4; m.scale.x = a > 0.85 ? 1.15 : 1; } } } },
+  fairy_festival: { make: fairy, pose(r, t) { const P = r.userData.parts, f = Math.sin(t * 14) * 0.38; P.body.position.y = 20 + Math.sin(t * 1.8) * 1.3; P.body.rotation.x = 0.12; P.wingL.rotation.y = 0.2 + f; P.wingR.rotation.y = -0.2 - f; P.orbit.rotation.y = t * 0.7; P.orbit.position.y = 20 + Math.sin(t * 1.1) * 0.8; } },
+  wellcheers: { make: wellcheers, pose(r, t) { const P = r.userData.parts; P.shL.rotation.y = 0.5; P.shR.rotation.y = -0.5; P.shL.position.y = Math.abs(Math.sin(t * 2.2)) * 0.4; P.shR.position.y = Math.abs(Math.sin(t * 2.2 + 1.4)) * 0.4; P.shLH.rotation.x = 0.3 + Math.sin(t * 1.4) * 0.08; P.shRH.rotation.x = 0.3 + Math.sin(t * 1.4 + 2) * 0.08; } },
   old_faith: { make: oldFaith, pose(r, t) { const P = r.userData.parts; sway(P.rig, t, 0.012, 0.7); P.orb.scale.setScalar(1 + Math.sin(t * 1.6) * 0.03); } },
-  heart: { make: heart, pose(r, t, u, s) { const h = r.userData.parts.heart, b = Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.5 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6; h.scale.setScalar(1 + b * 0.09); h.visible = !s?.heartHeld; } },
+  heart: { make: heart, pose(r, t, u, s) { const h = r.userData.parts.heart; h.position.y = 20 + Math.sin(t * 1.3) * 0.5; const b = Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.5 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6; h.scale.setScalar(1 + b * 0.09); h.visible = !s?.heartHeld; } },
 };
 ABNO3D.abno_176mhz = ABNO3D.mhz176;

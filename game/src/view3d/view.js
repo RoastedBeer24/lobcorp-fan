@@ -290,3 +290,5 @@ export class View3D {
   }
 }
 void WALL_H; void T;
+// tools/render-sprites.mjs draws the 2D sprites from these same models
+if (typeof window !== "undefined") window.__view3d = { THREE, ABNO3D, employeeModel, weaponModel, murdererModel, poseMurderer };
