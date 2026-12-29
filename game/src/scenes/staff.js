@@ -4,7 +4,8 @@ import Phaser from "phaser";
 import { buildEmpTextures, empFrame, drawEmployee } from "../game/sprites.js";
 import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS, RISK_LV, DASH, dodgeChance } from "../game/rules.js";
 
-import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS, wanderPoint } from "./layout.js";
+import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS, wanderPoint, ABNO_RADIUS } from "./layout.js";
+import { unitInside } from "../game/workact.js";
 export { T, IDLE_SPOTS, areaOf, pathTo };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -132,9 +133,20 @@ export class Agent {
   }
 
   // ---------- per frame ----------
+  // while working, an NPC acts the work out in the unit: tending (walks from spot to spot), observing (stands),
+  // staying close (circles the abnormality), suppressing (strikes at it)
+  actWork(time, dt) {
+    const u = this.s.units.find((x) => x.user === this), wid = u?.workInfo?.wid; if (!u || !wid) return;
+    const A = u.slot.abno, R = (ABNO_RADIUS[u.data?.id] || 11) + 15, go = (x, y, sp) => { const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy); if (d < 1.5) return true; const k = Math.min(1, (sp * dt) / d); this.x += dx * k; this.y += dy * k; if (Math.abs(dx) > 0.5) this.facing = dx > 0 ? 1 : -1; return false; };
+    if (wid === "instinct") { const I = unitInside(u.slot); if (!this.wk || go(this.wk.x, this.wk.y, 30)) { let x, y, n = 0; do { x = I.x1 + Math.random() * (I.x2 - I.x1); y = I.y1 + Math.random() * (I.y2 - I.y1); } while (Math.hypot(x - A.x, y - A.y) < R && ++n < 20); this.wk = { x, y }; } }
+    else if (wid === "attachment") { this.wkA = (this.wkA ?? Math.atan2(this.y - A.y, this.x - A.x)) + 0.5 * dt; go(A.x + Math.cos(this.wkA) * Math.min(R, 36), A.y + Math.sin(this.wkA) * Math.min(R, 36), 40); }
+    else if (wid === "repression") { const a = Math.atan2(u.slot.workSpot.y - A.y, u.slot.workSpot.x - A.x); if (go(A.x + Math.cos(a) * (R + 4), A.y + Math.sin(a) * (R + 4), 30) && time - (this.swingT || 0) > 1100) { this.swingT = time; this.swingN = (this.swingN || 0) + 1; } }
+    else go(u.slot.workSpot.x, u.slot.workSpot.y, 30);
+  }
   update(time, dt) {
     const s = this.s;
     if (this.state === "gone") return;
+    if (this.state !== "work") this.wk = this.wkA = null;
     if (this.state === "dead") { this.draw(time, false); return; }
     let moving = false;
     if (this.sidestep) {   // dodge dash: overrides everything for a moment
@@ -143,6 +155,7 @@ export class Agent {
       if (time > d.until) this.sidestep = null;
       this.draw(time, true); return;
     }
+    if (this.state === "work" && !this.isGuest && !this.panic) { this.actWork(time, dt); this.draw(time, true); return; }
     if (this.panic) this.updatePanic(time, dt);
     else if (this.state === "idle" || (this.state === "move" && this.wandering)) this.think(time);
     if (!this.panic && this.alive && (this.task?.kind === "fight" || this.task?.kind === "flee" || this.isClerk)) this.tryDodge(time);

@@ -1,6 +1,6 @@
 import { sanitizeLook } from "../game/sprites.js";
 // Host side of co-op: the host's browser simulates everything. Guests are GuestAgents in the
-// facility; their own browser sends position/attacks/commands and plays their work minigames.
+// facility; their own browser sends position/attacks/commands and does their work actions.
 import { Net } from "./net.js";
 import { GuestAgent } from "../scenes/staff.js";
 import { LAYOUT } from "../scenes/FacilityScene.js";
@@ -181,7 +181,7 @@ export const hostMethods = {
   // multiplayer death: the day goes on; the dead watch until it ends. Everyone dead → the day restarts.
   dieInRoom(reason) {
     this.state.dead = true;
-    this.mini.abort(); this.mini.hide();
+    this.workAct.abort(); this.workAct.hide();
     this.player.body.setVelocity(0, 0);
     this.emp.setTexture("emp_dead");
     this.sfx("result_bad");

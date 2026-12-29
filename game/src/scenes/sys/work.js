@@ -1,7 +1,7 @@
-// Work on abnormalities (minigame rounds, results, growth) and Qliphoth meltdowns.
+// Work on abnormalities (work actions, results, growth) and Qliphoth meltdowns.
 // Mixed into FacilityScene (see scenes/mixin.js); `this` is the scene.
 import Phaser from "phaser";
-import { Minigame, pickPhrase, START_PHRASE } from "../../ui/minigame.js";
+import { WorkAction, pickPhrase, START_PHRASE } from "../../game/workact.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../../game/save.js";
 import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";
@@ -65,9 +65,9 @@ export class Work {
     const kinds = type === "WHITE" ? ["sp"] : type === "BLACK" ? ["hp", "sp"] : ["hp"];
     for (const k of kinds) { if (who === "me") this.hurt(k, damageTaken(this.G.employee, type, raw), type); else who.takeDamage(k, raw, type, D.risk); }
   }
-  // each PE-box is one minigame task (ui/minigame.js): cleared → PE-box, failed / too slow → NE-box. The success rate
+  // each PE-box is one stretch of the work action (game/workact.js): cleared → PE-box, failed / too slow → NE-box. The success rate
   // sets the task's difficulty, the work speed how early a quick clear ends the box.
-  // who: "me" (local minigame) or a GuestAgent (the minigame runs on that player's browser)
+  // who: "me" (acted here) or a GuestAgent (acted on that player's browser)
   async runWork(u, workId, who = "me") {
     const me = who === "me", e = me ? this.G.employee : who.m, D = u.data, a = u.st, max = D.pe_box_max;
     const job = {}; if (!me) who.gjob = job;
@@ -79,23 +79,23 @@ export class Work {
     const w = WORKS.find((x) => x.id === workId);
     const cells = new Array(max).fill(0), avgBox = (diff.limit * 0.45 + diff.floor) / 1.45;
     let pe = 0, interrupted = false;
-    u.workInfo = { unit: u.i, abno: D.name_ko, who: me ? null : who.name, name: w.ko, pe: 0, ne: 0, max, rate, left: avgBox * max, flavor: "", melt, cells };
+    u.workInfo = { unit: u.i, abno: D.name_ko, who: me ? null : who.name, name: w.ko, wid: workId, pe: 0, ne: 0, max, rate, left: avgBox * max, flavor: "", melt, cells };
     u.workEnd = this.time.now + avgBox * max;
     this.drawGauge(u, cells);
-    this.ui.log(`${me ? "" : `${who.name}: `}${D.name_ko} ${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}% → 미니게임 난이도 ${Math.round(diff.tier * 100)}%)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
+    this.ui.log(`${me ? "" : `${who.name}: `}${D.name_ko} ${w.ko} 작업 시작 (성공률 ${Math.round(rate * 100)}% → 작업 난이도 ${Math.round(diff.tier * 100)}%)${melt ? ' <span class="bad">— 클리포트 폭주 중</span>' : ""}`);
     this.flavor(u, 0);
     u.workInfo.phrase = START_PHRASE;
-    if (me) await this.mini.intro(900);
+    if (me) await this.workAct.intro(900);
     else { this.net.send(who.peer, { t: "intro" }); await new Promise((r) => this.time.delayedCall(900, r)); }
     let lastPhrase = "";
-    const subj = `assets/${D.portrait || D.sprite}.png`;   // the abnormality itself appears in the minigames
+    const subj = `assets/${D.portrait || D.sprite}.png`;   
     for (let i = 0; i < max; i++) {
       if (!live()) { interrupted = true; break; }
       let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;
       u.workInfo.phrase = phrase;
       const label = `PE-박스 ${i + 1}/${max}`;
       const { cleared } = me
-        ? { cleared: await this.mini.play(workId, diff, label, phrase, melt, null, subj) }
+        ? { cleared: await this.workAct.play(workId, diff, label, phrase, melt, null, subj) }
         : await this.guestRound(who, { workId, diff, label, phrase, melt, subj });
       if (!live()) { interrupted = true; break; }
       if (cleared) { pe++; cells[i] = 1; this.spawnPeBox(u); }
@@ -107,7 +107,7 @@ export class Work {
       if (!live()) { interrupted = true; break; }
     }
     if (me) {
-      this.mini.hide();
+      this.workAct.hide();
       if (this.state.working === true && this.state.unit === u) this.finishWork(u, workId, pe, interrupted, melt, "me");
       else if (u.user === "me") { u.user = null; u.workInfo = null; this.drawGauge(u, null); }
       return;

@@ -1,7 +1,7 @@
 // Damage, panic and death of the local player, weapon swings, and the shared damage rules for employees.
 // Mixed into FacilityScene (see scenes/mixin.js); `this` is the scene.
 import Phaser from "phaser";
-import { Minigame, pickPhrase, START_PHRASE } from "../../ui/minigame.js";
+import { WorkAction, pickPhrase, START_PHRASE } from "../../game/workact.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../../game/save.js";
 import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";
@@ -57,7 +57,7 @@ export class Combat {
     this.state.panic = { type, lv, dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + Phaser.Math.Between(30000, 60000), recoverAt: this.settings.soloPanicRecover ? now + 20000 : Infinity };
     this.emp.setTexture("emp_panic");
-    this.mini.abort();
+    this.workAct.abort();
     this.sfx("panic");
     if (this.settings.shake) this.cameras.main.shake(300, 0.004);
     this.ui.log(`정신력 붕괴 — ${this.ui.panicText(type)}`, "bad");
@@ -82,7 +82,7 @@ export class Combat {
     if (this.guestMap?.size) { this.loseEgoOnDeath(this.G.employee); this.time.delayedCall(0, () => this.checkDeptWipe(this.G.employee.dept)); }   // solo: the day restarts anyway (retry restores it)
     if (this.guestMap?.size) return this.dieInRoom(reason);
     this.state.dead = true; this.started = false;
-    this.mini.abort(); this.mini.hide();
+    this.workAct.abort(); this.workAct.hide();
     this.player.body.setVelocity(0, 0);
     this.emp.setTexture("emp_dead");
     this.sfx("result_bad");

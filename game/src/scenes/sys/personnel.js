@@ -1,7 +1,7 @@
 // Abnormality info/E.G.O, hiring, stat levels, rank announcements, looks.
 // Mixed into FacilityScene (see scenes/mixin.js); `this` is the scene.
 import Phaser from "phaser";
-import { Minigame, pickPhrase, START_PHRASE } from "../../ui/minigame.js";
+import { WorkAction, pickPhrase, START_PHRASE } from "../../game/workact.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../../game/save.js";
 import { drawEmployee, previewURL, randomLook, sanitizeLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";

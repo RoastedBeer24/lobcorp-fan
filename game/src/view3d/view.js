@@ -77,7 +77,7 @@ export class View3D {
     cv.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("keydown", (e) => { if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) return; if (e.code === "ArrowLeft" && !s.settings.arrows) this.yaw += 0.08; if (e.code === "ArrowRight" && !s.settings.arrows) this.yaw -= 0.08; });
   }
-  look(dx, dy) { if (this.s.state.dead || this.s.state.working) return; this.yaw -= dx; this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - dy)); }
+  look(dx, dy) { if (this.s.state.dead) return; this.yaw -= dx; this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - dy)); }
   // walking input (screen-relative) → world axes
   rotateInput(vx, vy) { const f = -vy, r = vx, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); return [-sn * f + cs * r, -cs * f - sn * r]; }
 
@@ -136,7 +136,7 @@ export class View3D {
     const F = this.floorData(f);
     // camera
     const working = s.state.working && s.state.unit;
-    if (working) { const a = s.state.unit.slot.abno, want = Math.atan2(-(a.x - p.x), -(a.y - p.y)); let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 5); this.pitch += (-0.05 - this.pitch) * Math.min(1, dt * 5); }
+    void working;
     const moving = p.body && (Math.abs(p.body.velocity.x) + Math.abs(p.body.velocity.y) > 5), bob = moving && !s.state.dead ? Math.abs(Math.sin(t * 9)) * 0.5 : 0;
     this.deadK = (this.deadK || 0) + ((s.state.dead ? 1 : 0) - (this.deadK || 0)) * Math.min(1, dt * 3);
     this.cam.position.set(p.x, EYE + bob - this.deadK * 15, p.y);
@@ -174,9 +174,27 @@ export class View3D {
     if (time > (this._miniT || 0)) { this._miniT = time + 150; this.drawMinimap(f); }
     this.cross.style.display = s.started && !s.ui.modalOpen ? "block" : "none"; this.mini.style.display = s.started ? "block" : "none";
     // render with the post pass
-    this.syncCctv(F, f, p);
+    this.syncWork(t); this.syncCctv(F, f, p);
     const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; U.hurt.value = this.hurt * 0.8; U.alarm.value = alarm; U.time.value = t;
     this.r.setRenderTarget(this.target); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
+  }
+  // the markers of the work being done (game/workact.js): the spot to go to, the circling companion marker and its
+  // ring, the part to watch or strike, the floor about to be struck
+  syncWork(t) {
+    const c = this.s.workAct?.cur, W = (this.wk ||= (() => {
+      const flat = (geo, color) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; this.dyn.add(m); return m; };
+      const cv = document.createElement("canvas"), g = cv.getContext("2d"); cv.width = cv.height = 32; g.strokeStyle = "#fff"; g.lineWidth = 3; g.strokeRect(5, 5, 22, 22); g.fillStyle = "#fff"; g.fillRect(14, 0, 4, 9); g.fillRect(14, 23, 4, 9); g.fillRect(0, 14, 9, 4); g.fillRect(23, 14, 9, 4);
+      const tx = new THREE.CanvasTexture(cv); tx.magFilter = tx.minFilter = THREE.NearestFilter;
+      const ret = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false })); ret.renderOrder = 9; this.dyn.add(ret);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 30, 1.2), new THREE.MeshBasicMaterial({ color: 0x58f090, transparent: true, opacity: 0.35, depthWrite: false })); this.dyn.add(beam);
+      return { spot: flat(new THREE.RingGeometry(4.5, 7, 20), 0x58f090), ring: flat(new THREE.RingGeometry(0.97, 1, 48), 0xf0b429), zone: flat(new THREE.CircleGeometry(1, 24), 0xff3020), ret, beam };
+    })());
+    W.spot.visible = W.beam.visible = !!c?.mark; W.ring.visible = !!c?.ring; W.ret.visible = !!c?.target; W.zone.visible = !!c?.zone;
+    if (!c) return;
+    if (c.mark) { const ok = c.mark.ok !== false, col = c.workId === "attachment" ? (c.mark.ok ? 0x58f090 : 0xf0b429) : 0x58f090; W.spot.position.set(c.mark.x, 0.5, c.mark.y); W.spot.material.color.setHex(col); W.spot.scale.setScalar(1 + Math.sin(t * 6) * 0.08); W.beam.position.set(c.mark.x, 15, c.mark.y); W.beam.material.color.setHex(col); void ok; }
+    if (c.ring) { W.ring.position.set(c.ring.x, 0.45, c.ring.y); W.ring.scale.setScalar(c.ring.r); }
+    if (c.target) { const k = c.target.ok ? 5 : 6.5 + Math.sin(t * 8) * 0.5; W.ret.position.set(c.target.x, c.target.h, c.target.y); W.ret.scale.set(k, k, 1); W.ret.material.color.setHex(c.target.ok ? 0x58f090 : c.workId === "repression" ? 0xff5040 : 0xf0b429); }
+    if (c.zone) { W.zone.position.set(c.zone.x, 0.55, c.zone.y); W.zone.scale.setScalar(c.zone.r); W.zone.material.opacity = 0.3 + 0.5 * Math.min(1, c.zone.k || 0); }
   }
   // CCTV: while you stand in a control room, its screens show this department's units, one refreshed per frame
   syncCctv(F, f, p) {
@@ -194,7 +212,7 @@ export class View3D {
   syncHand(time, moving, t) {
     const s = this.s, id = s.G?.employee?.weapon || "baton";
     if (this.handId !== id) { if (this.hand) this.cam.remove(this.hand); this.hand = weaponModel(id); this.hand.scale.setScalar(0.42); this.cam.add(this.hand); this.handId = id; }
-    const h = this.hand; h.visible = s.started && !s.state.dead && !s.state.working;
+    const h = this.hand; h.visible = s.started && !s.state.dead && (!s.state.working || s.workAct?.cur?.workId === "repression");
     let k = 0; if (s.swing) k = Math.sin(Math.min(1, (time - s.swing.start) / s.swing.dur) * Math.PI);
     h.position.set(4.6 - k * 2.2, -5.4 + (moving ? Math.sin(t * 9) * 0.2 : 0) + k * 1.2, -8 - k * 2); h.rotation.set(-0.35 - k * 1.4, 0.3, -0.25 + k * 0.5);
   }

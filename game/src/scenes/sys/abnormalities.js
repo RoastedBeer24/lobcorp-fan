@@ -1,7 +1,7 @@
 // Abnormality rules: entering/finishing works, breaches and suppression, the tool abnormality.
 // Mixed into FacilityScene (see scenes/mixin.js); `this` is the scene.
 import Phaser from "phaser";
-import { Minigame, pickPhrase, START_PHRASE } from "../../ui/minigame.js";
+import { WorkAction, pickPhrase, START_PHRASE } from "../../game/workact.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../../game/save.js";
 import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import UI from "../ui/ui.js";
-import { Minigame, pickPhrase, START_PHRASE } from "../ui/minigame.js";
+import { WorkAction, pickPhrase, START_PHRASE } from "../game/workact.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName, getSlot, setSlot, slotInfo, SLOTS } from "../game/save.js";
 import { drawEmployee, previewURL, randomLook, buildEmpTextures, empFrame } from "../game/sprites.js";
 import { Agent } from "./staff.js";
@@ -82,7 +82,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.setupCamera();
     this.ui = new UI(this);
     setupTouch(this);
-    this.mini = new Minigame(document.getElementById("stage"), (k, v) => this.sfx(k, "sfx", v));
+    this.workAct = new WorkAction(this);
     this.applySettings();
     this.showTitle();
   }
@@ -530,7 +530,7 @@ export default class FacilityScene extends Phaser.Scene {
       if (this.touch && (this.touch.x || this.touch.y)) { vx = this.touch.x; vy = this.touch.y; }   // virtual joystick
       if (this.view3d?.active) [vx, vy] = this.view3d.rotateInput(vx, vy);   // first person: forward is where you look
     }
-    if (this.atkHeld && this.canAct() && !this.state.working) {
+    if (this.atkHeld && this.canAct() && (!this.state.working || this.workAct?.cur?.workId === "repression")) {
       // holding the attack button keeps attacking at the weapon's pace (touch button: toward where you face)
       const fd = this.fpDir?.(), tx = fd ? this.player.x + (fd.x >= 0 ? 10 : -10) : this.touch?.atk ? this.player.x + this.facing * 10 : this.input.activePointer.positionToCamera(this.cameras.main).x;
       this.startSwing(tx);

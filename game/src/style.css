@@ -338,3 +338,9 @@ body.mobile .side { top: calc(30px + env(safe-area-inset-top)); }
 /* talk window */
 .talkLog { max-height: 220px; min-height: 90px; overflow: auto; background: #121218; border: 1px solid var(--line); padding: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .talkLog b { color: var(--amber); font-weight: normal; margin-right: 4px; } .talkLog .me b { color: var(--dim); }
+
+/* work in first person: the box in progress (game/workact.js) */
+.workHud { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: min(420px, 80%); background: #101116e0; border: 2px solid var(--line); padding: 6px 10px; z-index: 3; pointer-events: none; font-size: 12px; }
+.workHud .whHead { display: flex; justify-content: space-between; gap: 10px; color: #f0b429; } .workHud .whHead span { color: #a8a6b8; text-align: right; }
+.workHud .whBar { height: 6px; background: #23252e; margin-top: 5px; } .workHud .whBar i { display: block; height: 100%; width: 0; background: #4fd17a; } .workHud .whBar.time { height: 3px; } .workHud .whBar.time i { background: #f0b429; }
+.workHud .whHelp { margin-top: 5px; color: #e8e6e0; font-size: 11px; } .workHud.melt { border-color: #e8574a; } .workHud.ok { border-color: #4fd17a; } .workHud.bad { border-color: #e8574a; }

@@ -1,5 +1,5 @@
 // Guest side of co-op: draws what the host simulates, moves its own employee locally (sending the
-// position), plays its own work minigames, and sends every other action to the host as a command.
+// position), does its own work actions, and sends every other action to the host as a command.
 import { Net } from "./net.js";
 import { Agent } from "../scenes/staff.js";
 import { ClerkAgent } from "../scenes/clerk.js";
@@ -41,13 +41,13 @@ export const clientMethods = {
       case "snap": return this.applySnap(d, now);
       case "log": return this.ui.log(d.m, d.c);
       case "result": return this.ui.result(d.html);
-      case "intro": this.mini.intro(1200); return;
+      case "intro": this.workAct.intro(1200); return;
       case "round":
-        this.mini.play(d.workId, d.diff, d.label, d.phrase, d.melt, null, typeof d.subj === "string" && /^assets\/[\w-]+\.png$/.test(d.subj) ? d.subj : null).then((ok) => this.net?.send("host", { t: "roundRes", id: d.id, ok, acc: this.mini.lastAcc ?? 0 }));
+        this.workAct.play(d.workId, d.diff, d.label, d.phrase, d.melt, null, typeof d.subj === "string" && /^assets\/[\w-]+\.png$/.test(d.subj) ? d.subj : null).then((ok) => this.net?.send("host", { t: "roundRes", id: d.id, ok, acc: this.workAct.lastAcc ?? 0 }));
         return;
-      case "verdict": return this.mini.verdict(d.text, false);
-      case "miniHide": return this.mini.hide();
-      case "abort": this.mini.abort(); this.mini.hide(); return;
+      case "verdict": return this.workAct.verdict(d.text, false);
+      case "miniHide": return this.workAct.hide();
+      case "abort": this.workAct.abort(); this.workAct.hide(); return;
       case "workEnd": return;
       case "dead": this.sfx("result_bad"); this.ui.openDeathMP(); return;
       case "retry": this.ui.forceClose(); return;
@@ -59,7 +59,7 @@ export const clientMethods = {
         Object.assign(this.G.employee, d.me);
         Object.assign(this.myChar, { stats: d.me.stats, weapon: d.me.weapon, suit: d.me.suit, gifts: d.me.gifts, armorStage: d.me.armorStage });
         saveGuestChar(this.myChar);
-        this.started = false; this.mini.hide();
+        this.started = false; this.workAct.hide();
         this.sfx("result_good");
         this.ui.openDayEnd(d.sum, { wait: true });
         return;
@@ -163,7 +163,7 @@ export const clientMethods = {
     const y = d.you, e = this.G?.employee; if (!y || !e) return;
     e.hp = y.hp; e.sp = y.sp;
     const st = y.st;
-    if (st !== this._mySt) { this._mySt = st; this.emp.setTexture(`emp_${st}`); if (st === "panic") { this.sfx("panic"); this.mini.abort(); } }
+    if (st !== this._mySt) { this._mySt = st; this.emp.setTexture(`emp_${st}`); if (st === "panic") { this.sfx("panic"); this.workAct.abort(); } }
     this.state.panic = y.pn ? { type: y.pn } : null;
     this.state.dead = st === "dead";
     this.state.working = y.working === "entering" ? "entering" : !!y.working;
@@ -223,7 +223,7 @@ export const clientMethods = {
     for (const p of this.brPuppets?.values() || []) { p.img.destroy(); p.bar.destroy(); p.tele.destroy(); p.warn?.destroy(); p.mark?.destroy(); }
     this.puppets = new Map(); this.npcs = []; this.brPuppets = new Map(); this.breachers = [];
     this.isClient = false; this.started = false; this.G = null; this.remoteCtl = null; this.netSpeed = 1; this.applySpeed?.();
-    this.mini.abort(); this.mini.hide();
+    this.workAct.abort(); this.workAct.hide();
     document.getElementById("stage").classList.remove("alarm");
     if (!silent) { this.ui.forceClose(); this.showTitle(); }
   },

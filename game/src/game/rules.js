@@ -232,9 +232,9 @@ export function levelUpCost(statId, curRankIdx) {             // cost to raise f
 // ---------------- work difficulty ----------------
 // One difficulty tier (0 easy .. 1 hard) from the work preference, the abnormality's risk level, the day and a
 // meltdown. The tier narrows windows (zone), speeds things up (speed) and adds items/variants; 절제 adds time.
-// Work minigame (fan rules): the success rate decides how hard each box's task is, the work speed how much a quick
+// Work actions (fan rules): the success rate decides how hard each box's task is, the work speed how much a quick
 // clear can shorten the box. rate 0.92+ → tier 0, 0.2 → tier 1. A box's time limit is 2 ticks (at least 3.2 s); a clear
-// ends it no sooner than 0.55 tick. NPCs (no minigame) roll the success rate and take 1.1 ticks per box.
+// ends it no sooner than 0.55 tick. NPCs roll the success rate and take 1.1 ticks per box.
 export function workDifficulty(rate, tick) {
   const tier = Math.max(0, Math.min(1, (0.92 - rate) / 0.72));
   return { tier, limit: Math.max(3200, Math.round(tick * 2)), floor: Math.round(tick * 0.55) };

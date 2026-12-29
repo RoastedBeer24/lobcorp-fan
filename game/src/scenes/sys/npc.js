@@ -1,7 +1,7 @@
 // NPC agents: perception helpers, panic behaviours, NPC work, automatic work, weapon hits.
 // Mixed into FacilityScene (see scenes/mixin.js); `this` is the scene.
 import Phaser from "phaser";
-import { Minigame, pickPhrase, START_PHRASE } from "../../ui/minigame.js";
+import { WorkAction, pickPhrase, START_PHRASE } from "../../game/workact.js";
 import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, randomName } from "../../game/save.js";
 import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";
@@ -93,12 +93,12 @@ export class Npc {
     if (this.onEnterUnit(u, ag, workId)) return;
     ag.state = "work"; ag.task = null; ag.facing = 1;
     const D = u.data, a = u.st, max = D.pe_box_max, melt = !!u.melt;
-    // no minigame: each box rolls the success rate (the minigame's difficulty for a player) at an average pace
+    // NPCs act the work out (staff.actWork); each box rolls the success rate at an average pace
     const { rate } = this.workRate(ag.m, u, workId);
     const tick = Math.round(tickMs(ag.m, a, D) * NPC_BOX_TICKS);
     const w = WORKS.find((x) => x.id === workId);
     const job = ag.work = { u, workId, pe: 0, i: 0, melt, cells: new Array(max).fill(0) };
-    u.workInfo = { unit: u.i, abno: D.name_ko, who: ag.name, name: w.ko, pe: 0, ne: 0, max, rate, left: tick * max, melt, flavor: "", cells: job.cells };
+    u.workInfo = { unit: u.i, abno: D.name_ko, who: ag.name, name: w.ko, wid: workId, pe: 0, ne: 0, max, rate, left: tick * max, melt, flavor: "", cells: job.cells };
     u.workEnd = this.time.now + tick * max;
     this.drawGauge(u, job.cells);
     job.ev = this.time.addEvent({ delay: tick, repeat: max - 1, callback: () => {

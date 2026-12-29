@@ -32,7 +32,7 @@ function oneSin() {
   M.box("float", thr, -7.3, 25.2, -5.8, 14.6, 1.1, 13.1).box("float", th, -7.5, 26.4, -6, 15, 0.7, 13.5);
   const root = M.build(), c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 64;
   const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, "rgba(255,244,190,0.85)"); gr.addColorStop(0.45, "rgba(255,236,160,0.35)"); gr.addColorStop(1, "rgba(255,230,140,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 })); halo.scale.set(46, 46, 1); halo.position.set(0, 2.5, -7); halo.renderOrder = 1; halo.userData.glow = true;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 })); halo.scale.set(38, 38, 1); halo.position.set(0, 2.5, -7); halo.renderOrder = 1; halo.userData.glow = true;
   root.userData.parts.float.add(halo); root.userData.parts.halo = halo;
   return root;
 }
@@ -152,7 +152,7 @@ function heart() {
 
 const sway = (o, t, a = 0.04, sp = 0.9) => { o.rotation.z = Math.sin(t * sp) * a; o.rotation.x = Math.cos(t * sp * 0.8) * a * 0.7; };
 export const ABNO3D = {
-  one_sin: { make: oneSin, pose(r, t) { const P = r.userData.parts, f = P.float; f.position.y = 20 + Math.sin(t * 1.2) * 1.2; f.rotation.y = Math.sin(t * 0.5) * 0.12; P.jaw.rotation.x = 0.16 + Math.sin(t * 0.9) * 0.05; P.halo.material.opacity = 0.7 + Math.sin(t * 1.7) * 0.12; } },
+  one_sin: { make: oneSin, pose(r, t) { const P = r.userData.parts, f = P.float; f.position.y = 20 + Math.sin(t * 1.2) * 1.2; f.rotation.y = Math.sin(t * 0.5) * 0.12; P.jaw.rotation.x = 0.16 + Math.sin(t * 0.9) * 0.05; P.halo.material.opacity = 0.42 + Math.sin(t * 1.7) * 0.1; } },
   spider_bud: { make: spiderBud, pose(r, t) { const P = r.userData.parts; sway(P.bud, t, 0.035); sway(P.c0, t + 1, 0.07, 1.3); sway(P.c1, t + 2, 0.06, 1.1); sway(P.c2, t + 3, 0.08, 1.5); } },
   murderer: { make: () => murdererModel(true), pose(r, t) { poseMurderer(r, t, "idle"); const P = r.userData.parts; P.head.rotation.x += 0.5; P.torso.rotation.x += 0.18; } },
   armor: { make: armor, pose(r, t) { const P = r.userData.parts; P.torso.rotation.x = 0.05 + Math.sin(t * 0.8) * 0.012; P.head.rotation.x = 0.16 + Math.sin(t * 0.6) * 0.03; } },
