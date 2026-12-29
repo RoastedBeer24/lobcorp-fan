@@ -5,11 +5,12 @@ import * as THREE from "three";
 import { buildFloor, textPlane, WALL_H } from "./world.js";
 import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, lookSig } from "./kit.js";
 import { DEPT_PAL } from "./tex.js";
+import { ABNO3D } from "./abnos.js";
 import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
 import { zoneRect } from "../scenes/sys/radio.js";
 
-const EYE = 19, RES_H = 500;
+const EYE = 19.6, RES_H = 500;
 const POST = {
   uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, alarm: { value: 0 }, time: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
@@ -178,7 +179,7 @@ export class View3D {
   }
   syncHand(time, moving, t) {
     const s = this.s, id = s.G?.employee?.weapon || "baton";
-    if (this.handId !== id) { if (this.hand) this.cam.remove(this.hand); this.hand = weaponModel(id); this.hand.scale.setScalar(0.34); this.cam.add(this.hand); this.handId = id; }
+    if (this.handId !== id) { if (this.hand) this.cam.remove(this.hand); this.hand = weaponModel(id); this.hand.scale.setScalar(0.42); this.cam.add(this.hand); this.handId = id; }
     const h = this.hand; h.visible = s.started && !s.state.dead && !s.state.working;
     let k = 0; if (s.swing) k = Math.sin(Math.min(1, (time - s.swing.start) / s.swing.dur) * Math.PI);
     h.position.set(4.6 - k * 2.2, -5.4 + (moving ? Math.sin(t * 9) * 0.2 : 0) + k * 1.2, -8 - k * 2); h.rotation.set(-0.35 - k * 1.4, 0.3, -0.25 + k * 0.5);
@@ -189,15 +190,16 @@ export class View3D {
     if (!want) return;
     if (!a) {
       let o;
-      if (D.id === "murderer") { o = murdererModel(); o.rotation.y = sl.top ? 0 : Math.PI; }
+      const def = ABNO3D[D.id] || ABNO3D[D.sprite];
+      if (def) { o = def.make(); o.rotation.y = Math.atan2(sl.workSpot.x - sl.abno.x, sl.workSpot.y - sl.abno.y); o.userData.pose = def.pose; }   // faces whoever works on it
       else {   // not modelled yet: the abnormality's own picture, standing in the room
         const tx = this.tex.load(`assets/${D.portrait || D.sprite}.png`, (x) => { const k = 26 / x.image.height; o.scale.set(x.image.width * k, 26, 1); }); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace;
         o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, alphaTest: 0.4 })); o.scale.set(26, 26, 1);
       }
-      this.dyn.add(o); a = this.abnos[i] = { id: want, o, model: D.id === "murderer" };
+      this.dyn.add(o); a = this.abnos[i] = { id: want, o, model: !!o.userData.pose };
     }
     a.o.visible = true;
-    if (a.model) { a.o.position.set(sl.abno.x, 0.6, sl.abno.y); poseMurderer(a.o, t + i, "idle"); } else a.o.position.set(sl.abno.x, 14 + Math.sin(t * 1.5 + i) * 0.6, sl.abno.y);
+    if (a.model) { a.o.position.set(sl.abno.x, 0.6, sl.abno.y); a.o.userData.pose(a.o, t + i, u, this.s); } else a.o.position.set(sl.abno.x, 14 + Math.sin(t * 1.5 + i) * 0.6, sl.abno.y);
   }
   syncPeople(t, dt, f) {
     const s = this.s, seen = new Set(), me = s.player;
@@ -207,7 +209,7 @@ export class View3D {
       if (!r || r.sig !== sig) {
         if (r) this.dyn.remove(r.o);
         const o = employeeModel(a.m), tag = textPlane(`${a.isClerk ? "사무직 " : ""}${a.name || ""}`, 30, 4.4, a.isClerk ? "#a8a6b8" : "#e8e6e0", "none", 9), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.material.map, transparent: true, depthWrite: false }));
-        sp.scale.set(17, 2.5, 1); sp.position.y = 25.5; o.add(sp);
+        sp.scale.set(17, 2.5, 1); sp.position.y = 27; o.add(sp);
         this.dyn.add(o); r = { o, sig, x: a.x, z: a.y, h: r?.h ?? Math.random() * 6, walk: 0, tag: sp }; this.ents.set(a, r);
       }
       const vis = floorOf(a) === f && !a.disposed && Math.hypot(a.x - me.x, a.y - me.y) > 5.5; r.o.visible = vis;   // nobody is drawn with the camera inside them if (!vis) { r.x = a.x; r.z = a.y; continue; }
@@ -224,7 +226,7 @@ export class View3D {
       poseEmployee(r.o, t + r.h, { walk: dead ? 0 : r.walk, swing: sw, panic: !!a.panic && !dead, work: a.state === "work", dead });
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
       r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
-      r.tag.visible = !dead && Math.hypot(a.x - me.x, a.y - me.y) < 70;
+      { const dd = Math.hypot(a.x - me.x, a.y - me.y); r.tag.visible = !dead && dd < 70 && dd > 16; }
     }
     for (const [a, r] of this.ents) if (!seen.has(a)) { this.dyn.remove(r.o); this.ents.delete(a); }
   }

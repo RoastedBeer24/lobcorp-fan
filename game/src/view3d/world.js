@@ -109,7 +109,42 @@ export function buildFloor(f) {
     B.box(C.steel, x0 + 2.2 * T, H - 7.4, oz + T + 0.3, 5, 4.2, 7 * T - 0.6).box(C.steelDark, x0 + 2.2 * T - 0.5, H - 7.9, oz + 3 * T, 6, 5.2, 1.6).box(C.steelDark, x0 + 2.2 * T - 0.5, H - 7.9, oz + 6 * T, 6, 5.2, 1.6);
   }
   { const cx = 5.5 * T, cz = oz + 5.6 * T; B.box(C.steelDark, cx - 1, 34, cz - 1, 2, H - 34, 2).box(C.steelDark, cx - 9, 27, cz - 6, 18, 7.4, 12).box(D.screen, cx - 8, 28, cz + 6, 16, 5.4, 0.3, { skip: "n" }).box(D.screen, cx - 8, 28, cz - 6.3, 16, 5.4, 0.3, { skip: "s" }).box(D.screen, cx + 9, 28, cz - 5, 0.3, 5.4, 10, { skip: "w" }).box(D.screen, cx - 9.3, 28, cz - 5, 0.3, 5.4, 10, { skip: "e" }); lamps.push({ x: cx, y: 24, z: cz, color: 0x50f090, weak: true }); }
-  for (const bx of [12.6 * T, 18.4 * T]) B.box(C.steelDark, bx - 5.5, H - 2.4, oz + 8 * T - 2.2, 11, 1.2, 1.2).box(band, bx - 5, 26.5, oz + 8 * T - 1.9, 10, H - 28.5, 0.5).box(C.dark, bx - 5, 25.5, oz + 8 * T - 1.9, 10, 1, 0.5);
+  for (const bx of [11.6 * T, 18.4 * T]) B.box(C.steelDark, bx - 5.5, H - 2.4, oz + 8 * T - 2.2, 11, 1.2, 1.2).box(band, bx - 5, 26.5, oz + 8 * T - 1.9, 10, H - 28.5, 0.5).box(C.dark, bx - 5, 25.5, oz + 8 * T - 1.9, 10, 1, 0.5);
+  // ---- 관제실: server racks, the facility board, a cabinet, cable trays, floor markings (all against walls or overhead)
+  const zs = oz + 8 * T, led = [mat("lampGreen"), mat("lampRed"), mat("lampCold"), mat("lampGreen")];
+  const rack = (x, w, h) => { B.box(C.steelDark, x, 0, zs - 3.3, w, h, 3.3).box(C.dark, x + 1, 2, zs - 3.6, w - 2, h - 4, 0.3); for (let r = 0; r * 3.4 + 6 < h; r++) { B.box(C.steel, x + 1.4, 3 + r * 3.4, zs - 3.9, w - 2.8, 2.2, 0.3); for (let c = 0; c < 3; c++) B.box(led[(r + c + Math.round(x)) % 4], x + 2.4 + c * 1.6, 3.7 + r * 3.4, zs - 4.1, 0.8, 0.8, 0.2); } };
+  rack(1.2 * T, 20, 27); rack(1.2 * T + 22, 20, 27); rack(6.3 * T, 16, 20); rack(8.9 * T, 15, 27);
+  { const xe = 10 * T, z0 = oz + 1.3 * T;   // east wall: the facility board (four department bars) above a cabinet
+    B.box(C.steelDark, xe - 1.2, 12, z0, 1.2, 17, 40).box(D.screen, xe - 1.6, 13, z0 + 1, 0.4, 15, 38, { skip: "e" });
+    for (let k = 0; k < 4; k++) B.box(mat(`band${k}`, { base: DEPTS[k].color, amt: 0.04 }), xe - 1.9, 24.6 - k * 3.4, z0 + 3, 0.3, 2, 10 + ((k * 7) % 3) * 8).box(mat("lampCold"), xe - 1.9, 25 - k * 3.4, z0 + 32, 0.3, 1.2, 3);
+    B.box(C.locker, xe - 3.3, 0, oz + 5.3 * T, 3.3, 22, 2.4 * T).box(C.steelDark, xe - 3.6, 10.6, oz + 5.3 * T + 1, 0.3, 0.8, 2.4 * T - 2).box(mat("lampRed"), xe - 2.6, 26, oz + 5.6 * T, 2, 2.4, 2.4);
+    const s1 = textPlane("관제실", 20, 5, "#e8e6e0"); s1.position.set(xe - 0.4, 33.5, oz + 2.4 * T); s1.rotation.y = -Math.PI / 2; extra.add(s1); }
+  B.box(C.steel, 6.6 * T, H - 6.4, oz + T + 0.3, 4, 1, 7 * T - 0.6).box(C.dark, 6.6 * T + 0.6, H - 5.4, oz + T + 0.3, 1, 1, 7 * T - 0.6).box(C.dark, 6.6 * T + 2.2, H - 5.4, oz + T + 0.3, 1, 1, 7 * T - 0.6);
+  for (const [x, z, l] of [[6.7 * T, oz + 2.2 * T, 5], [6.8 * T, oz + 6.6 * T, 8], [2.6 * T, oz + 7.2 * T, 6]]) B.box(C.dark, x, H - 5.4 - l, z, 0.6, l, 0.6);
+  B.box(C.hazard, 1.5 * T, 0, zc + 3.6, 6 * T, 0.2, 5.4, { skip: "b" });
+  { const cx = 5.5 * T, cz = oz + 5 * T; B.box(band, cx - 34, 0, cz - 22, 68, 0.14, 1.2, { skip: "b" }).box(band, cx - 34, 0, cz + 20.8, 68, 0.14, 1.2, { skip: "b" }).box(band, cx - 34, 0, cz - 20.8, 1.2, 0.14, 41.6, { skip: "b" }).box(band, cx + 32.8, 0, cz - 20.8, 1.2, 0.14, 41.6, { skip: "b" })
+      .box(D.trim, cx - 9, 0, cz - 9, 18, 0.1, 18, { skip: "b" }).box(band, cx - 6, 0, cz - 1, 12, 0.16, 2, { skip: "b" }).box(band, cx - 1, 0, cz - 6, 2, 0.16, 12, { skip: "b" }); }
+  // ---- 휴게실: lockers, a first-aid cabinet, a notice board, a counter and a water cooler, a second bench, posters, a rug
+  { const xw = 11 * T, zn = oz + T, xe2 = 20 * T;
+    for (let i = 0; i < 3; i++) B.box(C.locker, xw, 0, oz + 1.3 * T + i * 13, 3.3, 25, 12.4).box(C.steelDark, xw + 3.3, 13, oz + 1.3 * T + i * 13 + 9.4, 0.4, 3, 0.9).box(C.dark, xw + 3.3, 20.5, oz + 1.3 * T + i * 13 + 2.5, 0.3, 2.2, 7.4);
+    const fa = mat("r_white", { base: "#e8e6e0", amt: 0.03 }); B.box(fa, xw, 12, oz + 5.6 * T, 2.4, 10, 12).box(C.red, xw + 2.4, 15.6, oz + 5.6 * T + 5, 0.3, 5, 2).box(C.red, xw + 2.4, 17.1, oz + 5.6 * T + 3.5, 0.3, 2, 5);
+    B.box(C.wood, 12 * T - 1, 13, zn + 0.3, 3 * T + 2, 14, 0.8).box(mat("r_cork", { base: "#9a7a52", pat: "cloth", amt: 0.08 }), 12 * T, 14, zn + 1.1, 3 * T, 12, 0.3);
+    const paper = [fa, mat("r_paperY", { base: "#e8d88a" }), fa, mat("r_paperB", { base: "#9ac8e0" }), mat("r_paperR", { base: "#e09a8a" }), fa];
+    paper.forEach((p, i) => B.box(p, 12 * T + 2 + (i % 3) * 15, 15 + Math.floor(i / 3) * 5.6 + (i % 2), zn + 1.4, 9 - (i % 2) * 3, 4.2, 0.2));
+    const s2 = textPlane("휴게실", 20, 5, "#e8e6e0"); s2.position.set(13.5 * T, 32.5, zn + 0.5); extra.add(s2);
+    const s3 = textPlane("재생로", 14, 4, "#50f0a0"); s3.position.set(REGEN_POS(f).x - 18, 20, zn + 0.5); extra.add(s3);
+    // south wall: a counter under the monitor (cups, a kettle), then past the door a water cooler and a bench
+    B.box(C.steelDark, 11.3 * T, 0, zs - 3.4, 3.4 * T, 8.6, 3.4).box(C.wood, 11.3 * T - 0.3, 8.6, zs - 3.7, 3.4 * T + 0.6, 0.8, 3.7).box(C.dark, 11.3 * T + 2, 1.4, zs - 3.7, 3.4 * T - 4, 5.6, 0.3);
+    for (let i = 0; i < 4; i++) B.box(i % 2 ? fa : band, 11.6 * T + i * 6, 9.4, zs - 2.6, 1.8, 2, 1.8); B.box(C.steel, 14 * T, 9.4, zs - 3, 3, 3.6, 2.6).box(C.dark, 14 * T + 0.8, 13, zs - 2.4, 1.4, 0.8, 1.4);
+    B.box(fa, 16.6 * T, 0, zs - 3.4, 7, 15, 3.4).box(mat("r_water", { base: "#6ab8e8", emissive: true, alpha: 0.8 }), 16.6 * T + 0.8, 15, zs - 3.1, 5.4, 8, 2.8).box(mat("lampCold"), 16.6 * T + 1.2, 10, zs - 3.6, 1.2, 1.2, 0.2).box(C.red, 16.6 * T + 4.4, 10, zs - 3.6, 1.2, 1.2, 0.2);
+    B.box(C.wood, 17.5 * T, 6, zs - 3.4, 2.3 * T, 1.4, 3.4).box(C.steelDark, 17.5 * T + 2, 0, zs - 2.8, 2, 6, 2.2).box(C.steelDark, 19.8 * T - 4, 0, zs - 2.8, 2, 6, 2.2);
+    // east wall: two framed posters
+    [[oz + 1.5 * T, 0], [oz + 3.2 * T, 1]].forEach(([z, k]) => B.box(C.steelDark, xe2 - 0.6, 11, z, 0.6, 16, 18).box(k ? mat("r_paperB", { base: "#9ac8e0" }) : fa, xe2 - 0.9, 12, z + 1, 0.3, 14, 16).box(band, xe2 - 1.1, k ? 20 : 13.4, z + 3, 0.2, k ? 4 : 3, 12).box(C.dark, xe2 - 1.1, k ? 14 : 19, z + 3, 0.2, k ? 3.6 : 5, k ? 8 : 12));
+    // a rug with a border, and a ring of small ceiling lights
+    const cx = 15.5 * T, cz = oz + 4.7 * T; B.box(band, cx - 40, 0, cz - 24, 80, 0.15, 1.4, { skip: "b" }).box(band, cx - 40, 0, cz + 22.6, 80, 0.15, 1.4, { skip: "b" }).box(band, cx - 40, 0, cz - 22.6, 1.4, 0.15, 45.2, { skip: "b" }).box(band, cx + 38.6, 0, cz - 22.6, 1.4, 0.15, 45.2, { skip: "b" });
+    B.box(C.steelDark, cx - 22, H - 6, cz - 15, 44, 1, 1.6).box(C.steelDark, cx - 22, H - 6, cz + 13.4, 44, 1, 1.6).box(C.steelDark, cx - 22, H - 6, cz - 15, 1.6, 1, 30).box(C.steelDark, cx + 20.4, H - 6, cz - 15, 1.6, 1, 30).box(D.lamp, cx - 20, H - 6.3, cz - 14.6, 40, 0.3, 0.8, { skip: "t" }).box(D.lamp, cx - 20, H - 6.3, cz + 13.8, 40, 0.3, 0.8, { skip: "t" });
+    for (const [x, z] of [[cx - 21, cz - 14], [cx + 20.6, cz - 14], [cx - 21, cz + 14], [cx + 20.6, cz + 14]]) B.box(C.steelDark, x, H - 5, z, 0.6, 5, 0.6);
+  }
   // floor guide lines along the corridor in the department's colour
   B.box(band, T, 0, zN + 6, (MAP_W - 2) * T, 0.16, 1.1, { skip: "b" }).box(band, T, 0, zS - 7.1, (MAP_W - 2) * T, 0.16, 1.1, { skip: "b" });
   // ---- containment units: door frames, hazard sills, plate, chains, cold lamp, camera, console post outside
