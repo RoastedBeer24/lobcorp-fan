@@ -27,7 +27,8 @@ export function textPlane(text, w, h, color = "#f0b429", bg = "#14141a", px = 8)
 
 /** returns { group, lamps: [{x,y,z,color}], doors: {slotIndex: {L, R, x0}}, signs: {slotIndex: plane}, warn: {slotIndex: mesh} } */
 export function buildFloor(f) {
-  const B = new Batch(), D = deptMats(f), C = COMMON(), r0 = f * FLOOR_H, oz = r0 * T, H = WALL_H, lamps = [], extra = new THREE.Group();
+  const B = new Batch(); B.sep = true;   // faces that would share a plane are nudged apart (kit.Batch): no flicker where props meet
+  const D = deptMats(f), C = COMMON(), r0 = f * FLOOR_H, oz = r0 * T, H = WALL_H, lamps = [], extra = new THREE.Group();
   const at = (tx, ty) => MAP[r0 + ty]?.[tx];
   const isUnit = (tx, ty) => at(tx, ty) === "c" || at(tx, ty) === "D";
   // ---- floors (runs of the same kind along a row) and one ceiling
@@ -49,7 +50,10 @@ export function buildFloor(f) {
     if (unitSide) B.box(C.unitWall, x, 0, z, T, H, T, { skip });
     else { B.box(D.base, x, 0, z, T, 10, T, { skip }).box(D.wall, x, 10, z, T, 22, T, { skip }).box(D.trim, x, 32, z, T, H - 32, T, { skip }); }
     // a shallow rib on every other wall tile gives the long walls some relief (0.7 proud: under every wall prop)
-    if (!unitSide && (tx + ty) % 2 === 0) for (const [dx, dy, s] of open) { if (isUnit(tx + dx, ty + dy)) continue; const e = 0.7;
+    const elev = ELEVATORS.some((e) => e.floor === f && tx === (e.side ? MAP_W - 1 : 0) && ty >= 10 && ty <= 11);   // the lift doors own their stretch of wall: no rib behind them
+    if (!unitSide && !elev && (tx + ty) % 2 === 0) for (const [dx, dy, s] of open) { if (isUnit(tx + dx, ty + dy)) continue; const e = 0.7;
+      // not on the tile beside an opening: door frames, signs and consoles stand there
+      if (s === "n" || s === "s" ? !solid(at(tx - 1, ty)) || !solid(at(tx + 1, ty)) : !solid(at(tx, ty - 1)) || !solid(at(tx, ty + 1))) continue;
       if (s === "n") B.box(D.trim, x + 6.5, 0, z - e, 3, 33, e, { skip: "bs" }); if (s === "s") B.box(D.trim, x + 6.5, 0, z + T, 3, 33, e, { skip: "bn" });
       if (s === "w") B.box(D.trim, x - e, 0, z + 6.5, e, 33, 3, { skip: "be" }); if (s === "e") B.box(D.trim, x + T, 0, z + 6.5, e, 33, 3, { skip: "bw" }); }
     // a mixed tile (corridor on one side, unit on the other): line the unit face
@@ -172,7 +176,7 @@ export function buildFloor(f) {
     const sg = textPlane("", 26, 5.4); sg.position.set(sl.door.x, 34.6, zf + out * 3.3); B.box(C.steelDark, sl.door.x - 14.5, 31.2, sl.top ? dz + T : dz - 4, 29, 7, 4);   // a housing over the pipes, so the sign is never hidden
     if (!sl.top) sg.rotation.y = Math.PI; extra.add(sg); signs[i] = sg;
     // sliding door panels (animated): each with a porthole and a coloured band
-    const mk = (side) => { const b = new Batch(), w = T / 2; const L = side < 0, gl = mat("doorGlass", { base: "#a8e8d8", emissive: true, alpha: 0.14 });
+    const mk = (side) => { const b = new Batch(), w = T / 2; b.sep = true; const L = side < 0, gl = mat("doorGlass", { base: "#a8e8d8", emissive: true, alpha: 0.14 });
       // each leaf is a frame around half of the observation window (y 14.5..24.5, open toward the seam), glazed
       b.box(C.door, 0, 0, -1.2, w, 14.5, 2.4).box(C.door, 0, 24.5, -1.2, w, 5.5, 2.4).box(C.door, L ? 0 : w - 1.8, 14.5, -1.2, 1.8, 10, 2.4).box(mat(`band${f}`, { base: DEPTS[f].color, amt: 0.04 }), 0, 9, -1.5, w, 2.4, 3)
         .box(C.steelDark, L ? 1.4 : 0, 14, -1.5, w - 1.4, 0.7, 3).box(C.steelDark, L ? 1.4 : 0, 24.3, -1.5, w - 1.4, 0.7, 3).box(C.steelDark, L ? 1.4 : w - 2.1, 14.7, -1.5, 0.7, 9.6, 3).box(gl, L ? 2.1 : 0, 14.7, -0.2, w - 2.1, 9.6, 0.4); const g = b.build(); g.position.set(side < 0 ? dx : dx + w, 0, dz + T / 2); extra.add(g); return g; };

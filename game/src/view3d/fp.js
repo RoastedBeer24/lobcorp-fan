@@ -9,10 +9,12 @@ import * as THREE from "three";
 import { weaponModel, suitOf, setWeaponStage } from "./kit.js";
 import { MOVESETS } from "../game/rules.js";
 
-const PI = Math.PI, IDLE = [[4.8, -6, -9.4], [-0.35, 0.3, -0.25]], GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
+const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = { penitence: 1.5 }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
 // guns: carried low at the right hip pointing a little inward; the right button brings the sights up to the eye (AIM).
 // Reloading and 소다's can are acted out by the left hand (LH: where it is, in view space) with a prop in it.
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], sm = (u, a, b) => { const k = Math.max(0, Math.min(1, (u - a) / (b - a))); return k * k * (3 - 2 * k); };
+// The ready pose (IDLE) is the reference's: the weapon low at the side, head toward the floor ahead — the ornament is
+// never held up in front of the face.
 // key: [time 0..1, hand position, weapon rotation (x, y, z), ease into this key]. The weapon points up its own +y:
 // rotation x < 0 tips it forward, z > 0 tips it left. Idle is added at both ends. Hands stay 8.5 or more in front of
 // the eye (nearer, they swell to fill the screen), and a blade in mid-swing is kept at an angle, never end-on.
@@ -69,7 +71,7 @@ export class FpRig {
   setWeapon(id, e) {
     if (this.weapon) this.rig.remove(this.weapon);
     this.ms = MOVESETS[id] || MOVESETS.baton; this.gun = !!this.ms.ammo; const sc = this.gun ? GUN_SCALE : SCALE;
-    const w = this.weapon = weaponModel(id); w.scale.setScalar(sc); this.rig.add(w); this.wid = id;
+    const wm = (this.wm = weaponModel(id)), w = (this.weapon = new THREE.Group()); w.add(wm); this.roll = 0; w.scale.setScalar(sc); this.rig.add(w); this.wid = id;
     w.updateMatrixWorld(true); this.tipLen = new THREE.Box3().setFromObject(w).max.y / sc; this.two = id === "regret" || id === "daredevil";
     if (this.gun) { w.add(this.flash); this.flash.position.set(MUZZLE[0], MUZZLE[1] + 0.3, MUZZLE[2] + 0.6); } else this.flash.removeFromParent();
     const S = suitOf(e || {}); this.armR.material.color.set(S.coat); this.armL.material.color.set(S.coat); const skin = e?.look?.skin || "#f2ccb0"; this.handR.material.color.set(skin); this.handL.material.color.set(skin);
@@ -84,7 +86,7 @@ export class FpRig {
   update(time, dt, moving, t) {
     const s = this.v.s, e = s.G?.employee, id = e?.weapon || "baton", sig = id + (e?.suit || "") + (e?.look?.skin || "#f2ccb0");
     if (this.sig !== sig) this.setWeapon(id, e);
-    setWeaponStage(this.weapon, s.stageOf && s.G ? s.stageOf("me") : 0);
+    setWeaponStage(this.wm, s.stageOf && s.G ? s.stageOf("me") : 0);
     const show = s.started && !s.state.dead && (!s.state.working || s.workAct?.cur?.workId === "repression"); this.rig.visible = show; if (!show) { this.trail.geometry.setDrawRange(0, 0); this.samples.length = 0; return; }
     const idle = this.gun ? GUN : IDLE, cs = s._cs || {}, sw = s.swing, sk = s.skillAnim && time - s.skillAnim.start < (SKILL_MS[s.skillAnim.id] || 500) ? s.skillAnim : null, o = this.off;
     // a landed hit holds the pose for a few frames
@@ -129,6 +131,7 @@ export class FpRig {
       }
     }
     if (recoil) { const r = recoil * recoil; this.P[1] += 1 * r; this.P[2] += 1.7 * r; this.R[0] -= 0.42 * r; }
+    { const want = cur || sk || s.heavy || this.gun || time < (cs.stanceUntil || 0) ? 0 : ROLL[this.wid] || 0; this.roll += (want - this.roll) * Math.min(1, dt * 12); this.wm.rotation.y = this.roll; }
     const sway = moving ? Math.sin(t * 9) : 0, breathe = Math.sin(t * 1.7) * 0.08;
     const w = this.weapon; w.position.set(this.P[0] + sway * 0.18, this.P[1] + Math.abs(sway) * 0.22 + breathe, this.P[2]); w.rotation.set(this.R[0], this.R[1], this.R[2]);
     { if (sw && sw.anim === "shot" && sw !== this._shotSw) this.shotAt = sw.start;   // the rig keeps the shot's time itself: the scene forgets a shot before its flash is over
