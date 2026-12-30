@@ -54,7 +54,7 @@ export class View3D {
     this.floors = {}; this.curFloor = -1; this.yaw = 0; this.pitch = 0; this.locked = false;
     this.ents = new Map(); this.brs = new Map(); this.abnos = {}; this.bubbles = new Map(); this.fxs = []; this.texts = []; this.zones = new Map(); this.corpses = [];
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
-    this.tex = new THREE.TextureLoader(); this.fxBase = {}; this.hp = null; this.hurt = 0;
+    this.tex = new THREE.TextureLoader(); this.fxBase = {}; this.preloadFx(); this.hp = null; this.hurt = 0;
     this.bindInput(); this.buildMinimap(); this.fp = new FpRig(this);
     new ResizeObserver(() => this.resize()).observe(cv); this.resize();
     s.events.on("postupdate", (t, d) => this.update(t, d));
@@ -102,14 +102,19 @@ export class View3D {
       if (o.a) { const d = Math.max(3, m.position.distanceTo(this.cam.position)), hh = o.a * 1.45 * d, sg = Math.sign(m.scale.x) || 1; m.scale.set((fw / fh) * hh * sg, hh, 1); }
       if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar" || name === "stage" || name === "splash" || name === "muzzle") { m.material.blending = THREE.AdditiveBlending; m.material.depthTest = name === "pillar"; }
       if (name === "hit" || name === "devour" || name === "sink" || name === "bleed" || name === "parry") m.material.depthTest = false; }   // on the body's surface, never lost inside the model
-    m.renderOrder = 5; this.dyn.add(m); this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
+    // my own blow's effects go on the camera's layer, in front of my weapon (the weapon is always drawn over the world)
+    if (o.a && !flat) { this.cam.updateMatrixWorld(); this.cam.worldToLocal(m.position); m.material.depthTest = false; m.renderOrder = 12; this.cam.add(m); }
+    else { m.renderOrder = 5; this.dyn.add(m); }
+    this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
   }
+  // every effect sheet loaded ahead: an effect's first frames are its point (a parry's flash), a sheet still loading loses them
+  preloadFx() { for (const name of Object.keys(FXDEF)) for (const v of FX_VARIANTS[name] || [null]) { const key = v ? `fx_${name}_${v}` : `fx_${name}`; this.fxBase[key] ||= this.tex.load(`assets/fx/${key}.png`); } }
   // an effect that is mine (SELF_FX): played in front of the camera, low in the middle of the view, in the effect's colour
   fxCam(name, o = {}) {
     const def = FXDEF[name]; if (!def) return; const [frames, fw, fh] = def, key = `fx_${name}`;
     const base = (this.fxBase[key] ||= this.tex.load(`assets/fx/${key}.png`)), t = base.clone(); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, blending: name === "shield" || name === "drink" ? THREE.NormalBlending : THREE.AdditiveBlending }));
-    const L = { stage: [0, -2.2, -9, 0.2], shield: [0, -1.2, -9, 0.27], drink: [-0.4, -2.6, -8.5, 0.16], parry: [0.6, -1.2, -9.5, 0.2] }[name] || [0, -2, -9, 0.2];
+    const L = { stage: [0, -2, -9, 0.27], shield: [0, -1.2, -9, 0.27], drink: [-0.4, -2.6, -8.5, 0.16], parry: [0.6, -1.2, -9.5, 0.2] }[name] || [0, -2, -9, 0.2];
     m.scale.set(fw * L[3], fh * L[3], 1); m.position.set(L[0], L[1], L[2]); if (o.c != null) m.material.color.set(o.c); m.renderOrder = 12; this.cam.add(m); this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
   }
   // a short wash of colour over the picture (big hits, stage-ups, skills)
@@ -188,7 +193,7 @@ export class View3D {
     this.syncPeople(t, dt, f); this.syncBreachers(t, dt, f, time); this.syncBubbles(); this.syncZones(f, t); this.syncCorpses(f);
     // effects and floating texts
     for (let i = this.fxs.length - 1; i >= 0; i--) {
-      const x = this.fxs[i], img = x.base.image; x.age += dt; if (!img?.width) continue;
+      const x = this.fxs[i], img = x.base.image; if (!img?.width) continue; x.age += dt;
       if (!x.up) { x.t.needsUpdate = true; x.up = true; }
       const fr = Math.floor(x.age * 30); if (fr >= x.frames) { x.m.removeFromParent(); x.m.material.dispose(); x.t.dispose(); this.fxs.splice(i, 1); continue; }
       const cols = Math.floor(img.width / x.fw), rows = Math.ceil(x.frames / cols); x.t.repeat.set(1 / cols, 1 / rows); x.t.offset.set((fr % cols) / cols, 1 - (Math.floor(fr / cols) + 1) / rows);
