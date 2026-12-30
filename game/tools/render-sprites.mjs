@@ -9,6 +9,8 @@ const JOBS = [
   // portraits of the abnormalities (terminal, extraction, lists)
   A("one_sin_portrait", 48, 44, "one_sin"), A("spider_bud_portrait", 40, 52, "spider_bud"), A("armor_portrait", 44, 50, "armor"), A("heart_portrait", 40, 44, "heart", { part: "heart" }), A("murderer_portrait", 44, 50, "murderer", { yaw: MY }),
   A("old_faith_portrait", 34, 47, "old_faith"), A("wellcheers_portrait", 46, 43, "wellcheers"), A("fairy_festival_portrait", 42, 45, "fairy_festival", { part: "body" }), A("abno_176mhz_portrait", 48, 48, "mhz176"),
+  // E.G.O gifts
+  ...["penitence", "redeyes", "regret", "wingbeat", "soda", "noise"].map((id) => ({ file: `gift_${id}`, w: 36, h: 28, kind: "gift", id, yaw: id === "penitence" ? 0 : 0.35 })),
   // weapons (cards, lists)
   W("wi_baton", 20, 48, "baton", { yaw: Math.PI / 2 }), W("wi_penitence", 24, 48, "penitence"), W("wi_redeyes", 24, 48, "redeyes"), W("wi_regret", 28, 48, "regret"), W("wi_daredevil", 16, 48, "daredevil", { yaw: Math.PI / 2 }), W("wi_wingbeat", 26, 48, "wingbeat"), W("wi_soda", 44, 36, "soda", { yaw: -Math.PI / 2 }),
 ];
@@ -17,7 +19,7 @@ const page = await b.newPage(); await page.goto(process.env.URL || "http://local
 await page.waitForFunction(() => window.__game?.scene?.keys?.facility?.ui); await page.evaluate(() => import(document.querySelector('link[rel="modulepreload"][href*="view"]')?.href || "").catch(() => {}));
 await page.evaluate(async () => { const s = window.__game.scene.keys.facility; for (let i = 0; i < 100 && !window.__view3d; i++) await new Promise((r) => setTimeout(r, 100)); if (!window.__view3d) throw new Error("3D view not loaded (open with ?view=3d)"); s.view3d.active = false; });
 const res = await page.evaluate((JOBS) => {
-  const { THREE, ABNO3D, weaponModel, murdererModel, poseMurderer } = window.__view3d;
+  const { THREE, ABNO3D, weaponModel, giftModel, murdererModel, poseMurderer } = window.__view3d;
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true }); r.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(); scene.add(new THREE.AmbientLight(0xffffff, 2.3)); const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(-1, 2, 3); scene.add(dl);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500), box = new THREE.Box3(), tmp = new THREE.Box3();
@@ -36,6 +38,7 @@ const res = await page.evaluate((JOBS) => {
     const holder = new THREE.Group(); scene.add(holder); let obj, pose;
     if (J.kind === "abno") { const def = ABNO3D[J.id]; obj = def.make(); pose = (i) => { const t = J.anim === "time" ? i / 12 : J.anim === "fairy" ? i * (Math.PI * 2 / 14 / 6) : 0.4; def.pose(obj, t, null, null); if (J.anim === "fairy") { const P = obj.userData.parts; P.body.position.y = 20 + Math.sin((i / J.frames) * Math.PI * 2); P.orbit.position.y = 20; P.orbit.rotation.y = (i / J.frames) * Math.PI * 2 / 3; } }; }
     else if (J.kind === "weapon") { obj = weaponModel(J.id); pose = () => {}; }
+    else if (J.kind === "gift") { obj = giftModel(J.id); obj.rotation.x = J.id === "penitence" ? 0.6 : 0; pose = () => {}; }
     else { obj = murdererModel(false); pose = (i) => { const [ph, k, t] = J.phases[i]; if (ph === "defeat") { poseMurderer(obj, 0, "stagger", 0); const P = obj.userData.parts; P.torso.rotation.set(0.3 + k * 1.15, 0, 0); P.head.rotation.set(0.3 + k * 0.5, 0, 0); } else poseMurderer(obj, t ?? 0.3, ph, k); }; }
     obj.traverse((m) => { if (m.userData.glow) m.visible = false; });
     let shown = obj; if (J.part) { shown = obj.userData.parts[J.part]; }

@@ -78,7 +78,7 @@ export class Work {
     if (me) await this.workAct.intro(900);
     else { this.net.send(who.peer, { t: "intro" }); await new Promise((r) => this.time.delayedCall(900, r)); }
     let lastPhrase = "";
-    const subj = `assets/${D.portrait || D.sprite}.png`;   
+    const subj = `assets/${D.portrait}.png`;   
     for (let i = 0; i < max; i++) {
       if (!live()) { interrupted = true; break; }
       let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;

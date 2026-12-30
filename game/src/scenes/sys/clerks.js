@@ -54,6 +54,7 @@ export class Clerks {
     const f = br.x >= c.x ? 1 : -1, mx = c.x + f * 6, my = c.y - 8, hit = Math.random() < G.acc;
     this.playFx("shot", mx, my, { flip: f < 0, depth: c.y + 1 });
     const tx = br.x - f * 3 + (hit ? 0 : (Math.random() - 0.5) * 10), ty = br.y - (hit ? 10 : 14 + Math.random() * 6);
+    this.fx3("tracer", mx, c.y, { x2: Math.round(tx), y2: Math.round(br.y + (hit ? 0 : (Math.random() - 0.5) * 16)), c: 0xffe08a });   // the shot's streak
     if (!hit) return;
     this.playFx("hit", tx, ty, { v: "RED", flip: f < 0 });
     br.hit(G.dmg[0] + Math.floor(Math.random() * (G.dmg[1] - G.dmg[0] + 1)), "RED", c);

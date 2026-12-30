@@ -36,8 +36,8 @@ export class Moves {
     this.time.delayedCall(h.wind, () => {
       this.heavy = null; if (!this.canAct()) return;
       if (h.burst) { const n = this.ammoOf("me").ammo; for (let i = 0; i < n; i++) this.time.delayedCall(i * 95, () => { if (this.canAct() && this.takeRound()) { this.shotFx(); this.doMove("c0"); } }); return; }
-      const t = this.time.now; this.swing = { start: t, dur: h.hits > 1 ? 520 : 340, dir: this.facing, anim: h.anim, heavy: true }; this.swingN = (this.swingN || 0) + 1; this.lastSwing = t; this.sfx("swing", "sfx", 1);
-      for (let i = 0; i < (h.hits || 1); i++) this.time.delayedCall(90 + i * 200, () => this.canAct() && this.doMove("heavy"));
+      const t = this.time.now; this.swing = { start: t - (h.hits > 1 ? 80 : 150), dur: h.hits > 1 ? 720 : 520, dir: this.facing, anim: h.anim, heavy: true };   // the wind-up was the gather: the track starts part-way in this.swingN = (this.swingN || 0) + 1; this.lastSwing = t; this.sfx("swing", "sfx", 1);
+      for (let i = 0; i < (h.hits || 1); i++) this.time.delayedCall((h.hits > 1 ? 150 : 95) + i * 190, () => this.canAct() && this.doMove("heavy"));
       if (h.pillar) { const d = this.fpDir?.() || { x: this.facing, y: 0 }; this.time.delayedCall(260, () => this.lightPillar("me", this.player.x + d.x * 18, this.player.y + d.y * 18, 1)); }
       if (h.shake && this.view3d) this.view3d.kick = 1;
     });
@@ -51,13 +51,13 @@ export class Moves {
       if (mul >= 2) for (const o of this.everyone()) if (Math.hypot(o.x - x, o.y - y) < 20) (o.isPlayer ? this.heal(0, 8) : o.heal?.(0, 8)); });
   }
   // an effect only the 3D view draws (pillar, burst, guard …); mirrored to guests
-  fx3(kind, x, y, o = {}) { (this._fx3 ||= []).push({ kind, x, y, at: this.time.now, ...o }); if (this.net?.role === "host") this.net.broadcast({ t: "fx3", k: kind, x: Math.round(x), y: Math.round(y) }); }
+  fx3(kind, x, y, o = {}) { (this._fx3 ||= []).push({ kind, x, y, at: this.time.now, ...o }); if (this.net?.role === "host") this.net.broadcast({ t: "fx3", k: kind, x: Math.round(x), y: Math.round(y), x2: o.x2, y2: o.y2, c: o.c }); }
   // ---- weapon skill ----
   useSkill(a = "me", dir = null) {
     const me = !a || a === "me", m = this.fighterOf(a), sk = this.moveset(m).skill, c = this.cs(a), now = this.time.now; if (!sk || now < c.skillAt) return false;
     if (me && (!this.canAct() || this.state.working)) return false; if (!me && (!a.alive || a.panic)) return false;
     const sp = me ? m.sp ?? this.G.employee.sp : a.sp; if (sk.sp && sp <= sk.sp) { if (me) this.ui.log("정신력이 부족해 스킬을 쓸 수 없다.", "dim"); return false; }
-    if (me && this.isClient) { c.skillAt = now + sk.cd; this.net?.send("host", { t: "skill", d: this.fpDir?.() || undefined }); return true; }
+    if (me && this.isClient) { c.skillAt = now + sk.cd; this.skillAnim = { id: sk.id, start: now }; this.net?.send("host", { t: "skill", d: this.fpDir?.() || undefined }); return true; }
     const p = me ? this.player : a, self = me ? this.playerTarget() : a, d = dir || (me ? this.fpDir?.() : null) || { x: me ? this.facing : a.facing, y: 0 }, base = weaponDmg(m);
     const front = (br, r) => { const dx = br.x - p.x, dy = br.y - p.y, n = Math.hypot(dx, dy); return n < r && (n < 6 || (dx * d.x + dy * d.y) / n > 0.25); };
     if (sk.id === "can") { const ac = this.ammoOf(a === "me" || !a ? "me" : a); if (!ac || ac.ammo < 4 || ac.reloadUntil) { if (me) this.ui.log("탄창이 모자라다.", "dim"); return false; } ac.ammo -= 4; me ? this.heal(6, 0) : a.heal(6, 0); }
@@ -68,7 +68,7 @@ export class Moves {
     else if (sk.id === "guard") { c.guardUntil = now + 6000; this.fx3("burst", p.x, p.y, { c: 0xb0acc0 }); }
     else if (sk.id === "sheathe") c.stanceUntil = now + 2500;
     else if (sk.id === "bless") { c.blessUntil = now + 6000; c.blessT = now; this.fx3("burst", p.x, p.y, { c: 0x8af8c8 }); }
-    this.sfx("swing", "sfx", 0.6); if (me) this.ui.log(`스킬 — ${sk.name}`, "dim"); else if (this.visibleToMe?.(a)) this.floatTextAt(a.x, a.y - 22, sk.name, "#f0b429");
+    this.sfx("swing", "sfx", 0.6); if (me) { this.skillAnim = { id: sk.id, start: now }; this.ui.log(`스킬 — ${sk.name}`, "dim"); } else if (this.visibleToMe?.(a)) this.floatTextAt(a.x, a.y - 22, sk.name, "#f0b429");
     return true;
   }
   // 납도: struck while the sword is sheathed → the blow is turned and answered at once
@@ -76,7 +76,7 @@ export class Moves {
     const c = o.isPlayer ? this._cs : o._cs; if (!c || this.time.now >= c.stanceUntil) return false;
     c.stanceUntil = 0; const m = o.isPlayer ? this.G.employee : o.m, base = weaponDmg(m), br = this.breachers.filter((b) => b.alive && Math.hypot(b.x - o.x, b.y - o.y) < 40)[0];
     if (br) { br.hit(Math.round(base[1] * 3), WEAPONS[m.weapon || "baton"].type, o); this.fx3("burst", br.x, br.y, { c: 0xd8e4ff }); }
-    if (o.isPlayer) { this.swing = { start: this.time.now, dur: 300, dir: this.facing, anim: "iai", heavy: true }; this.swingN = (this.swingN || 0) + 1; } else { o.swingT = this.time.now; o.swingAnim = "iai"; }
+    if (o.isPlayer) { this.swing = { start: this.time.now - 60, dur: 460, dir: this.facing, anim: "iai", heavy: true }; this.hitAt = this.time.now; this.swingN = (this.swingN || 0) + 1; } else { o.swingT = this.time.now; o.swingAnim = "iai"; }
     this.floatTextAt(o.x, o.y - 22, "발도!", "#d8e4ff"); this.sfx("swing", "sfx", 1);
     return true;
   }

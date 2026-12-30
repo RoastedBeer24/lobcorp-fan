@@ -18,16 +18,16 @@ export const RESULT_KO = { good: "좋음", normal: "보통", bad: "나쁨" };
 export const RISK_LV = { ZAYIN: 1, TETH: 2, HE: 3, WAW: 4, ALEPH: 5 };
 
 export const WEAPONS = {
-  baton:     { name: "제압봉", sprite: "w_baton", risk: "ZAYIN", type: "RED", dmg: [4, 5], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
-  penitence: { name: "참회", sprite: "w_penitence", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {},
+  baton:     { name: "제압봉", risk: "ZAYIN", type: "RED", dmg: [4, 5], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
+  penitence: { name: "참회", risk: "ZAYIN", type: "WHITE", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {},
                special: "공격 시 5% 확률로 정신력 10 회복 (용기 II 이상)", perk: { req: { fortitude: 2 }, onAttack: { chance: 0.05, sp: 10 } } },
-  redeyes:   { name: "적안", sprite: "w_redeyes", risk: "TETH", type: "RED", dmg: [7, 9], speed: "보통", range: "보통", kind: "둔기", baseCd: 1100, reach: 17, req: {},
+  redeyes:   { name: "적안", risk: "TETH", type: "RED", dmg: [7, 9], speed: "보통", range: "보통", kind: "둔기", baseCd: 1100, reach: 17, req: {},
                special: "용기 II 이상이면 진압 중 이동 속도 +2.5", perk: { req: { fortitude: 2 }, suppressMove: 2.5 } },
-  regret:    { name: "후회", sprite: "w_regret", risk: "TETH", type: "RED", dmg: [12, 18], speed: "느림", range: "김", kind: "망치", baseCd: 1700, reach: 21, req: {} },
-  wingbeat:  { name: "날갯짓", sprite: "w_wingbeat", risk: "ZAYIN", type: "RED", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
-  soda:      { name: "소다", sprite: "w_soda", risk: "ZAYIN", type: "RED", dmg: [1, 2], speed: "빠름", range: "김", kind: "권총", baseCd: 600, reach: 80, req: {} },
-  pistol:    { name: "권총", sprite: "w_pistol", risk: "ZAYIN", type: "RED", dmg: [2, 3], speed: "보통", range: "김", kind: "권총", baseCd: 900, reach: 90, req: {}, clerkOnly: true },
-  daredevil: { name: "필사즉생", sprite: "w_daredevil", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
+  regret:    { name: "후회", risk: "TETH", type: "RED", dmg: [12, 18], speed: "느림", range: "김", kind: "망치", baseCd: 1700, reach: 21, req: {} },
+  wingbeat:  { name: "날갯짓", risk: "ZAYIN", type: "RED", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
+  soda:      { name: "소다", risk: "ZAYIN", type: "RED", dmg: [1, 2], speed: "빠름", range: "김", kind: "권총", baseCd: 600, reach: 80, req: {} },
+  pistol:    { name: "권총", risk: "ZAYIN", type: "RED", dmg: [2, 3], speed: "보통", range: "김", kind: "권총", baseCd: 900, reach: 90, req: {}, clerkOnly: true },
+  daredevil: { name: "필사즉생", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 // combat moves (fan design): a combo of basic attacks, a heavy attack (Alt + attack), a skill (Alt + right button).
 // mul: damage ×, reach: reach ×, side: half-width of the hit, around: hits everything within reach, wind: wind-up ms,

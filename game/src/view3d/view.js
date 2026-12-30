@@ -3,9 +3,10 @@
 // into looking around. World x → x, world y → z, 16 units per tile. Loaded on demand (three.js).
 import * as THREE from "three";
 import { buildFloor, textPlane, WALL_H } from "./world.js";
-import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, lookSig } from "./kit.js";
+import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, giftModel, lookSig } from "./kit.js";
 import { DEPT_PAL } from "./tex.js";
 import { ABNO3D } from "./abnos.js";
+import { FpRig } from "./fp.js";
 import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
 import { MOVESETS, maxHp, maxSp } from "../game/rules.js";
@@ -50,7 +51,7 @@ export class View3D {
     this.ents = new Map(); this.brs = new Map(); this.abnos = {}; this.bubbles = new Map(); this.fxs = []; this.texts = []; this.zones = new Map(); this.corpses = [];
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
     this.tex = new THREE.TextureLoader(); this.fxBase = {}; this.hp = null; this.hurt = 0;
-    this.bindInput(); this.buildMinimap();
+    this.bindInput(); this.buildMinimap(); this.fp = new FpRig(this);
     new ResizeObserver(() => this.resize()).observe(cv); this.resize();
     s.events.on("postupdate", (t, d) => this.update(t, d));
     s.fpDir = () => (this.active ? { x: -Math.sin(this.yaw), y: -Math.cos(this.yaw) } : null);
@@ -136,11 +137,12 @@ export class View3D {
     void working;
     const moving = p.body && (Math.abs(p.body.velocity.x) + Math.abs(p.body.velocity.y) > 5), bob = moving && !s.state.dead ? Math.abs(Math.sin(t * 9)) * 0.5 : 0;
     this.deadK = (this.deadK || 0) + ((s.state.dead ? 1 : 0) - (this.deadK || 0)) * Math.min(1, dt * 3);
-    this.cam.position.set(p.x, EYE + bob - this.deadK * 15, p.y);
+    const O = this.fp.off;
+    this.cam.position.set(p.x, EYE + bob + O.y - this.deadK * 15, p.y);
     this.kick = Math.max(0, (this.kick || 0) - dt * 4);
     const shake = (s.state.panic ? Math.sin(t * 23) * 0.03 : 0) + Math.sin(t * 60) * 0.05 * this.kick;
-    this.cam.rotation.set(this.pitch * (1 - this.deadK) - this.deadK * 0.9 + shake, this.yaw + shake, this.deadK * 0.5, "YXZ");
-    this.cam.fov += ((s.dash && time < s.dash.until ? 84 : 72) - this.cam.fov) * Math.min(1, dt * 10); this.cam.updateProjectionMatrix();
+    this.cam.rotation.set(this.pitch * (1 - this.deadK) - this.deadK * 0.9 + shake + O.pitch, this.yaw + shake + O.yaw, this.deadK * 0.5 + O.roll, "YXZ");
+    this.cam.fov += ((s.dash && time < s.dash.until ? 84 : 72) + O.fov - this.cam.fov) * Math.min(1, dt * 14); this.cam.updateProjectionMatrix();
     if (e) { if (this.hp != null && e.hp < this.hp - 0.01) this.hurt = 1; this.hp = e.hp; } this.hurt = Math.max(0, this.hurt - dt * 2);
     // lights: the nearest lamps of this floor take the light pool
     const near = F.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.z - p.y) })).sort((a, b) => a.d - b.d).slice(0, this.lights.length);
@@ -157,6 +159,9 @@ export class View3D {
       const w = u.workInfo;
       F.signs[i].userData.set(!D ? "비어 있음" : u.breach ? `${D.code} 탈출!` : u.melt ? `${D.code} 폭주 ${Math.ceil(((typeof u.melt === "object" ? u.melt.left : +u.melt) || 0) / 1000)}초` : w ? `${D.code} PE ${w.pe} NE ${w.ne}/${w.max}` : D.code, !D ? "#6a6c7c" : u.breach || u.melt ? "#ff5040" : w ? "#4fd17a" : "#f0b429");
       this.syncAbno(i, u, sl, t);
+      const hot = D && !!u.melt; let mf = (this.meltFx ||= {})[i];
+      if (hot && !mf) { mf = this.meltFx[i] = new THREE.Mesh(new THREE.PlaneGeometry(sl.rect.x2 - sl.rect.x1 - 2, 7 * T - 2), new THREE.MeshBasicMaterial({ color: 0xff2818, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); mf.rotation.x = -Math.PI / 2; mf.position.set((sl.rect.x1 + sl.rect.x2) / 2, 0.5, sl.abno.y + (sl.top ? 12 : -12)); mf.renderOrder = 3; this.dyn.add(mf); }
+      if (mf) { mf.visible = hot; if (hot) mf.material.opacity = Math.random() < 0.06 ? 0.5 : 0.2 + 0.12 * Math.sin(t * 7); }
     }
     for (const k of Object.keys(this.abnos)) if (Math.floor(k / UNITS_PER_FLOOR) !== f) this.abnos[k].o.visible = false;
     this.syncPeople(t, dt, f); this.syncBreachers(t, dt, f, time); this.syncBubbles(); this.syncZones(f, t); this.syncCorpses(f);
@@ -168,7 +173,7 @@ export class View3D {
       const cols = Math.floor(img.width / x.fw), rows = Math.ceil(x.frames / cols); x.t.repeat.set(1 / cols, 1 / rows); x.t.offset.set((fr % cols) / cols, 1 - (Math.floor(fr / cols) + 1) / rows);
     }
     for (let i = this.texts.length - 1; i >= 0; i--) { const x = this.texts[i]; x.age += dt; x.m.position.y += dt * 9; x.m.material.opacity = Math.max(0, 1 - x.age / 0.9); if (x.age > 0.9) { this.dyn.remove(x.m); x.m.material.map.dispose(); x.m.material.dispose(); this.texts.splice(i, 1); } }
-    this.syncHand(time, moving, t);
+    this.fp.update(time, dt, moving, t);
     if (time > (this._miniT || 0)) { this._miniT = time + 150; this.drawMinimap(f); }
     this.cross.style.display = s.started && !s.ui.modalOpen ? "block" : "none"; this.mini.style.display = s.started ? "block" : "none";
     // render with the post pass
@@ -205,51 +210,23 @@ export class View3D {
     c.tag.userData.set(u?.data ? `${u.data.code}${u.breach ? " 탈출" : ""}` : "— 비어 있음 —", u?.breach ? "#ff5040" : "#58f090");
     const back = sl.top ? sl.rect.y1 + T + 3 : sl.rect.y2 - T - 3, cam = this.cctvCam;   // high on the wall behind the door, looking down the room
     cam.position.set(sl.abno.x + 44, 37, sl.top ? sl.rect.y2 - 2 * T - 4 : sl.rect.y1 + 2 * T + 4); cam.lookAt(sl.abno.x, 13, (sl.abno.y + back) / 2);
-    const hi = this.hemi.intensity, hv = this.hand?.visible; this.hemi.intensity = 2.6; if (this.hand) this.hand.visible = false; const fog = this.scene.fog; this.scene.fog = null;
+    const hi = this.hemi.intensity, hv = this.fp.rig.visible; this.hemi.intensity = 2.6; this.fp.rig.visible = false; const fog = this.scene.fog; this.scene.fog = null;
     c.scr.visible = false;   // a screen never films itself
     this.r.setRenderTarget(c.rt); this.r.render(this.scene, cam); this.r.setRenderTarget(null); c.scr.visible = true;
-    this.hemi.intensity = hi; if (this.hand) this.hand.visible = hv; this.scene.fog = fog;
-  }
-  // a crescent in front of the camera, tilted the way the weapon travelled
-  arc(color, anim, heavy) {
-    const g = new THREE.RingGeometry(heavy ? 7 : 6, heavy ? 10.5 : 8.4, 20, 1, -0.9, anim === "spin" ? Math.PI * 2 : 1.8), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    const tilt = { diagR: [0, 0, 0.9], diagL: [0, 0, 2.3], overhead: [0, 1.35, 1.57], rise: [0, 1.35, -1.57], thrust: [1.3, 0, 0], sweepR: [-1.25, 0, 0.2], sweepL: [-1.25, 0, 2.6], spin: [-1.35, 0, 0], iai: [-1.1, 0, 0.5], flick: [0, 0, 1.2] }[anim] || [0, 0, 0.9];
-    m.rotation.set(...tilt); m.position.set(0.5, -2.5, -13); m.renderOrder = 10; this.cam.add(m); (this.arcs ||= []).push({ m, age: 0, life: heavy ? 0.32 : 0.2 });
+    this.hemi.intensity = hi; this.fp.rig.visible = hv; this.scene.fog = fog;
   }
   // effects of skills and heavy moves in the world: a pillar of light, a burst
   syncFx3(time) {
     const s = this.s, q = s._fx3; if (q?.length) { for (const f of q.splice(0)) {
       const col = f.kind === "pillar" ? 0xffe080 : f.c || 0xe8e6e0, mk = (geo, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      if (f.kind === "tracer") { const dx = f.x2 - f.x, dz = f.y2 - f.y, L = Math.hypot(dx, dz) || 1, m = mk(new THREE.BoxGeometry(0.35, 0.35, L), 0.95); m.position.set(f.x + dx / 2, 15.5, f.y + dz / 2); m.rotation.y = Math.atan2(dx, dz); this.dyn.add(m); (this.fx3s ||= []).push({ g: m, at: time, life: 110, kind: "tracer" }); continue; }
       const g = new THREE.Group(); if (f.kind === "pillar") { const b = mk(new THREE.CylinderGeometry(7, 7, WALL_H, 10, 1, true), 0.55); b.position.y = WALL_H / 2; g.add(b); const c2 = mk(new THREE.CylinderGeometry(3, 3, WALL_H, 8, 1, true), 0.8); c2.position.y = WALL_H / 2; g.add(c2); }
       else { const b = mk(new THREE.SphereGeometry(8, 8, 6), 0.6); b.position.y = 12; g.add(b); }
       const r = mk(new THREE.RingGeometry(8, 11, 24), 0.7); r.rotation.x = -Math.PI / 2; r.position.y = 0.6; g.add(r);
       g.position.set(f.x, 0, f.y); this.dyn.add(g); (this.fx3s ||= []).push({ g, at: time, life: f.kind === "pillar" ? 700 : 380, kind: f.kind }); } }
     for (let i = (this.fx3s ||= []).length - 1; i >= 0; i--) { const x = this.fx3s[i], k = (time - x.at) / x.life; if (k >= 1) { this.dyn.remove(x.g); x.g.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); this.fx3s.splice(i, 1); continue; }
+      if (x.kind === "tracer") { x.g.material.opacity = 1 - k; continue; }
       x.g.children.forEach((m) => { m.material.opacity = (1 - k) * 0.7; }); if (x.kind !== "pillar") x.g.scale.setScalar(0.6 + k * 1.4); else x.g.scale.set(1 + k * 0.4, 1, 1 + k * 0.4); }
-  }
-  syncHand(time, moving, t) {
-    const s = this.s, id = s.G?.employee?.weapon || "baton";
-    if (this.handId !== id) { if (this.hand) this.cam.remove(this.hand); this.hand = weaponModel(id); this.hand.scale.setScalar(0.42); this.cam.add(this.hand); this.handId = id; }
-    const h = this.hand; h.visible = s.started && !s.state.dead && (!s.state.working || s.workAct?.cur?.workId === "repression");
-    // the move being made decides how the weapon travels (rules.MOVESETS anim); guns are held level and kick
-    const ms = MOVESETS[id] || MOVESETS.baton, gun = !!ms.ammo, cs = s._cs || {}, now = time, L = (a, b, k) => a + (b - a) * k, bobY = moving ? Math.sin(t * 9) * 0.2 : 0;
-    const idle = gun ? [[3.8, -4.6, -9], [0.04, Math.PI, 0]] : [[4.6, -5.4, -8], [-0.35, 0.3, -0.25]];
-    const K = { diagR: [[[6.5, -2.5, -8], [-1.3, 0.2, 0.6]], [[1.5, -7, -9], [0.6, 0.4, -1.3]]], diagL: [[[1, -2.5, -8], [-1.3, -0.2, -1]], [[6.5, -7, -9], [0.6, 0.2, 0.9]]], thrust: [[[4.6, -5, -5], [-1.5, 0, 0]], [[3, -4.5, -13.5], [-1.55, 0, 0]]],
-      overhead: [[[4, -1.2, -7], [-2.7, 0, -0.1]], [[3.5, -7.5, -10], [0.55, 0, -0.1]]], rise: [[[5, -8, -9], [0.9, 0.2, -0.4]], [[3.5, -2, -8], [-1.9, 0.1, 0.2]]], sweepR: [[[8.5, -4.5, -8], [-1.2, 0, -1.5]], [[-2.5, -4.8, -9], [-1.2, 0.4, 1.4]]],
-      sweepL: [[[-2.5, -4.8, -9], [-1.2, 0.4, 1.4]], [[8.5, -4.5, -8], [-1.2, 0, -1.5]]], iai: [[[-3, -6.5, -7], [-1, 0.8, 1.6]], [[9, -3.5, -9], [-1.3, -0.3, -1.6]]], flick: [[[4.6, -5, -8], [-0.9, 0.3, -0.2]], [[4.2, -5.6, -9.6], [0.15, 0.3, -0.2]]] };
-    let P = idle[0].slice(), R = idle[1].slice();
-    const set = (kf, k) => { for (let i = 0; i < 3; i++) { P[i] = L(kf[0][0][i], kf[1][0][i], k); R[i] = L(kf[0][1][i], kf[1][1][i], k); } };
-    if (s.swing) { const p = Math.min(1, (time - s.swing.start) / s.swing.dur), e = 1 - (1 - p) ** 3, a = s.swing.anim || "diagR";
-      if (a === "shot") { P[1] += (1 - p) * 0.8; P[2] += (1 - p) * 1.2; R[0] -= (1 - p) * 0.35; }
-      else if (a === "spin") { p < 0.5 ? set(K.sweepR, 1 - (1 - p * 2) ** 2) : set(K.sweepL, 1 - (1 - (p * 2 - 1)) ** 2); }
-      else set(K[a] || K.diagR, e); }
-    else if (s.heavy) { const kf = K[s.heavy.anim === "spin" ? "sweepR" : s.heavy.anim] || K.overhead, w = Math.min(1, (time - s.heavy.start) / s.heavy.wind); if (!gun) { for (let i = 0; i < 3; i++) { P[i] = L(idle[0][i], kf[0][0][i], w); R[i] = L(idle[1][i], kf[0][1][i], w); } P[0] += Math.sin(t * 50) * 0.12 * w; } else R[0] -= 0.1 * w; }
-    else if (now < (cs.stanceUntil || 0)) { P = [-4, -7, -7]; R = [-1.2, 0.9, 1.6]; }
-    else if (cs.reloadUntil) { P[1] -= 3; R[0] += 0.9; R[2] += Math.sin(t * 14) * 0.15; }
-    h.position.set(P[0], P[1] + bobY, P[2]); h.rotation.set(R[0], R[1], R[2]);
-    // the swing leaves an arc in the weapon's colour
-    if ((s.swingN || 0) !== this._swN) { this._swN = s.swingN || 0; const a = s.swing?.anim; if (a && a !== "shot" && ms.trail) this.arc(ms.trail, a, s.swing.heavy); }
-    for (let i = (this.arcs ||= []).length - 1; i >= 0; i--) { const x = this.arcs[i]; x.age += 1 / 60; x.m.material.opacity = Math.max(0, 0.75 * (1 - x.age / x.life)); x.m.scale.setScalar(1 + x.age * 1.2); if (x.age > x.life) { this.cam.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); this.arcs.splice(i, 1); } }
   }
   syncAbno(i, u, sl, t) {
     const D = u.data, want = D && !u.breach ? D.id : null; let a = this.abnos[i];
@@ -257,16 +234,35 @@ export class View3D {
     if (!want) return;
     if (!a) {
       let o;
-      const def = ABNO3D[D.id] || ABNO3D[D.sprite];
+      const def = ABNO3D[D.id];
       if (def) { o = def.make(); o.rotation.y = Math.atan2(sl.workSpot.x - sl.abno.x, sl.workSpot.y - sl.abno.y); o.userData.pose = def.pose; }   // faces whoever works on it
       else {   // not modelled yet: the abnormality's own picture, standing in the room
-        const tx = this.tex.load(`assets/${D.portrait || D.sprite}.png`, (x) => { const k = 26 / x.image.height; o.scale.set(x.image.width * k, 26, 1); }); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace;
+        const tx = this.tex.load(`assets/${D.portrait}.png`, (x) => { const k = 26 / x.image.height; o.scale.set(x.image.width * k, 26, 1); }); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace;
         o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, alphaTest: 0.4 })); o.scale.set(26, 26, 1);
       }
       this.dyn.add(o); a = this.abnos[i] = { id: want, o, model: !!o.userData.pose };
     }
     a.o.visible = true;
     if (a.model) { a.o.position.set(sl.abno.x, 0.6, sl.abno.y); a.o.userData.pose(a.o, t + i, u, this.s); } else a.o.position.set(sl.abno.x, 14 + Math.sin(t * 1.5 + i) * 0.6, sl.abno.y);
+  }
+  // a soft round glow (auras, fairies)
+  glowTex() { if (!this._glow) { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 32; const gr = g.createRadialGradient(16, 16, 1, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.5, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); this._glow = new THREE.CanvasTexture(c); } return this._glow; }
+  glow(color, size) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(size, size, 1); return sp; }
+  // what the 2D view used to draw around people: the kind of panic, the Crumbling Armor aura, the fairies' care, a flash when hit
+  marks(a, r, t, dead) {
+    const pt = !dead && a.panic ? a.panic.type || "panic" : null;
+    if (pt !== r.panT) { r.panT = pt; if (r.pan) { r.o.remove(r.pan); r.pan.material.map.dispose(); r.pan = null; }
+      if (pt) { const [txt, col] = { fortitude: ["살인", "#e8443c"], prudence: ["자살", "#f4f1e8"], temperance: ["배회", "#b07ae8"], justice: ["격리실 개방", "#4fc8d0"] }[pt] || ["패닉", "#e8574a"], p = textPlane(`! ${txt}`, 16, 4.4, col, "#14141acc", 9);
+        r.pan = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthWrite: false })); r.pan.scale.set(16, 4.4, 1); r.pan.position.y = 33; r.o.add(r.pan); } }
+    if (r.pan) r.pan.position.y = 33 + Math.sin(t * 9) * 0.4;
+    const st = !dead && a.m?.gifts?.hat === "armor" ? Math.min(3, a.m.armorStage || 0) : -1;
+    if (st !== r.auraSt) { r.auraSt = st; if (r.aura) { r.o.remove(r.aura); r.aura = null; } if (st >= 0) { r.aura = this.glow([0x3a6ae8, 0x7ac8f0, 0xf09a29, 0xe8574a][st], 30); r.aura.position.set(0, 13, -1.5); r.o.add(r.aura); } }
+    if (r.aura) r.aura.material.opacity = 0.45 + Math.sin(t * 4 + r.h) * 0.15;
+    const fy = !dead && !!this.s.fairyOn?.(a);
+    if (fy !== !!r.fairy) { if (r.fairy) { r.o.remove(r.fairy); r.fairy = null; } if (fy) { r.fairy = new THREE.Group(); for (let i = 0; i < 3; i++) { const g = this.glow(0x8af8c8, 4.5); g.position.set(Math.cos(i * 2.1) * 6, 18 + i * 3, Math.sin(i * 2.1) * 6); r.fairy.add(g); } r.o.add(r.fairy); } }
+    if (r.fairy) r.fairy.rotation.y = t * 2.2;
+    if (a.hitT && a.hitT !== r.hitT) { r.hitT = a.hitT; r.flash = 1; }
+    r.flash = Math.max(0, (r.flash || 0) - 0.09); r.o.scale.setScalar(1 + 0.1 * r.flash);
   }
   syncPeople(t, dt, f) {
     const s = this.s, seen = new Set(), me = s.player;
@@ -289,8 +285,9 @@ export class View3D {
       else if (a.state === "work") { const u = s.units.find((x) => x.user === a); if (u) want = Math.atan2(u.slot.abno.x - a.x, u.slot.abno.y - a.y); }
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 10);
       r.walk += ((sp > 4 ? 1 : 0) - r.walk) * Math.min(1, dt * 10);
-      const sw = a.swingT >= 0 ? (s.time.now - a.swingT) / 260 : -1;
+      const sr = a.swingT >= 0 ? (s.time.now - a.swingT) / 380 : -1, sw = sr < 0 && sr > -2.2 ? 0.29 * Math.max(0, 1 + sr * 0.55) : sr;
       poseEmployee(r.o, t + r.h, { walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.stanceUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
+      this.marks(a, r, t, dead);
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
       r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
       { const dd = Math.hypot(a.x - me.x, a.y - me.y); r.tag.visible = !dead && dd < 70 && dd > 16; }
@@ -320,12 +317,15 @@ export class View3D {
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 12);
       const dur = { windup: 0.6, recover: 0.35, lwind: 0.75 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
       poseMurderer(r.o, t, ph === "move" ? (moving ? "move" : "idle") : ph, Math.min(1, (t - r.at) / dur));
+      if (b.hitT && b.hitT !== r.hitT) { r.hitT = b.hitT; r.flash = 1; } r.flash = Math.max(0, (r.flash || 0) - 0.09); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
       r.o.position.set(b.x, 0, b.y); r.o.rotation.y = r.h;
       const warn = (ph === "windup" || ph === "lwind") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
       const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis"); r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
     }
-    for (const [b, r] of this.brs) if (!seen.has(b)) { this.dyn.remove(r.o); this.dyn.remove(r.zone); this.brs.delete(b); }
+    // suppressed: it pitches forward and sinks before it is gone (it reappears in its unit)
+    for (const [b, r] of this.brs) if (!seen.has(b)) { this.dyn.remove(r.zone); this.brs.delete(b); if (r.o.visible && r.hp != null) { r.mark.visible = r.bar.visible = false; (this.falls ||= []).push({ o: r.o, at: time }); } else this.dyn.remove(r.o); }
+    for (let i = (this.falls ||= []).length - 1; i >= 0; i--) { const x = this.falls[i], k = (time - x.at) / 1100; if (k >= 1) { this.dyn.remove(x.o); this.falls.splice(i, 1); continue; } x.o.rotation.x = Math.min(1, k * 2.2) ** 2 * 1.45; x.o.position.y = -Math.max(0, k - 0.55) * 22; }
   }
   syncBubbles() {
     const s = this.s, live = new Set();
@@ -362,4 +362,4 @@ export class View3D {
 }
 void WALL_H; void T;
 // tools/render-sprites.mjs draws the 2D sprites from these same models
-if (typeof window !== "undefined") window.__view3d = { THREE, ABNO3D, employeeModel, weaponModel, murdererModel, poseMurderer };
+if (typeof window !== "undefined") window.__view3d = { THREE, ABNO3D, employeeModel, weaponModel, giftModel, murdererModel, poseMurderer };

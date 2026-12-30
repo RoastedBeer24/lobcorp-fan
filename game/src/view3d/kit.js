@@ -120,6 +120,16 @@ const W = {
   },
   pistol(b, P) { const m = mat("w_pistol", { base: "#1e1c28", amt: 0.06 }); b.box(P, m, -0.5, -1.8, -0.7, 1, 3.9, 1.5).box(P, m, -0.6, 2, -0.9, 1.2, 1.6, 5.4).box(P, mat("steel"), -0.3, 2.4, 4.5, 0.6, 0.7, 0.5).box(P, m, -0.25, 3.6, 3.6, 0.5, 0.4, 0.5).box(P, m, -0.25, 0.8, 0.6, 0.5, 1.2, 1.2); },
 };
+// E.G.O gifts as small objects (UI pictures)
+const G = {
+  penitence(b, P) { const th = mat("w_thorn", { base: "#5a1c18", amt: 0.1 }), thr = mat("a_thornR", { base: "#9a2c24", amt: 0.08 }); for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, x = Math.cos(a) * 6, z = Math.sin(a) * 4; b.box(P, i % 2 ? thr : th, x - 1.1, 3 + (i % 3) * 0.4, z - 1.1, 2.2, 1.6, 2.2); if (i % 2) b.box(P, th, x * 1.2 - 0.35, 3.6, z * 1.2 - 0.35, 0.7, 2.6, 0.7, { r: [Math.sin(a) * 40, 0, -Math.cos(a) * 40] }); } },
+  redeyes(b, P) { const dk = mat("dark"), ln = mat("g_lens", { base: "#8a8c9c", amt: 0.03 }); b.box(P, dk, -6.4, 2, 0, 5.6, 4.4, 0.8).box(P, dk, 0.8, 2, 0, 5.6, 4.4, 0.8).box(P, ln, -5.7, 2.7, 0.5, 4.2, 3, 0.5).box(P, ln, 1.5, 2.7, 0.5, 4.2, 3, 0.5).box(P, dk, -0.8, 4.2, 0, 1.6, 0.8, 0.8).box(P, dk, -6.6, 4.6, -5, 0.6, 0.8, 5).box(P, dk, 6, 4.6, -5, 0.6, 0.8, 5); },
+  regret(b, P) { const k = mat("w_reg_k", { base: "#1e1e26", amt: 0.06 }), st = mat("steel"); b.box(P, k, -8, 2, -0.6, 16, 3.2, 1.2).box(P, st, -1.8, 1.6, 0.4, 3.6, 4, 0.5).box(P, k, -1, 2.4, 0.8, 2, 2.4, 0.3).box(P, st, 4, 2.6, 0.5, 2, 2, 0.4); },
+  wingbeat(b, P) { const c = mat("w_wb_c", { base: "#5ce8e0", emissive: true, amt: 0.04 }), hi = mat("o_orbHi", { base: "#e8f6ff", emissive: true }); b.box(P, c, -3, 1, -2, 6, 6, 4).box(P, c, -2, 0, -1.4, 4, 8, 2.8).box(P, c, -4, 2, -1.4, 8, 4, 2.8).box(P, hi, -1.8, 5, 2, 1.4, 1.4, 0.3); },
+  soda(b, P) { const sk = mat("g_skin", { base: "#f2ccb0", amt: 0.02 }), dk = mat("dark"); b.box(P, sk, -6, 0, 0, 12, 6, 0.6); for (const [x, y] of [[-4, 4], [-2.4, 3], [-0.8, 4.2], [0.8, 3], [2.4, 4.2], [4, 3.2], [-3.2, 1.6], [-1.2, 1.2], [1, 1.6], [3, 1.2], [-4.6, 2.4], [4.8, 1.8]]) b.box(P, dk, x, y, 0.6, 0.7, 0.9, 0.2); },
+  noise(b, P) { const dk = mat("dark"), cols = ["#e84a9a", "#3ad84a", "#7a3ac8", "#e8e8f0", "#4fc8d0"]; b.box(P, dk, -4, 0, 0, 8, 8, 1); for (let i = 0; i < 9; i++) b.box(P, mat(`n_g${i % 5}b`, { base: cols[i % 5], emissive: true }), -3.2 + (i % 3) * 2.2, 0.8 + Math.floor(i / 3) * 2.2, 1, 1.8, 1.8, 0.3); },
+};
+export function giftModel(id) { const m = new Model(); (G[id] || G.noise)(m, "root"); return m.build(); }
 export function weaponModel(id) { const m = new Model(); (W[id] || W.baton)(m, "root"); return m.build(); }
 
 // ---------------------------------------------------------------- employees (25.5 units tall — head 8, long legs; face +z)
@@ -128,6 +138,7 @@ const SUITS = {
   penitence: { coat: "#1e2a4a", pants: "#1c2440", knee: "#6a2428" }, redeyes: { coat: "#17131c", pants: "#121016" }, regret: { coat: "#cdbd9c", pants: "#1a1a20" },
   wingbeat: { coat: "#5ccab0", pants: "#4ab89e", knee: "#3a9a86", shoe: "#1c1c24" }, soda: { coat: "#e08a2a", pants: "#2c2a78", shoe: "#d8c820", knee: "#a8a020" }, noise: { coat: "#5cb8a0", pants: "#4a8a7c" }, daredevil: { coat: "#1a1a20", pants: "#141418" },
 };
+export const suitOf = (m) => SUITS[m.suit] || SUITS[m.clerk ? "clerk" : "standard"];
 const HAIR_KIND = { short: "cap", side: "cap", center: "cap", messy: "spiky", spiky: "spiky", curly: "afro", afro: "afro", mohawk: "mohawk", long: "long", wavy: "long", hime: "long", longbang: "cap", bob: "bob", pony: "pony", sidepony: "pony", braid: "pony", twin: "twin", bun: "bun", buzz: "buzz", bald: "bald" };
 /** signature of everything that changes a member's model */
 export const lookSig = (m) => JSON.stringify([m.look, m.suit, m.weapon, m.gifts, m.armorStage, m.clerk]);
@@ -241,15 +252,19 @@ export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload 
   const y0 = (P.body.userData.y0 ??= P.body.position.y);   // the hip height: the bob is added to it, never replaces it
   P.body.position.y = y0 + Math.abs(Math.cos(t * 9)) * 0.5 * walk + Math.sin(t * 2) * 0.12 * (1 - walk);
   P.head.rotation.set(Math.sin(t * 1.3) * 0.03, look, 0); P.armL.rotation.z = P.armR.rotation.z = 0;
-  P.body.rotation.y = 0;
+  P.body.rotation.y = 0; P.body.rotation.x = 0;
   if (reload) { P.armR.rotation.x = -0.9; P.armL.rotation.x = -1 + Math.sin(t * 12) * 0.15; P.armL.rotation.z = 0.5; P.head.rotation.x = 0.3; }
   if (guard) { P.armR.rotation.x = -0.4; P.armR.rotation.z = -0.9; P.body.rotation.y = -0.5; }
-  if (swing >= 0 && swing < 1) { const e = 1 - (1 - swing) ** 3;   // the move's own motion: sweeps turn the body, thrusts and shots hold the arm out, the rest come down from overhead
-    if (anim === "shot") P.armR.rotation.x = -1.55 - (1 - swing) * 0.3;
-    else if (/sweep|spin|iai/.test(anim)) { const k = anim === "sweepL" ? 1 - e : e; P.armR.rotation.x = -1.45; P.armR.rotation.z = 0.9 - k * 1.8; P.body.rotation.y = (anim === "spin" ? e * Math.PI * 2 : 0.8 - k * 1.6); }
-    else if (anim === "thrust") { P.armR.rotation.x = -1.5; P.body.rotation.y = 0.5 - e * 0.5; }
-    else if (anim === "rise") P.armR.rotation.x = 0.4 - e * 2.6;
-    else P.armR.rotation.x = -2.9 + e * 2.9; }
+  if (swing >= 0 && swing < 1) {   // three beats: gather (g), strike (k), recover (r); the body turns and leans into the blow
+    const g = Math.min(1, swing / 0.3), gk = 1 - (1 - g) ** 3, k = swing < 0.3 ? 0 : Math.min(1, (swing - 0.3) / 0.25) ** 2, r = swing < 0.55 ? 0 : 1 - (1 - (swing - 0.55) / 0.45) ** 3, L = (a, b, c) => (a + (b - a) * gk + (c - b) * k) * (1 - r) + -0.35 * r * (a === -0.35 ? 1 : 0);
+    const lean = 0.16 * k * (1 - r);
+    if (anim === "shot") { P.armR.rotation.x = -1.55 - (1 - swing) * 0.3; }
+    else if (/sweep|iai/.test(anim)) { const d = anim === "sweepL" ? -1 : 1; P.armR.rotation.x = -1.45 * (1 - r) - 0.35 * r; P.armR.rotation.z = d * (1.2 * gk - 2.3 * k) * (1 - r); P.body.rotation.y = d * (0.7 * gk - 1.5 * k) * (1 - r); P.armL.rotation.x = -0.6 * (1 - r); }
+    else if (anim === "spin") { P.armR.rotation.x = -1.45 * (1 - r) - 0.35 * r; P.armR.rotation.z = -0.9 * (1 - r); P.body.rotation.y = (0.6 * gk - (0.6 + Math.PI * 2) * k) * (1 - r) + 0; if (r > 0) P.body.rotation.y = 0; }
+    else if (anim === "thrust") { P.armR.rotation.x = L(-0.35, -0.9, -1.55); P.body.rotation.y = (0.6 * gk - 0.9 * k) * (1 - r); P.body.rotation.x = lean; }
+    else if (anim === "rise") { P.armR.rotation.x = L(-0.35, 0.7, -2.7); P.body.rotation.x = -lean * 0.6; }
+    else { P.armR.rotation.x = L(-0.35, -3.05, 0.35); P.armL.rotation.x = -0.5 * gk * (1 - r); P.body.rotation.x = lean; }   // overhead, diagonals, flicks
+  } else P.body.rotation.x = 0;
   if (work) { P.armL.rotation.x = P.armR.rotation.x = -1.2 + Math.sin(t * 5) * 0.15; }
   if (panic) { P.armL.rotation.x = P.armR.rotation.x = -2.7; P.armL.rotation.z = -0.4 + Math.sin(t * 20) * 0.15; P.armR.rotation.z = 0.4 - Math.sin(t * 20) * 0.15; P.head.rotation.z = Math.sin(t * 16) * 0.12; }
   if (dead) { P.armL.rotation.x = -0.3; P.armR.rotation.x = 0.2; P.legL.rotation.x = 0.15; P.legR.rotation.x = -0.1; P.body.position.y = y0; }

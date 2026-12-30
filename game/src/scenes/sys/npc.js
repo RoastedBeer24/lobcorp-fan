@@ -191,7 +191,7 @@ export class Npc {
     const d3 = src.dir;   // first person: the same reach box, turned toward where the attacker looks
     const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; if (src.around) return Math.hypot(dx, dy) <= reach; if (d3) { const al = dx * d3.x + dy * d3.y, sd = Math.abs(dx * d3.y - dy * d3.x); return al >= -3 && al <= reach && sd <= side; } return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
     let landed = false;
-    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self); this.markAttack(src.who || src.self); landed = true; if (src.who === "me") this.shake(0.35); }
+    for (const br of this.breachers) if (br.alive && inReach(br)) { this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self); this.markAttack(src.who || src.self); landed = true; if (src.who === "me") { this.shake(0.35); this.hitAt = this.time.now; } }
     // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;

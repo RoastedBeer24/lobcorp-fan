@@ -148,6 +148,15 @@ export function buildFloor(f) {
     B.box(C.steelDark, cx - 22, H - 6, cz - 15, 44, 1, 1.6).box(C.steelDark, cx - 22, H - 6, cz + 13.4, 44, 1, 1.6).box(C.steelDark, cx - 22, H - 6, cz - 15, 1.6, 1, 30).box(C.steelDark, cx + 20.4, H - 6, cz - 15, 1.6, 1, 30).box(D.lamp, cx - 20, H - 6.3, cz - 14.6, 40, 0.3, 0.8, { skip: "t" }).box(D.lamp, cx - 20, H - 6.3, cz + 13.8, 40, 0.3, 0.8, { skip: "t" });
     for (const [x, z] of [[cx - 21, cz - 14], [cx + 20.6, cz - 14], [cx - 21, cz + 14], [cx + 20.6, cz + 14]]) B.box(C.steelDark, x, H - 5, z, 0.6, 5, 0.6);
   }
+  // ---- more of the building showing: corner pillars, conduit round the walls, low vents, a ticker over the CCTV wall,
+  //      ceiling conduits and floor drains in the corridor (pillars 2.8 proud, the rest shallower or overhead)
+  for (const x0 of [T, 11 * T]) { const x1 = x0 + 9 * T, z0 = oz + T, z1 = oz + 8 * T;
+    for (const [px, pz] of [[x0, z0], [x1 - 2.8, z0], [x0, z1 - 2.8], [x1 - 2.8, z1 - 2.8]]) B.box(C.steelDark, px, 0, pz, 2.8, H, 2.8).box(band, px - 0.15, 11, pz - 0.15, 3.1, 1.2, 3.1).box(C.hazard, px - 0.15, 0, pz - 0.15, 3.1, 2.4, 3.1);
+    B.box(C.steel, x0, 30.6, z0, 9 * T, 1.1, 0.9).box(C.steel, x0, 30.6, z1 - 0.9, 9 * T, 1.1, 0.9).box(C.steel, x0, 30.6, z0, 0.9, 1.1, 7 * T).box(C.steel, x1 - 0.9, 30.6, z0, 0.9, 1.1, 7 * T);
+    for (let i = 0; i < 3; i++) B.box(C.dark, x0 + (1.2 + i * 3) * T, 1.6, z0, 9, 3.4, 0.5).box(C.steelDark, x0 + (1.2 + i * 3) * T - 0.6, 1, z0, 10.2, 0.6, 0.6).box(C.steelDark, x0 + (1.2 + i * 3) * T - 0.6, 5, z0, 10.2, 0.6, 0.6); }
+  B.box(C.steelDark, 1.5 * T, 33.4, zc, 6 * T, 2.6, 1.6); for (let i = 0; i < 11; i++) B.box(i % 4 === 3 ? mat("lampRed") : mat("lampGreen"), 1.5 * T + 3 + i * 8.4, 34.2, zc + 1.6, 5.4, 1, 0.2);
+  for (const z of [zN + 22, zS - 23]) B.box(C.dark, T, H - 1.6, z, (MAP_W - 2) * T, 1.1, 1.1).box(C.dark, T, H - 1.6, z + 2, (MAP_W - 2) * T, 0.8, 0.8);
+  for (let tx = 4; tx < MAP_W - 2; tx += 6) B.box(C.dark, tx * T + 2, 0, oz + 10.6 * T, 12, 0.12, 12, { skip: "b" }).box(C.steelDark, tx * T + 3, 0, oz + 10.6 * T + 5.4, 10, 0.2, 1.2, { skip: "b" }).box(C.steelDark, tx * T + 7.4, 0, oz + 10.6 * T + 1, 1.2, 0.2, 10, { skip: "b" });
   // floor guide lines along the corridor in the department's colour
   B.box(band, T, 0, zN + 6, (MAP_W - 2) * T, 0.16, 1.1, { skip: "b" }).box(band, T, 0, zS - 7.1, (MAP_W - 2) * T, 0.16, 1.1, { skip: "b" });
   // ---- containment units: door frames, hazard sills, plate, chains, cold lamp, camera, console post outside

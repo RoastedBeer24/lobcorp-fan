@@ -44,7 +44,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // sprites as icons: weapons (their own sprite), suits/gifts (the wearer drawn with it), employees (their look)
 export const weaponImg = (id) => `assets/wi_${id}.png`;   // UI pictures (tools/render-sprites.mjs); the small in-hand sprites are w_*.png
-const GIFT_ICON = { penitence: "gift_penitence", noise: "gift_noise", wingbeat: "gift_wingbeat", soda: "gift_soda" };   // gifts that have their own item sprite
+const GIFT_ICON = { penitence: "gift_penitence", redeyes: "gift_redeyes", regret: "gift_regret", noise: "gift_noise", wingbeat: "gift_wingbeat", soda: "gift_soda" };   // pictures of the gifts (tools/render-sprites.mjs)
 const wIcon = (id) => `<img class="ico" src="${weaponImg(id)}" alt="">`;
 const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
 const WORK_ICON = { instinct: "w_instinct", insight: "w_insight", attachment: "w_attachment", repression: "w_repression" };
@@ -245,7 +245,7 @@ export default class UI {
 
   abnoHead(u = this.u) {
     const D = u.data, a = u.st, lv = obsLevel(a, D), known = a.info.basic || D.tool;
-    return `<div class="abnoHead"><img src="assets/${D.portrait || D.sprite}.png" alt="" style="image-rendering:pixelated">
+    return `<div class="abnoHead"><img src="assets/${D.portrait}.png" alt="" style="image-rendering:pixelated">
       <div><div class="dim">${D.code} · <span class="risk ${D.risk.toLowerCase()}">${D.risk}</span>${D.tool ? " · 도구형" : ` · 관찰 레벨 ${["0", "I", "II", "III", "IV"][lv]}`}</div>
       <div style="font-size:15px">${D.name_ko}</div>
       <div class="small9 dim">${known && !D.tool ? `작업 피해 ${dmg(D.work_damage.type)} ${D.work_damage.min}~${D.work_damage.max} · 최대 PE-박스 ${D.pe_box_max} · ` : ""}${D.tool ? "" : `고유 PE-박스 <b class="amber">${a.uniquePE}</b>`}

@@ -160,12 +160,12 @@ export class Combat {
   beginSwing(targetX, doorOnly = false) {
     if (targetX !== undefined) this.facing = targetX >= this.player.x ? 1 : -1;
     const cb = doorOnly ? { key: "c0", mv: { anim: "diagR" } } : this.nextCombo("me");
-    this.swing = { start: this.time.now, dur: cb.mv.anim === "shot" ? 160 : 240, dir: this.facing, anim: cb.mv.anim };
+    this.swing = { start: this.time.now, dur: cb.mv.anim === "shot" ? 170 : cb.mv.ms || 380, dir: this.facing, anim: cb.mv.anim };   // gather → strike (the hit lands at 47%) → recover
     if (cb.mv.anim === "shot" && !doorOnly) { const d = this.fpDir?.() || { x: this.facing, y: 0 }; this.playFx("shot", this.player.x + d.x * 8, this.player.y + d.y * 8, { flip: d.x < 0 }); }
     this.swingN = (this.swingN || 0) + 1;
     this.sfx("swing", "sfx", 0.7);
     if (doorOnly) return;   // a 격리실 개방 panicker bashing a door hits nobody
-    this.time.delayedCall(90, () => this.doMove(cb.key));
+    this.time.delayedCall(cb.mv.anim === "shot" ? 30 : Math.round(this.swing.dur * 0.47), () => this.doMove(cb.key));
   }
 
 

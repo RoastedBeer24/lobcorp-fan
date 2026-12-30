@@ -39,7 +39,7 @@ function oneSin() {
 // 거미봉오리: a dark mass hanging from the ceiling, staring out of bloodshot eyes; black legs and white cocoons around it
 function spiderBud() {
   const M = new Model(), pu = mat("a_bud", { base: "#241a34", pat: "iron", amt: 0.1 }), pd = mat("a_budD", { base: "#120c1c", amt: 0.08 }), wh = mat("a_eyeW", { base: "#eeeae4", amt: 0.03 }), eye = mat("lampRed"), rd = mat("a_eyeR", { base: "#8a1418" }), web = mat("a_web", { base: "#d8d4c8", pat: "wrap", amt: 0.05 });
-  M.part("bud", [0, TOP, 0]).part("c0", [-13, TOP, -4]).part("c1", [12, TOP, -6]).part("c2", [9, TOP, 9]);
+  M.part("bud", [0, TOP, 0]).part("c0", [-13, TOP, -4]).part("c1", [12, TOP, -6]).part("c2", [9, TOP, 9]).part("c3", [-10, TOP, 10]).part("c4", [-1, TOP, -13]);
   const L = [[7, 2.5, 5], [9.5, 3.5, 10], [13, 5, 15], [18, 5, 17.5], [23, 4.5, 16], [27.5, 4, 13], [31.5, 4.5, 10], [36, TOP - 36, 7]];
   for (const [y, h, w] of L) M.box("bud", pu, -w / 2, y, -w / 2, w, h, w);
   M.box("bud", pd, -1, 4.5, -1, 2, 2.5, 2);
@@ -51,7 +51,7 @@ function spiderBud() {
   [[-5.5, 18.4, 5.4, "s"], [1.6, 23.6, 3.4, "s"], [1.4, 13.4, 3, "s"], [-4.6, 25, 2.4, "s"], [3.6, 19, 2.2, "s"], [-2.5, 19.4, 4.6, "e"], [-3, 13.6, 2.6, "e"], [2, 25, 2.4, "e"], [-1.5, 19, 4.2, "w"], [1.4, 14, 2.6, "w"], [-3, 20, 3.6, "n"], [2.4, 15, 2.4, "n"]].forEach((q) => E(...q));
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.4, x = Math.cos(a), z = Math.sin(a); M.box("bud", pd, x * 3.5 - 0.5, 30, z * 3.5 - 0.5, 1, 9, 1, { r: [z * 52, 0, -x * 52], p: [x * 3.5, 36, z * 3.5] }).box("bud", pd, x * 10 - 0.4, 17.5, z * 10 - 0.4, 0.8, 12, 0.8, { r: [-z * 12, 0, x * 12] }).box("bud", pd, x * 9 - 0.3, 12.6, z * 9 - 0.3, 0.6, 5.4, 0.6, { r: [-z * 30, 0, x * 30] }); }
   for (let i = 0; i < 7; i++) { const a = i * 2.2 + 1, r = 13 + (i % 3) * 2.5; M.box("bud", pd, Math.cos(a) * r, 26 - (i % 4) * 4, Math.sin(a) * r, 0.45, TOP - 26 + (i % 4) * 4, 0.45); }
-  [["c0", -13, -4, 19, 4.4], ["c1", 12, -6, 25, 3.6], ["c2", 9, 9, 14, 3.2]].forEach(([p, x, z, y, w]) => M.box(p, web, x - w / 2, y, z - w / 2, w, w * 1.8, w).box(p, web, x - w * 0.36, y - 1, z - w * 0.36, w * 0.72, w * 1.8 + 2, w * 0.72).box(p, web, x - 0.25, y + w * 1.8, z - 0.25, 0.5, TOP - y - w * 1.8, 0.5).box(p, pd, x - w / 2 - 0.1, y + w * 0.7, z - w / 2 - 0.1, w + 0.2, 0.5, w + 0.2));
+  [["c0", -13, -4, 19, 4.4], ["c1", 12, -6, 25, 3.6], ["c2", 9, 9, 14, 3.2], ["c3", -10, 10, 22, 3.4], ["c4", -1, -13, 17, 3.8]].forEach(([p, x, z, y, w]) => M.box(p, web, x - w / 2, y, z - w / 2, w, w * 1.8, w).box(p, web, x - w * 0.36, y - 1, z - w * 0.36, w * 0.72, w * 1.8 + 2, w * 0.72).box(p, web, x - 0.25, y + w * 1.8, z - 0.25, 0.5, TOP - y - w * 1.8, 0.5).box(p, pd, x - w / 2 - 0.1, y + w * 0.7, z - w / 2 - 0.1, w + 0.2, 0.5, w + 0.2));
   return M.build();
 }
 // 부서져 가는 갑옷: black armour sitting in a spreading skirt of plates, a white crescent on the helmet, a red mark on the chest
@@ -153,7 +153,7 @@ function heart() {
 const sway = (o, t, a = 0.04, sp = 0.9) => { o.rotation.z = Math.sin(t * sp) * a; o.rotation.x = Math.cos(t * sp * 0.8) * a * 0.7; };
 export const ABNO3D = {
   one_sin: { make: oneSin, pose(r, t) { const P = r.userData.parts, f = P.float; f.position.y = 20 + Math.sin(t * 1.2) * 1.2; f.rotation.y = Math.sin(t * 0.5) * 0.12; P.jaw.rotation.x = 0.16 + Math.sin(t * 0.9) * 0.05; P.halo.material.opacity = 0.42 + Math.sin(t * 1.7) * 0.1; } },
-  spider_bud: { make: spiderBud, pose(r, t) { const P = r.userData.parts; sway(P.bud, t, 0.035); sway(P.c0, t + 1, 0.07, 1.3); sway(P.c1, t + 2, 0.06, 1.1); sway(P.c2, t + 3, 0.08, 1.5); } },
+  spider_bud: { make: spiderBud, pose(r, t, u) { const P = r.userData.parts; sway(P.bud, t, 0.035); for (let i = 0; i < 5; i++) { const c = P[`c${i}`]; c.visible = i < (u?.cocoons ?? 0); sway(c, t + i + 1, 0.06 + i * 0.006, 1.1 + i * 0.12); } } },   // one cocoon per worker taken
   murderer: { make: () => murdererModel(true), pose(r, t) { poseMurderer(r, t, "idle"); const P = r.userData.parts; P.head.rotation.x += 0.5; P.torso.rotation.x += 0.18; } },
   armor: { make: armor, pose(r, t) { const P = r.userData.parts; P.torso.rotation.x = 0.05 + Math.sin(t * 0.8) * 0.012; P.head.rotation.x = 0.16 + Math.sin(t * 0.6) * 0.03; } },
   mhz176: { make: mhz, pose(r, t) { const P = r.userData.parts, k = Math.floor(t * 20); for (let i = 0; i < 3; i++) { const h = Math.sin((k + i * 31) * 12.9898) * 43758.5453, a = h - Math.floor(h), m = P[`p${i}`]; m.material.map.offset.set(a, (a * 7.31) % 1); if (i) { m.position.x = (a - 0.5) * 2.4; m.scale.x = a > 0.85 ? 1.15 : 1; } } } },
@@ -162,4 +162,3 @@ export const ABNO3D = {
   old_faith: { make: oldFaith, pose(r, t) { const P = r.userData.parts; sway(P.rig, t, 0.012, 0.7); P.orb.scale.setScalar(1 + Math.sin(t * 1.6) * 0.03); } },
   heart: { make: heart, pose(r, t, u, s) { const h = r.userData.parts.heart; h.position.y = 20 + Math.sin(t * 1.3) * 0.5; const b = Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.5 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6; h.scale.setScalar(1 + b * 0.09); h.visible = !s?.heartHeld; } },
 };
-ABNO3D.abno_176mhz = ABNO3D.mhz176;
