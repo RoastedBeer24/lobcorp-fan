@@ -24,7 +24,7 @@ export default async function ({ browser, url }) {
   await g.ev(`(() => { window.__r=Math.random; Math.random=()=>0.01; })()`); await until(g, `!!${S}.G.employee.weaponBoost`, 9000); await g.ev(`Math.random=window.__r`);
   const d = await g.ev(`[window.__rules.weaponDmg(${S}.G.employee), ${S}.dayEnergy]`);
   expect(JSON.stringify(d[0]) === "[6,8]" && d[1] === 49, `boost ×1.2 on 참회 5~7 → 6~8, energy −1 (${JSON.stringify(d)})`);
-  await g.ev(`(() => { const s=${S}; s.useFaith('me'); window.__r=Math.random; Math.random=()=>0.99; })()`); await g.page.waitForTimeout(2300); await g.ev(`Math.random=window.__r`);
+  await g.ev(`(() => { const s=${S}; s.useFaith('me'); window.__r=Math.random; Math.random=()=>0.99; })()`); await until(g, `${S}.G.employee.weapon === 'baton'`, 9000); await g.ev(`Math.random=window.__r`);
   expect(await g.ev(`${S}.G.employee.weapon === 'baton' && ${S}.G.stock.weapons.penitence === 0`), "failure destroys the weapon");
   await g.ev(`${S}.retryDay()`); await g.page.waitForTimeout(300);
   expect(await g.ev(`${S}.G.stock.weapons.penitence === 0 && ${S}.G.employee.weapon === 'baton'`), "a retry does not bring it back (original)");

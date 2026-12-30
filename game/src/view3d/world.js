@@ -187,7 +187,7 @@ export function buildFloor(f) {
     // inside
     const ax = sl.abno.x, az = sl.abno.y, zin = sl.top ? oz + T : oz + 21 * T;   // the back wall's inner face
     B.box(C.steelDark, ax - 16, 0, az - 16, 32, 0.6, 32, { skip: "b" }).box(C.hazard, ax - 16, 0.6, az - 16, 32, 0.25, 2.5, { skip: "b" }).box(C.hazard, ax - 16, 0.6, az + 13.5, 32, 0.25, 2.5, { skip: "b" })
-      .box(C.steelDark, ax - 13, 29, az, 1, H - 29, 1).box(C.steelDark, ax + 12, 29, az, 1, H - 29, 1)
+      .box(C.steelDark, ax - 13, 34, az + (sl.top ? -11 : 10), 1, H - 34, 1).box(C.steelDark, ax + 12, 34, az + (sl.top ? -11 : 10), 1, H - 34, 1)   // ceiling struts: behind the abnormality and above it (they ran through the wide ones)
       .box(C.steel, sl.rect.x2 - T - 7, 31, sl.top ? zin + 0.3 : zin - 7.3, 6, 5, 7).box(mat("lampRed"), sl.rect.x2 - T - 5, 32.5, sl.top ? zin + 7.3 : zin - 7.7, 2, 2, 0.4);
     lamp(ax, sl.workSpot.y, C.lampCold, 0xd0dcff, 18, 10);
   }

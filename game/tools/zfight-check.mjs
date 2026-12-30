@@ -24,7 +24,7 @@ const res = await page.evaluate(() => {
   for (const w of ["baton", "penitence", "redeyes", "regret", "daredevil", "wingbeat", "soda", "pistol"]) for (const st of [0, 1, 2]) { const o = weaponModel(w); window.__view3d.setWeaponStage(o, st); out[`weapon ${w} st${st}`] = check(o); if (!o.userData.parts.st0 && !o.userData.parts.st1) break; }
   for (const id of Object.keys(ABNO3D)) { try { const o = ABNO3D[id].make(); out[`abno ${id}`] = check(o); } catch (e) { out[`abno ${id}`] = ["ERR " + e.message]; } }
   out["murderer loose"] = check(murdererModel(false));
-  { const v = window.__game.scene.keys.facility.view3d; for (const f of Object.keys(v.floors)) out[`floor ${f}`] = check(v.floors[f].group); }
+  { const v = window.__game.scene.keys.facility.view3d; for (let f = 0; f < 4; f++) v.floorData(f); for (const f of Object.keys(v.floors)) { const g = v.floors[f].group, was = g.visible; g.visible = true; out[`floor ${f}`] = check(g).filter((h) => !/area 0(\.[012])?$/.test(h)); g.visible = was; } }   // slivers of 0.2 or less (two grown boxes meeting at a seam) are left out
   return out;
 });
 for (const [k, v] of Object.entries(res)) console.log(k, v.length, v.slice(0, process.env.ALL ? 400 : 4).join(" | "));
