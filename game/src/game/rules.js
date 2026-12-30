@@ -49,11 +49,12 @@ export const MOVESETS = {
                heavy: { anim: "cross", wind: 400, mul: 1.3, hits: 2, reach: 1.5, side: 12, cd: 3400 }, skill: { id: "devour", name: "포식", sp: 5, cd: 20000, res: true }, trail: 0xe8302a },
   regret:    { combo: [{ anim: "sweepR", ms: 520, gap: 1.1, side: 12 }, { anim: "sweepL", ms: 480, gap: 1 }, { anim: "slam", ms: 620, gap: 1.3, mul: 1.3, fin: true }],
                heavy: { anim: "quake", wind: 750, mul: 1.8, around: true, reach: 1.4, cd: 4200, shake: 1 }, skill: { id: "guard", name: "자책", sp: 5, cd: 14000 }, trail: 0xb0acc0 },
-  daredevil: { combo: [{ anim: "sweepR", ms: 280, gap: 0.75, mul: 0.85, side: 12 }, { anim: "sweepL", ms: 280, gap: 0.75, mul: 0.85, side: 12 }, { anim: "rise", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "thrust", ms: 300, gap: 0.9, reach: 1.3, side: 5 }, { anim: "overhead", ms: 420, gap: 1.5, mul: 1.5, fin: true }],
+  daredevil: { combo: [{ anim: "sweepR", ms: 280, gap: 0.75, mul: 0.6, side: 12 }, { anim: "sweepL", ms: 280, gap: 0.75, mul: 0.6, side: 12 }, { anim: "rise", ms: 300, gap: 0.8, mul: 0.65 }, { anim: "thrust", ms: 300, gap: 0.9, mul: 0.7, reach: 1.3, side: 5 }, { anim: "overhead", ms: 420, gap: 1.5, mul: 1.05, fin: true }],
+    desperate: { below: 0.3, max: 1.6 },   /* 필사즉생: all damage grows as HP falls — ×1 at full, ×max at `below` of max HP and under */
                // 거합 베기: sheathe, then a hard downward cut. A melee blow landing within `parry` ms of sheathing is turned aside and
                // answered at once (× parryMul). 치부리: the blade flicked clean through oneself and the target — self-damage of
                // `self` × max HP (never the last point), a chance to bleed oneself, + perBleed per stack of the target's bleeding (spent)
-               heavy: { anim: "iaiDown", wind: 500, mul: 2, reach: 1.6, side: 8, cd: 3000, parry: 300, parryGuest: 450, parryMul: 1.5 },
+               heavy: { anim: "iaiDown", wind: 500, mul: 2, reach: 1.6, side: 8, cd: 3000, parry: 300, parryGuest: 450, parryMul: 1.5, open: 1.3 },
                skill: { id: "chiburi", name: "치부리", sp: 0, cd: 15000, self: 0.1, selfBleed: { chance: 0.5, n: 2 }, perBleed: 2 }, trail: 0xd8e4ff, onHit: { bleed: { chance: 0.3, n: 2 } } },
   wingbeat:  { combo: [{ anim: "flick", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "flickL", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "diagR", ms: 340, gap: 0.9 }, { anim: "sweepL", ms: 460, gap: 1.5, mul: 1.5, reach: 1.2, side: 16, fin: true }],
                heavy: { anim: "sweepR", wind: 350, mul: 1.6, reach: 1.3, side: 16, cd: 2600 }, skill: { id: "bless", name: "요정의 가호", sp: 6, cd: 15000 }, trail: 0x8af8c8 },
@@ -70,7 +71,7 @@ export const MOVESETS = {
 //     devour — damage = heavy damage × (1 + stacks × perStack) + target's bleed × perBleed, heal = heal × damage dealt
 //     confess — a shield of perStack per stack (RED and WHITE damage only) for `last` ms
 export const RESOURCES = {
-  redeyes:   { name: "적안", max: 20, stages: [{ at: 8, name: "경계" }, { at: 16, name: "포식" }], idle: 8000, decay: 2000, color: "#e8302a", bleed: { chance: [0.4, 0.55, 0.7], n: [2, 3, 4] }, devour: { perStack: 0.1, perBleed: 1.5, heal: 0.3 } },
+  redeyes:   { name: "적안", max: 20, stages: [{ at: 8, name: "경계" }, { at: 16, name: "포식" }], idle: 8000, decay: 2000, color: "#e8302a", bleed: { chance: [0.4, 0.55, 0.7], n: [2, 3, 4] }, hp: [0, 0.5, 1], devour: { perStack: 0.1, perBleed: 1.5, heal: 0.3 } },
   penitence: { name: "참회", max: 20, stages: [{ at: 8, name: "경계" }, { at: 16, name: "고해" }], idle: 8000, decay: 2000, color: "#ffd060", sp: [0, 1, 2], confess: { perStack: 3, last: 15000, types: ["RED", "WHITE"] } },
 };
 export const resStage = (def, n) => (def ? def.stages.filter((st) => n >= st.at).length : 0);

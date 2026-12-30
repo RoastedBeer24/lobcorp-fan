@@ -3,7 +3,7 @@
 import { S, openGame, newGame, setUnits } from "./harness.mjs";
 
 // one fight: `npcs` NPC agents (stats `st`, weapon `wp`) on floor 0, clerks optional, the player moved to floor 1
-export async function fight(g, { npcs = 1, st = 20, wp = "baton", clerks = false, manual = false, limit = 120000 } = {}) {
+export async function fight(g, { npcs = 1, st = 20, wp = "baton", clerks = false, manual = false, neutral = false, limit = 120000 } = {}) {
   await setUnits(g, ["murderer"]);
   await g.ev(`(() => { const s=${S};
     s.G.lob=99; s.G.floors[1].unlocked=true; s.refreshFloors?.();
@@ -17,6 +17,7 @@ export async function fight(g, { npcs = 1, st = 20, wp = "baton", clerks = false
     for (const a of s.npcs) { a.hp=${st}; a.sp=${st}; }
     const u=s.units[0]; u.qli=1; s.lowerQliphoth(u,1,'t');
     const br=s.breachers[0], a=s.npcs[0]; br.x=a.x+40; br.y=a.y; br.path=[]; br.lungeCd=4;
+    if (${neutral}) br.b = { ...br.b, resist: { RED: 1, WHITE: 1, BLACK: 1, PALE: 1 } };   // no weak type: weapons compared on their own
   })()`);
   let t = 0;
   while (t < limit) {
@@ -41,6 +42,9 @@ if (process.argv[1]?.endsWith("balance.mjs")) {
     ["NPC 1명 (스탯 45, 적안)", { npcs: 1, st: 45, wp: "redeyes" }],
     ["NPC 1명 (스탯 45, 필사즉생)", { npcs: 1, st: 45, wp: "daredevil" }],
     ["NPC 2명 (스탯 20, 소다)", { npcs: 2, wp: "soda" }],
+    ["약점 없는 상대 · 적안", { npcs: 1, st: 45, wp: "redeyes", neutral: true }],
+    ["약점 없는 상대 · 필사즉생", { npcs: 1, st: 45, wp: "daredevil", neutral: true }],
+    ["약점 없는 상대 · 참회", { npcs: 1, st: 45, wp: "penitence", neutral: true }],
   ];
   for (const [name, o] of cases) {
     const rs = []; for (let i = 0; i < runs; i++) rs.push(await fight(g, o));

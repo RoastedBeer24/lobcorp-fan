@@ -55,7 +55,7 @@ export const hostMethods = {
           this.time.delayedCall(key === "heavy" ? 0 : 90, () => ga.alive && this.hitsFrom(this.moveSrc(ga, key, unitDir(d.d))));
         }
         return;
-      case "parry": if (ga && ga.alive && !ga.hostDriven()) { const h = this.moveset(ga.m).heavy, c = this.cs(ga); if (h?.parry) { c.parryUntil = this.time.now + (h.parryGuest || h.parry); c.heavyBonus = 0; c.parried = 0; } } return;
+      case "parry": if (ga && ga.alive && !ga.hostDriven()) { const h = this.moveset(ga.m).heavy, c = this.cs(ga); if (h?.parry) { c.parryUntil = this.time.now + (h.parryGuest || h.parry); c.openUntil = h.open ? this.time.now + h.wind : 0; c.heavyBonus = 0; c.parried = 0; } } return;
       case "skill": if (ga && ga.alive && !ga.hostDriven()) this.useSkill(ga, unitDir(d.d)); return;
       case "dash": if (ga && ga.alive) { ga.dodgeUntil = this.time.now + 260; this.playFx("dash", ga.x, ga.y, { flip: d.f < 0, depth: ga.y - 1, local: true }); } return;
       case "roundRes": {

@@ -21,11 +21,12 @@ import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN
 
 export class Combat {
   // ================= damage / panic / death =================
-  hurt(kind, amount, type, label = "") {
+  // inner: damage from inside the body (출혈 · 침잠) — no shield, no guard stands between
+  hurt(kind, amount, type, label = "", inner = false) {
     const e = this.G.employee;
     if (this.state.panic?.type === "justice") amount *= 1 - 0.1 * this.state.panic.lv;
-    if (kind === "hp") amount *= this.guardMul("me");   // 자책 (후회)
-    amount = this.shieldAbsorb("me", amount, type);   // 고해 (참회)   // 격리실 개방 panic: tougher (original)
+    if (kind === "hp" && !inner) amount *= this.guardMul("me");   // 자책 (후회), 거합의 빈틈
+    if (!inner) amount = this.shieldAbsorb("me", amount, type);   // 고해 (참회)   // 격리실 개방 panic: tougher (original)
     if (amount > 0) {
       e[kind] = Math.max(0, e[kind] - amount);
       if (kind === "hp") this.hurtPerks(this.playerTarget(), type);

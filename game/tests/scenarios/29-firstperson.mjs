@@ -62,5 +62,17 @@ export default async function ({ browser, url }) {
   const hpS = await g.ev(`${S}.G.employee.hp`); await until(g, `${S}.G.employee.hp < ${hpS}`, 2500); expect(await g.ev(`${S}.G.employee.hp`) < hpS, "bleeding on an employee takes HP over time");
   const sp0 = await g.ev(`(() => { const s=${S}; s._pst.bleed=0; s.G.employee.sp=15; s.addStatus('me','sink',4,null); return s.G.employee.sp; })()`); await until(g, `${S}.G.employee.sp < ${sp0}`, 2500);
   expect(await g.ev(`${S}.G.employee.sp`) < sp0, "침잠 on an employee takes SP over time");
+  // what a shield stops: blows from outside, not what is already inside; a blow stopped whole carries nothing through
+  const sh = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.cs('me'); s._pst.sink=0; s._pst.bleed=0; e.hp=18; c.shield=50; c.shieldUntil=s.time.now+60000; c.shieldTypes=['RED','WHITE']; s.addStatus('me','bleed',4,null);
+    s._shieldBlocked=false; s.hurt('hp', 5, 'RED'); const whole=s._shieldBlocked, hpA=e.hp; s._shieldBlocked=false; s.hurt('hp', 60, 'RED'); const part=s._shieldBlocked; e.hp=18; c.shield=50; return [whole, hpA, part]; })()`);
+  expect(sh[0] === true && sh[1] === 18 && sh[2] === false, `a blow the shield takes whole is marked (no 출혈 · 침잠 from it); one that breaks through is not (${sh})`);
+  await until(g, `${S}.G.employee.hp < 18`, 2500); expect(await g.ev(`${S}.G.employee.hp < 18 && ${S}.cs('me').shield === 50`), "bleeding goes past the shield");
+  // 필사즉생: harder blows the lower the HP; an open guard once the parry's instant has passed
+  const dd = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.cs('me'); s._pst.bleed=0; c.shield=0; const mh=${S}.G.employee.hp; e.hp=999; s.heal(999,0); const full=e.hp, a=s.desperateMul('me'); e.hp=full*0.3; const b=s.desperateMul('me'); e.hp=full*0.65; const m=s.desperateMul('me'); e.weapon='baton'; const n=s.desperateMul('me'); e.weapon='daredevil'; e.hp=full;
+    c.heavyAt=0; s.heavy=null; s.startHeavy(); const g0=s.guardMul('me'); c.parryUntil=s.time.now-1; const g1=s.guardMul('me'); s.heavy=null; c.openUntil=0; return [a, b, Math.round(m*100)/100, n, g0, g1]; })()`);
+  expect(dd[0] === 1 && Math.abs(dd[1] - 1.6) < 0.001 && dd[2] === 1.3 && dd[3] === 1 && dd[4] === 1 && dd[5] === 1.3, `필사즉생 ×1 at full HP to ×1.6 at 30%, other weapons untouched; after the parry window the wielder takes ×1.3 (${dd})`);
+  // 적안: each hit heals a little once the weapon is awake
+  const rh = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.resOf('me'); e.weapon='redeyes'; s._cs=null; const r=s.resOf('me'); const br=s.breachers[0]; e.hp=10; r.res=2; r.resWp='redeyes'; s.onWeaponHit('me',[br],false); const a=e.hp; r.res=17; s.onWeaponHit('me',[br],false); return [a, e.hp]; })()`);
+  expect(rh[0] === 10 && rh[1] === 11, `적안 heals per hit at its stages, not before (${rh})`);
   await g.ctx.close(); return g.errors;
 }

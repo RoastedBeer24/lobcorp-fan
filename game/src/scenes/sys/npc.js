@@ -209,8 +209,8 @@ export class Npc {
       if (o === src.self || !o.alive || !inReach(o)) continue;
       const panicking = o.isPlayer ? !!this.state.panic : !!o.panic;
       if (!panicking && !src.murder) continue;
-      this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.risk, !src.murder, src.name);
-      this.markAttack(src.who || src.self); landed = true; hitEmps.push(o);
+      this._shieldBlocked = false; this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.risk, !src.murder, src.name);
+      this.markAttack(src.who || src.self); landed = true; if (!this._shieldBlocked) hitEmps.push(o);   // a blow the shield took whole carries no 출혈 · 침잠
     }
     if (hitEmps.length) this.statusOnHit(src.who === "me" ? "me" : src.self, hitEmps, this.stageOf(src.who === "me" ? "me" : src.self));   // 출혈 · 침잠 take on people too
     if (landed) this.attackPerks(src.self);   // one roll per swing
