@@ -38,6 +38,6 @@ export default async function ({ browser, url }) {
   expect(v.b[0] === v.base - 10 && v.b[1] === 12, "with the 노이즈 suit: SP −10, attack +10 more");
   expect(v.listed, "brooch listed with the gifts");
   await g.ev(`(() => { const s=${S}; s.ui.u=${U}; s.ui.openEgo(); })()`); await g.page.waitForTimeout(200);
-  expect(await g.ev(`document.getElementById('modalBox').textContent.includes('무기를 추출할 수 없습니다') && document.querySelector('#modalBox img[src*="gift_noise"]') !== null`), "E.G.O window: no weapon, brooch icon");
+  expect(await g.ev(`document.getElementById('modalBox').textContent.includes('무기를 추출할 수 없습니다') && !!document.querySelector('#modalBox .egoCard img')?.src.match(/gift_noise|^data:image/)`), "E.G.O window: no weapon, brooch icon");
   await g.ctx.close(); return g.errors;
 }

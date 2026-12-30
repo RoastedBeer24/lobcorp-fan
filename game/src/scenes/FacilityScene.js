@@ -325,7 +325,7 @@ export default class FacilityScene extends Phaser.Scene {
     let x = p.x, y = p.y;
     const push = (o, r) => { const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy); if (d >= r || floorOf(o) !== floorOf(p)) return; const k = d > 0.01 ? (r - d) / d : 0; x += d > 0.01 ? dx * k : r; y += dy * k; };
     if (!inDoor) for (const a of this.isClient ? this.puppets?.values() || [] : this.agents) if (a.alive !== false && a.state !== "dead" && a.state !== "gone") push(a, 9);
-    for (const br of this.isClient ? this.brPuppets?.values() || [] : this.breachers) if (br.alive !== false) push(br, 13);
+    for (const br of this.isClient ? this.brPuppets?.values() || [] : this.breachers) if (br.alive !== false) push(br, 18);   // room to see it and to swing: blows reach its surface (npc.js BR_BODY)
     for (const u of this.units) if (u.data && !u.breach && !u.data.tool) push(u.slot.abno, (ABNO_RADIUS[u.data.id] || 11) + 5);
     if ((x !== p.x || y !== p.y) && open(x + Math.sign(x - p.x) * 5, y) && open(x, y + Math.sign(y - p.y) * 5)) { const v = b.velocity.clone(); b.reset(x, y); b.setVelocity(v.x, v.y); }
   }

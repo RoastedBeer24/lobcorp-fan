@@ -156,6 +156,8 @@ const G = {
 };
 export function giftModel(id) { const m = new Model(); (G[id] || G.noise)(m, "root"); return m.build(); }
 export function weaponModel(id) { const m = new Model(); (W[id] || W.baton)(m, "root"); const r = m.build(); setWeaponStage(r, 0); return r; }
+/** a suit that changes with its weapon's stage (ss0 / ss1 / ss2 parts, e.g. 적안's cloak): one of them shows */
+export function setSuitStage(root, st) { const P = root?.userData.parts; if (!P || !P.ss0 || root.userData.suitStage === st) return; root.userData.suitStage = st; for (const k of ["ss0", "ss1", "ss2"]) if (P[k]) P[k].visible = +k[2] === st; }
 /** a weapon's stage look (rules.RESOURCES): st0 / st1 / st2 show at that stage only, sa at any stage above 0 */
 export function setWeaponStage(root, st) { const P = root?.userData.parts; if (!P || root.userData.stage === st) return; root.userData.stage = st; for (const k of ["st0", "st1", "st2"]) if (P[k]) P[k].visible = +k[2] === st; if (P.sa) P.sa.visible = st > 0; }
 
@@ -177,7 +179,7 @@ export function employeeModel(m) {
   // (torso 8..16, head 11×10×10 from y 12) and mapped onto the real ones here.
   { const box0 = M.box.bind(M), sx = 8 / 11, sy = 0.8, sz = 0.76, ty = (y) => 10.5 + (y - 8) * 0.875;
     M.box = (part, mt, x, y, z, w, h, d, o) => part === "head" ? box0(part, mt, x * sx, 17.5 + (y - 12) * sy, z * sz, w * sx, h * sy, Math.max(0.2, d * sz), o?.p ? { ...o, p: [o.p[0] * sx, 17.5 + (o.p[1] - 12) * sy, o.p[2] * sz] } : o)
-      : part === "body" || part === "armL" || part === "armR" ? box0(part, mt, x, ty(y), z, w, h * 0.875, d, o?.p ? { ...o, p: [o.p[0], ty(o.p[1]), o.p[2]] } : o) : box0(part, mt, x, y, z, w, h, d, o); }
+      : part === "body" || part === "armL" || part === "armR" || part.startsWith("ss") ? box0(part, mt, x, ty(y), z, w, h * 0.875, d, o?.p ? { ...o, p: [o.p[0], ty(o.p[1]), o.p[2]] } : o) : box0(part, mt, x, y, z, w, h, d, o); }
   M.part("body", [0, 10.5, 0]).part("head", [0, 17.5, 0], "body").part("armL", [-4.7, 16.8, 0], "body").part("armR", [4.7, 16.8, 0], "body").part("legL", [-1.8, 10.5, 0]).part("legR", [1.8, 10.5, 0]);
   for (const [g, x] of [["legL", -3.4], ["legR", 0.4]]) M.box(g, pants, x, 1.2, -1.5, 3, 9.6, 3).box(g, pants, x - 0.1, 5.2, -1.6, 3.2, 0.5, 3.2).box(g, shoe, x - 0.1, 0, -1.6, 3.2, S.shoe ? 3 : 1.4, 4.4);
   if (S.knee) { const kn = colorMat(S.knee, "plate", 0.05); for (const [g, x] of [["legL", -3.5], ["legR", 0.3]]) M.box(g, kn, x, 5.4, -1.65, 3.2, 2.2, 3.3); }
@@ -193,8 +195,14 @@ export function employeeModel(m) {
   } else if (sid === "redeyes") {   // a black cloak scattered with red diamonds
     const e = mat("lampRed"), cl = colorMat("#17131c", "cloth", 0.06); collar(); tie();
     M.box("body", cl, -4.6, 8, -2.5, 3.4, 7.4, 5).box("body", cl, 1.2, 8, -2.5, 3.4, 7.4, 5).box("body", cl, -4.9, 4.4, -2.7, 3.6, 4, 5.4).box("body", cl, 1.3, 4.4, -2.7, 3.6, 4, 5.4).box("body", cl, -4.6, 5, -2.9, 9.2, 10.4, 0.6);
-    for (const [x, y] of [[-3.6, 13], [-2.6, 10.2], [-4, 7.4], [-2.8, 5], [2.4, 12.2], [3.4, 9.4], [2.2, 6.8], [3.3, 4.6]]) M.box("body", e, x - 0.5, y - 0.5, F + 0.5, 1, 1, 0.2, { r: [0, 0, 45] }).box("body", dark, x - 0.2, y - 0.2, F + 0.7, 0.4, 0.4, 0.1, { r: [0, 0, 45] });
-    for (const g of ["armL", "armR"]) M.box(g, e, g === "armL" ? -6.05 : 5.75, 12.4, -0.5, 0.3, 1, 1, { r: [45, 0, 0] });
+    // the cloak's eyes follow 적안's stacks with the weapon (setSuitStage): shut (dull slits) → half open → open and burning
+    for (const k of ["ss0", "ss1", "ss2"]) M.part(k, [0, 10.5, 0], "body");
+    const shut = colorMat("#4a1a20", "flat", 0.04), half = colorMat("#a0242a", "flat", 0.04);
+    for (const [x, y] of [[-3.6, 13], [-2.6, 10.2], [-4, 7.4], [-2.8, 5], [2.4, 12.2], [3.4, 9.4], [2.2, 6.8], [3.3, 4.6]]) {
+      M.box("ss0", shut, x - 0.5, y - 0.12, F + 0.5, 1, 0.24, 0.2);
+      M.box("ss1", half, x - 0.5, y - 0.3, F + 0.5, 1, 0.6, 0.2).box("ss1", dark, x - 0.15, y - 0.15, F + 0.7, 0.3, 0.3, 0.1);
+      M.box("ss2", e, x - 0.5, y - 0.5, F + 0.5, 1, 1, 0.2, { r: [0, 0, 45] }).box("ss2", dark, x - 0.2, y - 0.2, F + 0.7, 0.4, 0.4, 0.1, { r: [0, 0, 45] }); }
+    for (const [k, mt, hh] of [["ss0", shut, 0.3], ["ss1", half, 0.6], ["ss2", e, 1]]) for (const sd of [-6.05, 5.75]) M.box(k, mt, sd, 12.4 - hh / 2 + 0.5, -0.5, 0.3, hh, 1);
   } else if (sid === "regret") {   // a pale straitjacket coat hanging open like a cape, cinched with black belts
     const cp = colorMat("#cdbd9c", "cloth", 0.06), k = colorMat("#1a1a20", "flat", 0.06), st = mat("steel"); collar(); tie();
     M.box("body", cp, -4.9, 6.4, -2.6, 3.7, 9, 5.2).box("body", cp, 1.2, 6.4, -2.6, 3.7, 9, 5.2).box("body", cp, -4.9, 6, -2.9, 9.8, 9.4, 0.6).box("body", cp, -5.2, 4.2, -2.7, 3.2, 2.4, 5.2, { r: [0, 0, -12] }).box("body", cp, 2, 4.2, -2.7, 3.2, 2.4, 5.2, { r: [0, 0, 12] });
@@ -270,7 +278,7 @@ export function employeeModel(m) {
   if (g.brooch === "noise") M.box("body", mat("lampCold"), 1.4, 12.6, 2.4, 1.4, 1.4, 0.3);
   const root = M.build();
   // the weapon rides in the right hand, pointing forward
-  const w = weaponModel(m.weapon || "baton"); w.position.set(0.05, -5.9, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w; root.userData.gun = !!MOVESETS[m.weapon || "baton"]?.ammo;
+  const w = weaponModel(m.weapon || "baton"); w.position.set(0.05, -5.9, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w; root.userData.gun = !!MOVESETS[m.weapon || "baton"]?.ammo; setSuitStage(root, 0);
   return root;
 }
 // walking / idle / swing / panic / work poses

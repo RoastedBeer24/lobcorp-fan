@@ -43,7 +43,8 @@ import { screenInfo } from "./touch.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // sprites as icons: weapons (their own sprite), suits/gifts (the wearer drawn with it), employees (their look)
-export const weaponImg = (id) => `assets/wi_${id}.png`;   // UI pictures (tools/render-sprites.mjs); the small in-hand sprites are w_*.png
+export const weaponImg = (id) => globalThis.__icon?.("weapon", { id, tilt: 1 }, 64, 64) || `assets/wi_${id}.png`;   // from the model; the PNG only before the 3D view is loaded
+const giftImg = (id) => globalThis.__icon?.("gift", id, 72, 56) || `assets/gift_${id}.png`, abnoImg = (D) => globalThis.__icon?.("abno", D.id, 96, 96) || `assets/${D.portrait}.png`;   // UI pictures (tools/render-sprites.mjs); the small in-hand sprites are w_*.png
 const GIFT_ICON = { penitence: "gift_penitence", redeyes: "gift_redeyes", regret: "gift_regret", noise: "gift_noise", wingbeat: "gift_wingbeat", soda: "gift_soda" };   // pictures of the gifts (tools/render-sprites.mjs)
 const wIcon = (id) => `<img class="ico" src="${weaponImg(id)}" alt="">`;
 const dmg = (t) => `<span class="dmg"><img src="assets/ui/dmg_${t}.png" alt="">${t}</span>`;
@@ -245,7 +246,7 @@ export default class UI {
 
   abnoHead(u = this.u) {
     const D = u.data, a = u.st, lv = obsLevel(a, D), known = a.info.basic || D.tool;
-    return `<div class="abnoHead"><img src="assets/${D.portrait}.png" alt="" style="image-rendering:pixelated">
+    return `<div class="abnoHead"><img src="${abnoImg(D)}" alt="" style="image-rendering:pixelated">
       <div><div class="dim">${D.code} · <span class="risk ${D.risk.toLowerCase()}">${D.risk}</span>${D.tool ? " · 도구형" : ` · 관찰 레벨 ${["0", "I", "II", "III", "IV"][lv]}`}</div>
       <div style="font-size:15px">${D.name_ko}</div>
       <div class="small9 dim">${known && !D.tool ? `작업 피해 ${dmg(D.work_damage.type)} ${D.work_damage.min}~${D.work_damage.max} · 최대 PE-박스 ${D.pe_box_max} · ` : ""}${D.tool ? "" : `고유 PE-박스 <b class="amber">${a.uniquePE}</b>`}
@@ -370,7 +371,7 @@ export default class UI {
       <div class="egoGrid">
         ${e.weapon ? card("weapon", wImg, `E.G.O Weapon · ${e.weapon.name}`, `${dmg(e.weapon.type)} ${e.weapon.damage.join("~")} · ${e.weapon.speed} · ${e.weapon.range}${e.weapon.special ? `<br>${e.weapon.special}` : ""}`, e.weapon) : '<div class="egoCard"><b>E.G.O Weapon</b><span class="small9 dim">이 환상체에게서는 무기를 추출할 수 없습니다.</span></div>'}
         ${card("suit", this.s.lookURL(e.suit.id), `E.G.O Suit · ${e.suit.name}`, `${Object.entries(e.suit.resist).map(([k, v]) => `${dmg(k)} ${v}`).join(" ")}${e.suit.special ? `<br>${e.suit.special}` : ""}`, e.suit)}
-        <div class="egoCard">${GIFT_ICON[g.id] ? `<img src="assets/${GIFT_ICON[g.id]}.png" alt="" style="image-rendering:pixelated">` : ""}<b>E.G.O GIFT · ${g.name}</b><span class="small9">${SLOT_KO[gd?.slot] || g.slot} · ${giftDesc}</span><span class="small9 dim">${g.chance ? `추출 불가 — 관찰 레벨 ${["", "I", "II", "III", "IV"][D.gift_unlock ?? 1]} 이상에서 작업을 마칠 때 ${g.chance * 100}% 확률로 획득` : g.note || ""}</span></div>
+        <div class="egoCard">${GIFT_ICON[g.id] ? `<img src="${giftImg(g.id)}" alt="" style="image-rendering:pixelated">` : ""}<b>E.G.O GIFT · ${g.name}</b><span class="small9">${SLOT_KO[gd?.slot] || g.slot} · ${giftDesc}</span><span class="small9 dim">${g.chance ? `추출 불가 — 관찰 레벨 ${["", "I", "II", "III", "IV"][D.gift_unlock ?? 1]} 이상에서 작업을 마칠 때 ${g.chance * 100}% 확률로 획득` : g.note || ""}</span></div>
       </div>
       <div class="row" style="margin-top:8px"><button class="btn small" data-act="equipOpen">장비 관리</button><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`, { wide: true });
   }

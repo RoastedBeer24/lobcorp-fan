@@ -231,6 +231,8 @@ export function drawEmployee(look, suit = "standard", gifts = null, state = "nor
 }
 
 export function previewURL(look, suit, gifts, scale = 4, armorStage = 0) {
+  // the 3D model itself when the view is loaded (view3d/icons.js): the picture and the figure in the world are one thing
+  { const u = scale <= 2 ? globalThis.__icon?.("emp", { look, suit, gifts: gifts || {}, armorStage, bust: !gifts }, 64, 64) : globalThis.__icon?.("emp", { look, suit, gifts: gifts || {}, armorStage }, 104, 120); if (u) return u; }   // small list icons of a suit show the torso, not the whole figure
   const src = drawEmployee(look, suit, gifts, "normal", armorStage);
   const c = document.createElement("canvas"); c.width = W * scale; c.height = H * scale;
   const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, 0, 0, c.width, c.height);

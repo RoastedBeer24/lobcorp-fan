@@ -58,6 +58,18 @@ const SKILL_MS = { chiburi: 520, devour: 620, confess: 900, shove: 380, atone: 9
 const EASE = { out: (u) => 1 - (1 - u) ** 3, in: (u) => u * u, lin: (u) => u, io: (u) => u * u * (3 - 2 * u) };
 const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);   // Catmull-Rom: the hand moves through the keys on a curve
 
+/* PixelFX projectiles/lc-streak: 4 frames stacked (64×12 each), head at the right, sharp edge on top. One texture for
+   every weapon trail and bullet path, tinted by its material. */
+let _streak = null;
+export function streakTex() { if (!_streak) { _streak = new THREE.TextureLoader().load("assets/fx/fx_streak.png"); _streak.magFilter = _streak.minFilter = THREE.NearestFilter; _streak.colorSpace = THREE.SRGBColorSpace; _streak.repeat.set(1, 0.25); } return _streak; }
+export const streakFrame = (time) => { streakTex().offset.y = 1 - (Math.floor(time / 45) % 4 + 1) / 4; };
+let _sg = null;
+/** a bullet's path from the origin along +z, one unit long (scale.z = its length): two crossed planes of the streak */
+export function streakMesh(color, wide) {
+  if (!_sg) { _sg = new THREE.PlaneGeometry(1, 1); _sg.rotateY(-Math.PI / 2); _sg.translate(0, 0, 0.5); }
+  const mat = new THREE.MeshBasicMaterial({ map: streakTex(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), g = new THREE.Group();
+  for (const r of [0, Math.PI / 2]) { const m = new THREE.Mesh(_sg, mat); m.rotation.z = r; m.scale.set(wide, wide, 1); g.add(m); } g.userData.mat = mat; return g;
+}
 export class FpRig {
   constructor(view) {
     this.v = view; this.rig = new THREE.Group(); view.cam.add(this.rig);
@@ -70,9 +82,9 @@ export class FpRig {
     this.can = prop(1.7, 2.9, 1.7, 0x7a3ad8); { const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 1.5), new THREE.MeshLambertMaterial({ color: 0xd8d8e0 })); top.position.y = 1.55; this.can.add(top); const band = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.9, 1.76), new THREE.MeshLambertMaterial({ color: 0xf0c8f0 })); band.position.y = 0.1; this.can.add(band); }
     this.aimK = 0;
     // the ribbon the weapon's tip leaves
-    this.N = 18; const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.N * 6), 3)); geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.N * 6), 3));
+    this.N = 18; const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.N * 6), 3)); geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.N * 6), 3)); geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(this.N * 4), 2));
     const idx = []; for (let i = 0; i < this.N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); geo.setIndex(idx); geo.setDrawRange(0, 0);
-    this.trail = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); this.trail.frustumCulled = false; this.trail.renderOrder = 10; view.cam.add(this.trail);
+    this.trail = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: streakTex(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); this.trail.frustumCulled = false; this.trail.renderOrder = 10; view.cam.add(this.trail);
     const mz = new THREE.TextureLoader().load("assets/fx/fx_muzzle.png"); mz.magFilter = mz.minFilter = THREE.NearestFilter; mz.colorSpace = THREE.SRGBColorSpace; mz.repeat.set(1 / 3, 1 / 3);   // PixelFX projectiles/lc-muzzle: 7 frames, 3 columns
     this.casings = []; this.tracers = [];
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: mz, color: 0xffe9a0, transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, side: THREE.DoubleSide })); this.flash.visible = false; this.flash.renderOrder = 11;
@@ -152,9 +164,9 @@ export class FpRig {
       // every shot: a streak from the muzzle to where the sights point, and a spent casing out of the port
       if (sw && sw.anim === "shot" && sw !== this._shotSw) { this._shotSw = sw; w.updateMatrix(); const col = this.ms.trail || 0xffe9a0;
         const M = new THREE.Vector3(...MUZZLE).applyMatrix4(w.matrix), E = new THREE.Vector3(0, -0.4, -150), d = E.clone().sub(M), L = d.length();
-        const tr = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); tr.position.copy(M).addScaledVector(d, 0.5); tr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize()); tr.scale.z = L; this.rig.add(tr); this.tracers.push({ m: tr, at: time });
+        const tr = streakMesh(col, 0.5); tr.position.copy(M); tr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize()); tr.scale.z = L; this.rig.add(tr); this.tracers.push({ m: tr, at: time });
         const c = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.14), new THREE.MeshLambertMaterial({ color: 0xd8a830 })); c.position.copy(new THREE.Vector3(...PORT).applyMatrix4(w.matrix)); this.rig.add(c); this.casings.push({ m: c, v: [2.6 + Math.random() * 1.6, 3.6 + Math.random() * 1.6, 0.6], at: time }); }
-      for (let i = this.tracers.length - 1; i >= 0; i--) { const x = this.tracers[i], k = (time - x.at) / 90; if (k >= 1 || k < 0 || !show) { this.rig.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); this.tracers.splice(i, 1); } else x.m.material.opacity = 1 - k; }
+      for (let i = this.tracers.length - 1; i >= 0; i--) { const x = this.tracers[i], k = (time - x.at) / 90; if (k >= 1 || k < 0 || !show) { this.rig.remove(x.m); x.m.userData.mat.dispose(); this.tracers.splice(i, 1); } else x.m.userData.mat.opacity = 1 - k; }
       for (let i = this.casings.length - 1; i >= 0; i--) { const c = this.casings[i]; c.v[1] -= 30 * dt; c.m.position.x += c.v[0] * dt; c.m.position.y += c.v[1] * dt; c.m.position.z += c.v[2] * dt; c.m.rotation.x += dt * 19; c.m.rotation.z += dt * 13; if (time - c.at > 600 || time < c.at || !show) { this.rig.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); this.casings.splice(i, 1); } } }
     // forearms from the elbows (off the bottom of the screen) to the hands on the grip
     w.updateMatrix(); const grip = new THREE.Vector3(0, this.gun ? -0.6 : 0.4, 0).applyMatrix4(w.matrix), grip2 = new THREE.Vector3(0, this.gun ? -0.2 : -3.4, this.gun ? 2.4 : 0).applyMatrix4(w.matrix);
@@ -163,8 +175,8 @@ export class FpRig {
     const left = this.two || !!sk || !!LH || (this.gun && this.aimK > 0.5) || heavyK > 0 || /slam|quake|iaiDown/.test(cur?.anim || ""); this.armL.visible = this.handL.visible = left; if (left) place(this.armL, this.handL, LH || grip2, -9.5);
     if (LH) for (const m of [this.mag, this.can]) if (m.visible) { m.position.copy(LH); m.position.y += m === this.can ? 1.2 : 0.9; m.rotation.set(LR[0], LR[1] || 0, LR[2] || 0); }
     // the body follows the weapon: the camera turns, tips and drops a little with the hand
-    const tgt = { yaw: -(this.P[0] - idle[0][0]) * 0.0075, pitch: (this.P[1] - idle[0][1]) * 0.0045 - recoil * 0.012, roll: (this.R[2] - idle[1][2]) * 0.022, y: -1.3 * heavyK, fov: -5 * heavyK - 13 * (this.gun ? this.aimK : 0) + (s.hitAt && time - s.hitAt < 140 ? (cur?.fin || cur?.heavy ? 7 : 4) * (1 - (time - s.hitAt) / 140) : 0) };
-    if (this.punch) { const a = (time - this.punch.at) / 190; if (a >= 1) this.punch = null; else { const w = Math.cos(a * Math.PI * 1.5) * (1 - a) ** 2; tgt.yaw += this.punch.yaw * w * 3; tgt.pitch += this.punch.pitch * w * 3; tgt.roll += this.punch.roll * w * 3; } }
+    const tgt = { yaw: -(this.P[0] - idle[0][0]) * 0.0075, pitch: (this.P[1] - idle[0][1]) * 0.0045 - recoil * 0.012, roll: (this.R[2] - idle[1][2]) * 0.022, y: -1.3 * heavyK, fov: -5 * heavyK - 13 * (this.gun ? this.aimK : 0) + (s.hitAt && time >= s.hitAt && time - s.hitAt < 140 ? (cur?.fin || cur?.heavy ? 7 : 4) * (1 - (time - s.hitAt) / 140) : 0) };
+    if (this.punch) { const a = (time - this.punch.at) / 190; if (a >= 1 || a < 0) this.punch = null; else { const w = Math.cos(a * Math.PI * 1.5) * (1 - a) ** 2; tgt.yaw += this.punch.yaw * w * 3; tgt.pitch += this.punch.pitch * w * 3; tgt.roll += this.punch.roll * w * 3; } }
     for (const k2 of Object.keys(o)) o[k2] += (tgt[k2] - o[k2]) * Math.min(1, dt * (this.punch ? 40 : 18));
     this.ribbon(time, striking && !this.gun);
   }
@@ -173,8 +185,8 @@ export class FpRig {
     const S = this.samples, cam = this.v.cam, w = this.weapon;
     if (on) { w.updateWorldMatrix(true, false); const tip = cam.worldToLocal(w.localToWorld(new THREE.Vector3(0, this.tipLen, 0))), mid = cam.worldToLocal(w.localToWorld(new THREE.Vector3(0, this.tipLen * 0.42, 0))); S.push({ tip, mid, at: time }); if (S.length > this.N) S.shift(); }
     while (S.length && time - S[0].at > 190) S.shift();
-    const geo = this.trail.geometry, pos = geo.attributes.position.array, col = geo.attributes.color.array, c = new THREE.Color(this.ms.trail || 0xe8e6e0);
-    S.forEach((q, i) => { const k = Math.max(0, 1 - (time - q.at) / 190) * (i / Math.max(1, S.length - 1)) ** 0.6; pos.set([q.tip.x, q.tip.y, q.tip.z, q.mid.x, q.mid.y, q.mid.z], i * 6); col.set([c.r * k, c.g * k, c.b * k, c.r * k * 0.25, c.g * k * 0.25, c.b * k * 0.25], i * 6); });
-    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true; geo.setDrawRange(0, Math.max(0, S.length - 1) * 6);
+    streakFrame(time); const geo = this.trail.geometry, pos = geo.attributes.position.array, col = geo.attributes.color.array, uv = geo.attributes.uv.array, c = new THREE.Color(this.ms.trail || 0xe8e6e0);
+    S.forEach((q, i) => { const k = Math.max(0, 1 - (time - q.at) / 190) * (i / Math.max(1, S.length - 1)) ** 0.6; pos.set([q.tip.x, q.tip.y, q.tip.z, q.mid.x, q.mid.y, q.mid.z], i * 6); col.set([c.r * k, c.g * k, c.b * k, c.r * k * 0.7, c.g * k * 0.7, c.b * k * 0.7], i * 6); const u = i / Math.max(1, S.length - 1); uv.set([u, 1, u, 0], i * 4); });
+    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = geo.attributes.uv.needsUpdate = true; geo.setDrawRange(0, Math.max(0, S.length - 1) * 6);
   }
 }

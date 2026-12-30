@@ -20,6 +20,7 @@ import {
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
+const BR_BODY = 6;
 export class Npc {
   // ================= NPC agents =================
   refreshStaff() {
@@ -191,7 +192,8 @@ export class Npc {
   hitsFrom(src) {
     const reach = (src.wp.reach || 16) * (src.reachMul || 1), side = src.side ?? 10;
     const d3 = src.dir;   // first person: the same reach box, turned toward where the attacker looks
-    const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; if (src.around) return Math.hypot(dx, dy) <= reach; if (d3) { const al = dx * d3.x + dy * d3.y, sd = Math.abs(dx * d3.y - dy * d3.x); return al >= -3 && al <= reach && sd <= side; } return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
+    // an escaped abnormality has bulk: a blow reaches it at its surface (BODY nearer than its centre), so nobody has to stand inside it
+    const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y, body = o.isBreacher ? BR_BODY : 0; if (src.around) return Math.hypot(dx, dy) <= reach + body; if (d3) { const al = dx * d3.x + dy * d3.y, sd = Math.abs(dx * d3.y - dy * d3.x); return al >= -3 && al <= reach + body && sd <= side + body * 0.5; } return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
     let landed = false; const hitBrs = [], hitEmps = [];
     // the cut itself (PixelFX impacts/lc-slash, tinted with the weapon's colour and turned to the move)
     const SL = { diagR: [-0.6, 1], diagL: [0.6, 0], sweepR: [0, 1], sweepL: [0, 0], spin: [0, 0, 1.7], cross: [-0.5, 1, 1.4], iai: [0.15, 0, 1.6], overhead: [-1.5708, 0], iaiDown: [-1.5708, 0, 1.5], slam: [-1.5708, 0, 1.3], quake: [-1.5708, 0, 1.5], rise: [1.5708, 0], flick: [-0.9, 1, 0.7], flickL: [0.9, 0, 0.7] }[src.anim];

@@ -3,10 +3,11 @@
 // into looking around. World x → x, world y → z, 16 units per tile. Loaded on demand (three.js).
 import * as THREE from "three";
 import { buildFloor, textPlane, WALL_H } from "./world.js";
-import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, giftModel, lookSig, setWeaponStage } from "./kit.js";
+import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, giftModel, lookSig, setWeaponStage, setSuitStage } from "./kit.js";
+import "./icons.js";
 import { DEPT_PAL } from "./tex.js";
 import { ABNO3D } from "./abnos.js";
-import { FpRig } from "./fp.js";
+import { FpRig, streakMesh } from "./fp.js";
 import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
 import { MOVESETS, RESOURCES, resStage, maxHp, maxSp } from "../game/rules.js";
@@ -18,7 +19,7 @@ const POST = {
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
   // ink outlines from depth edges, a vignette, a red pulse when hurt or while an alarm is on
   fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, fade, alarm, time; uniform vec4 flash;
-    float lin(vec2 uv){ float z = texture2D(tD, uv).x * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
+    float lin(vec2 uv){ float z = max(0., (texture2D(tD, uv).x - 0.1) / 0.9) * 2. - 1.; /* the world's depth sits in 0.1..1, my hands and weapon in front of it */ return 2. * near * far / (far + near - z * (far - near)); }
     void main(){
       vec3 c = texture2D(tC, vUv).rgb; float d = lin(vUv);
       float e = abs(lin(vUv + vec2(px.x, 0.)) - d) + abs(lin(vUv - vec2(px.x, 0.)) - d) + abs(lin(vUv + vec2(0., px.y)) - d) + abs(lin(vUv - vec2(0., px.y)) - d);
@@ -47,7 +48,7 @@ export class View3D {
     this.cam = new THREE.PerspectiveCamera(72, 1, 0.4, 700); this.scene.add(this.cam);
     this.hemi = new THREE.HemisphereLight(0xb8b8c0, 0x34343c, 1.05); this.scene.add(this.hemi);
     this.lights = Array.from({ length: 7 }, () => { const l = new THREE.PointLight(0xffffff, 0, 150, 1); this.scene.add(l); return l; });
-    this.target = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4), samples: this.lite ? 0 : 4, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    this.target = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4), magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
     this.postMat = new THREE.ShaderMaterial(POST); this.postScene = new THREE.Scene(); this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMat));
     this.floors = {}; this.curFloor = -1; this.yaw = 0; this.pitch = 0; this.locked = false;
@@ -202,7 +203,13 @@ export class View3D {
     if (this.lite && (this._fr = (this._fr || 0) + 1) % 6) return;
     this.syncCctv(F, f, p);
     const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t; U.flash.value.w = Math.max(0, U.flash.value.w - dt * 2.6);
-    this.r.setRenderTarget(this.target); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
+    // two passes into one picture: the world in the far nine tenths of the depth range, then my own hands, weapon and
+    // camera effects in the near tenth — so they are never lost inside whatever I am standing against
+    { const gl = this.r.getContext(), kids = this.cam.children, world = this.scene.children.filter((c) => c !== this.cam && !c.isLight), bg = this.scene.background;
+      this.r.setRenderTarget(this.target); const kv = kids.map((c) => c.visible); kids.forEach((c) => { c.visible = false; }); gl.depthRange(0.1, 1); this.r.render(this.scene, this.cam);
+      kids.forEach((c, i) => { c.visible = kv[i]; }); const wv = world.map((c) => c.visible); world.forEach((c) => { c.visible = false; }); this.scene.background = null; this.r.autoClear = false; gl.depthRange(0, 0.1); this.r.render(this.scene, this.cam);
+      gl.depthRange(0, 1); this.r.autoClear = true; this.scene.background = bg; world.forEach((c, i) => { c.visible = wv[i]; }); }
+    this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
   }
   // the markers of the work being done (game/workact.js): the spot to go to, the circling companion marker and its
   // ring, the part to watch or strike, the floor about to be struck
@@ -240,10 +247,10 @@ export class View3D {
   syncFx3(time) {
     const s = this.s, q = s._fx3; if (q?.length) { for (const f of q.splice(0)) {
       const col = f.kind === "pillar" ? 0xffe080 : f.c || 0xe8e6e0, mk = (geo, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-      if (f.kind === "tracer") { const dx = f.x2 - f.x, dz = f.y2 - f.y, L = Math.hypot(dx, dz) || 1, m = mk(new THREE.BoxGeometry(0.35, 0.35, L), 0.95); m.position.set(f.x + dx / 2, 15.5, f.y + dz / 2); m.rotation.y = Math.atan2(dx, dz); this.dyn.add(m); (this.fx3s ||= []).push({ g: m, at: time, life: 110, kind: "tracer" }); continue; }
+      if (f.kind === "tracer") { const dx = f.x2 - f.x, dz = f.y2 - f.y, L = Math.hypot(dx, dz) || 1, m = streakMesh(col, 1.6); m.position.set(f.x, 15.5, f.y); m.rotation.y = Math.atan2(dx, dz); m.scale.z = L; this.dyn.add(m); (this.fx3s ||= []).push({ g: m, at: time, life: 110, kind: "tracer" }); continue; }
       if (f.kind === "pillar") this.fx("pillar", f.x, f.y, {}); else this.fx("finisher", f.x, f.y, { c: col, k: 1.5 }); } }
-    for (let i = (this.fx3s ||= []).length - 1; i >= 0; i--) { const x = this.fx3s[i], k = (time - x.at) / x.life; if (k >= 1) { this.dyn.remove(x.g); x.g.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); this.fx3s.splice(i, 1); continue; }
-      x.g.material.opacity = 1 - k; }
+    for (let i = (this.fx3s ||= []).length - 1; i >= 0; i--) { const x = this.fx3s[i], k = (time - x.at) / x.life; if (k >= 1) { this.dyn.remove(x.g); x.g.userData.mat.dispose(); this.fx3s.splice(i, 1); continue; }
+      x.g.userData.mat.opacity = 1 - k; }
   }
   syncAbno(i, u, sl, t) {
     const D = u.data, want = D && !u.breach ? D.id : null; let a = this.abnos[i];
@@ -304,7 +311,8 @@ export class View3D {
       r.walk += ((sp > 4 ? 1 : 0) - r.walk) * Math.min(1, dt * 10);
       const sr = a.swingT >= 0 ? (s.time.now - a.swingT) / (a.swingDur || 380) : -9, sw = sr < 0 && sr > -2.2 ? 0.29 * Math.max(0, 1 + sr * 0.55) : sr;
       r.aim = (r.aim || 0) + ((a.drawn && !dead ? 1 : 0) - (r.aim || 0)) * Math.min(1, dt * 7);
-      { const w = r.o.userData.weapon; if (w) { if (a.isClerk) w.visible = r.aim > 0.12; setWeaponStage(w, a.m ? resStage(RESOURCES[a.m.weapon], a._cs?.res ?? a.resN ?? 0) : 0); } }
+      { const w = r.o.userData.weapon, st = a.m ? resStage(RESOURCES[a.m.weapon], a._cs?.res ?? a.resN ?? 0) : 0; if (w) { if (a.isClerk) w.visible = r.aim > 0.12; setWeaponStage(w, st); }
+        setSuitStage(r.o, a.m && a.m.suit === a.m.weapon ? st : 0); }   // the suit of the same E.G.O wakes with its weapon
       poseEmployee(r.o, t + r.h, { aim: r.aim, walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.parryUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
       this.marks(a, r, t, dead);
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
