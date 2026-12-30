@@ -118,10 +118,7 @@ export class View3D {
     // let out: the level does not vanish, it drains (and the gas goes into the room as it does)
     if (F._rk > 0.8 && k < 0.2) { const M = MAIN_F(f); for (let i = 0; i < 7; i++) this.fx("gas", M.x1 + 16 + Math.random() * (M.x2 - M.x1 - 32), M.y1 + 20 + Math.random() * (M.y2 - M.y1 - 40), { c: 0x58f0a0, k: 1.5 + Math.random() * 0.6, op: 0.28, h: 17, wait: i * 0.07 }); }
     F._rk = k; const draining = L.shown > k + 0.02; L.shown = draining ? Math.max(k, L.shown - dt * 1.3) : k;
-    const H = 23 * L.shown, amp = draining ? 0.7 : 0.22; L.tank.visible = H > 0.15; if (!L.tank.visible) return;
-    L.body.scale.y = Math.max(0.05, H - 0.5); L.tex.repeat.set(2, Math.max(0.2, H / 5)); L.tex.offset.set(Math.sin(t * 0.7) * 0.06, -t * (draining ? -0.9 : 0.12));
-    L.cols.forEach((c, i) => { const w = Math.sin(t * 3.1 + i * 0.9) * amp + Math.sin(t * 1.7 - i * 1.6) * amp * 0.6; c.position.y = Math.max(0, H - 0.9); c.scale.y = Math.max(0.2, 0.9 + w); });
-    L.bubbles.forEach((b) => { const u = b.userData, y = ((t * u.sp + u.ph) % 23); b.visible = y < H - 0.8; b.position.set(u.x + Math.sin(t * 2 + u.ph) * 0.3, y, u.z); });
+    const U = L.liq.material.uniforms; U.level.value = 23 * L.shown; U.t.value = t; U.amp.value += ((draining ? 0.75 : 0.22) - U.amp.value) * Math.min(1, dt * 4); L.liq.visible = L.shown > 0.01;
   }
   // every effect sheet loaded ahead: an effect's first frames are its point (a parry's flash), a sheet still loading loses them
   preloadFx() { for (const name of Object.keys(FXDEF)) for (const v of FX_VARIANTS[name] || [null]) { const key = v ? `fx_${name}_${v}` : `fx_${name}`; this.fxBase[key] ||= this.tex.load(`assets/fx/${key}.png`); } }
