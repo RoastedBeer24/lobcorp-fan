@@ -9,7 +9,10 @@ import * as THREE from "three";
 import { weaponModel, suitOf, setWeaponStage } from "./kit.js";
 import { MOVESETS } from "../game/rules.js";
 
-const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = { penitence: 1.5 }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
+const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = { penitence: 1.5 },
+  // a blade is turned on its grip so that the edge leads every cut (the model's edge is on its +z side: left alone it
+  // faced the wielder, and the sword looked held backwards). Angles about the grip: π = edge away / down.
+  EDGE = { daredevil: { rest: PI, sweepR: PI * 1.5, sweepL: PI * 0.5, spin: PI * 1.5, cross: PI * 1.5, diagR: PI + 0.8, diagL: PI - 0.8, rise: PI * 2, overhead: PI, slam: PI, iaiDown: PI, iai: PI * 0.5, thrust: PI, chiburi: PI * 0.5 } }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
 // guns: carried low at the right hip pointing a little inward; the right button brings the sights up to the eye (AIM).
 // Reloading and 소다's can are acted out by the left hand (LH: where it is, in view space) with a prop in it.
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], sm = (u, a, b) => { const k = Math.max(0, Math.min(1, (u - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -75,7 +78,7 @@ export class FpRig {
   setWeapon(id, e) {
     if (this.weapon) this.rig.remove(this.weapon);
     this.ms = MOVESETS[id] || MOVESETS.baton; this.gun = !!this.ms.ammo; const sc = this.gun ? GUN_SCALE : SCALE;
-    const wm = (this.wm = weaponModel(id)), w = (this.weapon = new THREE.Group()); w.add(wm); this.roll = 0; w.scale.setScalar(sc); this.rig.add(w); this.wid = id;
+    const wm = (this.wm = weaponModel(id)), w = (this.weapon = new THREE.Group()); w.add(wm); this.roll = 0; w.scale.setScalar(sc); this.rig.add(w); this.wid = id; this.roll = EDGE[id]?.rest || 0; wm.rotation.y = this.roll;
     w.updateMatrixWorld(true); this.tipLen = new THREE.Box3().setFromObject(w).max.y / sc; this.two = id === "regret" || id === "daredevil";
     if (this.gun) { w.add(this.flash); this.flash.position.set(MUZZLE[0], MUZZLE[1] + 0.3, MUZZLE[2] + 0.6); } else this.flash.removeFromParent();
     const S = suitOf(e || {}); this.armR.material.color.set(S.coat); this.armL.material.color.set(S.coat); const skin = e?.look?.skin || "#f2ccb0"; this.handR.material.color.set(skin); this.handL.material.color.set(skin);
@@ -138,7 +141,8 @@ export class FpRig {
     }
     }
     if (recoil) { const r = recoil * recoil; this.P[1] += 1 * r; this.P[2] += 1.7 * r; this.R[0] -= 0.42 * r; }
-    { const want = cur || sk || s.heavy || this.gun || time < (cs.stanceUntil || 0) ? 0 : ROLL[this.wid] || 0; this.roll += (want - this.roll) * Math.min(1, dt * 12); this.wm.rotation.y = this.roll; }
+    { const E = EDGE[this.wid], want = E ? E[sk ? sk.id : cur ? cur.anim : s.heavy ? s.heavy.anim : "rest"] ?? E.rest : cur || sk || s.heavy || this.gun || time < (cs.stanceUntil || 0) ? 0 : ROLL[this.wid] || 0;
+      this.roll += (want - this.roll) * Math.min(1, dt * (E ? 22 : 12)); this.wm.rotation.y = this.roll; }
     const sway = moving ? Math.sin(t * 9) : 0, breathe = Math.sin(t * 1.7) * 0.08;
     const w = this.weapon; w.position.set(this.P[0] + sway * 0.18, this.P[1] + Math.abs(sway) * 0.22 + breathe, this.P[2]); w.rotation.set(this.R[0], this.R[1], this.R[2]);
     { if (sw && sw.anim === "shot" && sw !== this._shotSw) this.shotAt = sw.start;   // the rig keeps the shot's time itself: the scene forgets a shot before its flash is over
