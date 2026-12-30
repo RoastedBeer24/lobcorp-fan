@@ -6,7 +6,7 @@ import { newGame, loadGame, saveGame, clearGame, loadSettings, saveSettings, ran
 import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";
 import { Breacher } from "../breach.js";
-import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
+import { opaqueAt, T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
   floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase, canSee, sightPolygon } from "../layout.js";
 import { setSpeed, getSpeed, setBackgroundKeep } from "../../game/clock.js";
 import { employeeSight, abnoSight } from "../../game/sight.js";
@@ -183,6 +183,15 @@ export class Npc {
   nearestElevator(p) { return ELEVATORS.filter((e) => e.floor === floorOf(p)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; }
   // weapon hits from the local player or a remote player: suppress panicking colleagues, hurt breachers;
   // a murderous attacker hurts colleagues too
+  // a wall, a lift shaft or a shut unit door at this point
+  blockedAt(x, y) {
+    if (opaqueAt(x, y)) return true;
+    for (const u of this.units) { const d = u.slot.door; if (Math.abs(x - d.x) < 9 && Math.abs(y - d.y) < 7) return !u.doorOpen; }
+    return false;
+  }
+  pathClear(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 3); for (let i = 1; i < n; i++) { const t = i / n; if (this.blockedAt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false; } return true; }
+  // how far a shot from `a` flies along (dx, dy) before something solid, up to `reach`
+  rayReach(a, dx, dy, reach) { for (let d = 3; d < reach; d += 3) if (this.blockedAt(a.x + dx * d, a.y + dy * d)) return d; return reach; }
   playerHits() {
     const e = this.G.employee;
     this.hitsFrom({ x: this.player.x, y: this.player.y, facing: this.facing, wp: WEAPONS[e.weapon], dmg: weaponDmg(e), murder: this.state.panic?.type === "fortitude", self: this.playerTarget(), name: e.name, who: "me", dir: this.fpDir?.() });
@@ -193,7 +202,9 @@ export class Npc {
     const reach = (src.wp.reach || 16) * (src.reachMul || 1), side = src.side ?? 10;
     const d3 = src.dir;   // first person: the same reach box, turned toward where the attacker looks
     // an escaped abnormality has bulk: a blow reaches it at its surface (BODY nearer than its centre), so nobody has to stand inside it
-    const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y, body = o.isBreacher ? BR_BODY : 0; if (src.around) return Math.hypot(dx, dy) <= reach + body; if (d3) { const al = dx * d3.x + dy * d3.y, sd = Math.abs(dx * d3.y - dy * d3.x); return al >= -3 && al <= reach + body && sd <= side + body * 0.5; } return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
+    let inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y, body = o.isBreacher ? BR_BODY : 0; if (src.around) return Math.hypot(dx, dy) <= reach + body; if (d3) { const al = dx * d3.x + dy * d3.y, sd = Math.abs(dx * d3.y - dy * d3.x); return al >= -3 && al <= reach + body && sd <= side + body * 0.5; } return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
+    // nothing lands through a wall or a shut containment door (its window is glass: seen through, not struck through)
+    { const reachOk = inReach; inReach = (o) => reachOk(o) && this.pathClear(src, o); }
     let landed = false; const hitBrs = [], hitEmps = [];
     // the cut itself (PixelFX impacts/lc-slash, tinted with the weapon's colour and turned to the move)
     const SL = { diagR: [-0.6, 1], diagL: [0.6, 0], sweepR: [0, 1], sweepL: [0, 0], spin: [0, 0, 1.7], cross: [-0.5, 1, 1.4], iai: [0.15, 0, 1.6], overhead: [-1.5708, 0], iaiDown: [-1.5708, 0, 1.5], slam: [-1.5708, 0, 1.3], quake: [-1.5708, 0, 1.5], rise: [1.5708, 0], flick: [-0.9, 1, 0.7], flickL: [0.9, 0, 0.7] }[src.anim];
@@ -202,8 +213,8 @@ export class Npc {
     for (const br of this.breachers) if (br.alive && inReach(br)) { const ip = this.impactPoint(src, br, mine);
       if (mine && SL && src.trail != null) this.playFx("slash", ip.x, ip.y, { c: src.trail, r: SL[0], flip: !!SL[1], h: ip.h, a: 0.3 * (SL[2] || 1) * (src.big ? 1.2 : 1), local: true });   // my cut, marked on the body where it landed
       if (src.big && src.trail != null) this.playFx("finisher", ip.x, ip.y, { c: src.trail, k: 1.2, h: ip.h, a: mine ? 0.46 : 0 }); this.playFx("hit", ip.x, ip.y, { v: src.wp.type, flip: src.facing < 0, h: ip.h, a: mine ? (src.big ? 0.26 : 0.19) : 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self, { big: src.big, dir: d3 }); hitBrs.push(br); this.markAttack(src.who || src.self); landed = true; this.cue(src.big ? "finisher" : "hit"); if (src.who === "me") { this.shake(src.big ? 0.75 : 0.35); this.hitAt = this.time.now; this.hitBig = !!src.big; if (src.big) this.view3d?.flash(src.trail, 0.22); } }
-    if (src.anim === "shot") { const dx = d3 ? d3.x : src.facing, dy = d3 ? d3.y : 0, tb = hitBrs.sort((a, b) => Math.hypot(a.x - src.x, a.y - src.y) - Math.hypot(b.x - src.x, b.y - src.y))[0], ex = tb ? tb.x : src.x + dx * reach, ey = tb ? tb.y : src.y + dy * reach, c = src.trail ?? 0xffe08a;
-      this.fx3("tracer", src.x + dx * 9, src.y + dy * 9, { x2: Math.round(ex), y2: Math.round(ey), c, mine: src.who === "me" }); if (tb) this.playFx("splash", ex - dx * 5, ey - dy * 5, { c }); }
+    if (src.anim === "shot") { const dx = d3 ? d3.x : src.facing, dy = d3 ? d3.y : 0, tb = hitBrs.sort((a, b) => Math.hypot(a.x - src.x, a.y - src.y) - Math.hypot(b.x - src.x, b.y - src.y))[0], free = tb ? 0 : this.rayReach(src, dx, dy, reach), ex = tb ? tb.x : src.x + dx * free, ey = tb ? tb.y : src.y + dy * free, c = src.trail ?? 0xffe08a;
+      this.fx3("tracer", src.x + dx * 9, src.y + dy * 9, { x2: Math.round(ex), y2: Math.round(ey), c, mine: src.who === "me" }); if (tb || free < reach - 1) this.playFx("splash", ex - dx * (tb ? 5 : 1.5), ey - dy * (tb ? 5 : 1.5), { c }); }   // on the target, or on the wall that stopped it
     if (hitBrs.length) this.onWeaponHit(src.who === "me" ? "me" : src.self, hitBrs, src.big);
     // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
     for (const o of this.everyone()) {

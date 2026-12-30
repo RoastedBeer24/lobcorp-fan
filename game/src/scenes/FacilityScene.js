@@ -261,7 +261,7 @@ export default class FacilityScene extends Phaser.Scene {
 
 
   // ================= interaction =================
-  canAct() { return this.started && !this.ui.modalOpen && !this.state.panic && !this.state.dead; }
+  canAct() { return this.started && !this.ui.modalOpen && !this.ui.consoleOpen && !this.state.panic && !this.state.dead; }
   near(o) { return Phaser.Math.Distance.Between(this.player.x, this.player.y, o.x, o.y) < o.r; }
   nearest() {
     const cs = (this.isClient ? this.netCorpses || [] : (this.corpses || []).filter((c) => this.canCarry(c))).filter((c) => !c.carrier && !c.carried)

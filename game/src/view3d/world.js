@@ -105,7 +105,11 @@ export function buildFloor(f) {
   B.box(D.pipe, T, 35, oz + T + 0.4, 9 * T, 2.6, 2.6);
   // ---- main room / rest room (tiles 11..19): the regenerator, lockers, a bench line, a vending machine
   const R = REGEN_POS(f), rx = R.x, rz = oz + T;
-  B.box(C.steelDark, rx - 9, 0, rz, 18, 3, 3.4).box(C.glassGreen, rx - 5, 3, rz + 0.4, 10, 24, 2.6).box(C.steel, rx - 7, 27, rz, 14, 3, 3.4).box(C.steelDark, rx - 1.5, 30, rz + 0.5, 3, H - 30, 2.4);
+  B.box(C.steelDark, rx - 9, 0, rz, 18, 3, 3.4).box(C.steel, rx - 7, 27, rz, 14, 3, 3.4).box(C.steelDark, rx - 1.5, 30, rz + 0.5, 3, H - 30, 2.4);
+  // the tube: dark glass, and inside it the liquid that climbs as the gauge fills (view.syncRegen scales it)
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(10, 24, 2.6), new THREE.MeshBasicMaterial({ color: 0x0c2a22, transparent: true, opacity: 0.45, depthWrite: false })); tube.position.set(rx, 15, rz + 1.7); tube.renderOrder = 2; extra.add(tube);
+  const lg = new THREE.BoxGeometry(9, 1, 1.8); lg.translate(0, 0.5, 0); const regenLiq = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: 0x58f0a0 })); regenLiq.position.set(rx, 3.2, rz + 1.7); regenLiq.scale.y = 0.01; extra.add(regenLiq);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 1.8), new THREE.MeshBasicMaterial({ color: 0xc8ffe0 })); top.position.set(0, 1, 0); regenLiq.add(top);
   lamps.push({ x: rx, y: 14, z: rz + 14, color: 0x50f0a0 });
   B.box(C.wood, 11.5 * T, 6, rz + 0.3, 4 * T, 1.4, 3.2).box(C.steelDark, 11.5 * T + 2, 0, rz + 0.6, 2, 6, 2.4).box(C.steelDark, 15.5 * T - 4, 0, rz + 0.6, 2, 6, 2.4);
   B.box(C.red, 19 * T + 12.5, 0, oz + 5 * T, 3.2, 26, 14).box(mat("lampCold"), 19 * T + 12.2, 12, oz + 5 * T + 2, 0.3, 11, 10);
@@ -197,5 +201,5 @@ export function buildFloor(f) {
     else B.box(C.wood, x, 9.6, z, it.w, 1.2, it.d).box(C.steelDark, x + 0.6, 0, z + 0.6, 1.2, 9.6, 1.2).box(C.steelDark, x + it.w - 1.8, 0, z + 0.6, 1.2, 9.6, 1.2).box(C.steelDark, x + 0.6, 0, z + it.d - 1.8, 1.2, 9.6, 1.2).box(C.steelDark, x + it.w - 1.8, 0, z + it.d - 1.8, 1.2, 9.6, 1.2)
       .box(mat("r_white", { base: "#e8e6e0", amt: 0.03 }), x + 2, 10.8, z + 1.2, 5, 0.25, 3.4).box(mat("r_paperY", { base: "#e8d88a" }), x + 8, 10.8, z + 1.8, 3.4, 0.25, 2.6).box(band, x + it.w - 4.4, 10.8, z + 2, 1.8, 2, 1.8); }
   const group = B.build(); group.add(extra);
-  return { group, lamps, doors, signs, warn, cctv };
+  return { group, lamps, doors, signs, warn, cctv, regenLiq };
 }

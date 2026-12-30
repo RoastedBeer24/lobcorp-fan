@@ -38,7 +38,8 @@ function bindLook(box, look, rerender) {
 import { KEY_LABELS, DEFAULT_KEYS, loadGuestChar, saveGuestChar, newGuestChar, SLOTS, getSlot, setSlot, slotInfo, loadGame, clearGame, exportSlot, importText } from "../game/save.js";
 import { DEPTS, FLOORS, FLOOR_UP, CMD_UP, TT2_SPEEDS, upTable, CLERK_BENEFIT } from "../scenes/layout.js";
 import { getSpeed, primeKeepAlive, primeOnGesture } from "../game/clock.js";
-import { screenInfo } from "./touch.js";
+import { screenInfo, isInstalled } from "./touch.js";
+import { initConsole } from "./console.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -60,7 +61,7 @@ const keyName = (k) => ({ ESC: "Esc", SPACE: "Space", SHIFT: "Shift", CTRL: "Ctr
 
 export default class UI {
   constructor(scene) {
-    this.s = scene;
+    this.s = scene; this.console = initConsole(this); this.bindFullscreen();
     this.modalOpen = false;
     this.capturing = null;
     primeOnGesture(() => !!scene.settings?.bgKeep);   // background keep-alive needs one tap per session to allow its sound
@@ -72,6 +73,16 @@ export default class UI {
   }
 
   click() { this.s.sfx("ui_click", "ui"); }
+  // Full screen by default (settings.autoFull). A browser only grants it on a key or a click, so the first one asks;
+  // leaving full screen by hand is respected until the page is loaded again. In full screen Esc is asked for the game
+  // (Keyboard Lock, Chrome / Edge): it opens the menu instead of dropping out — holding Esc still leaves.
+  bindFullscreen() {
+    if (navigator.webdriver || isInstalled() || matchMedia?.("(pointer: coarse)").matches) return;
+    const lockEsc = () => { try { navigator.keyboard?.lock?.(["Escape"])?.catch?.(() => {}); } catch { /* not offered */ } };
+    const go = (e) => { if (!this.s.settings?.autoFull || this._leftFull || document.fullscreenElement || e?.key === "Escape") return; try { document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.then(lockEsc).catch(() => {}); } catch { /* refused */ } };
+    addEventListener("pointerdown", go, true); addEventListener("keydown", go, true);
+    document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) { this._wasFull = true; lockEsc(); } else if (this._wasFull) this._leftFull = true; });
+  }
 
   // ---------- HUD ----------
   renderHud() {
@@ -728,7 +739,7 @@ export default class UI {
     let body = "";
     if (tab === "sound") body = slider("sMaster", "전체 음량", st.master) + slider("sSfx", "효과음", st.sfx) + slider("sUi", "UI 소리", st.ui);
     if (tab === "screen") body = `<div class="slider"><span>화면 배율</span><select id="sZoom">${["auto", "2", "3", "4", "5"].map((z) => `<option value="${z}" ${st.zoom === z ? "selected" : ""}>${z === "auto" ? "자동" : z + "배"}</option>`).join("")}</select><span></span></div>`
-      + check("sShake", "화면 흔들림", st.shake) + check("sDmg", "피해 숫자 표시", st.damageNumbers)
+      + check("sAutoFull", "전체 화면으로 시작", st.autoFull, "첫 클릭이나 키 입력 때 전체 화면이 됩니다. Esc를 길게 누르면 나갑니다.") + check("sSoftCur", "창에서 게임 커서 사용", st.softCursor, "시점 고정을 풀지 않아 브라우저 알림이 반복되지 않습니다.") + check("sShake", "화면 흔들림", st.shake) + check("sDmg", "피해 숫자 표시", st.damageNumbers)
       + `<button class="btn small" id="sFull">전체 화면 전환</button>`;
     if (tab === "keys") body = `<table class="t keys">${Object.keys(KEY_LABELS).map((k) => `<tr><th>${KEY_LABELS[k]}</th><td><kbd>${this.capturing === k ? "키를 누르세요…" : keyName(st.keys[k])}</kbd></td><td><button class="btn small" data-act="rebind" data-key="${k}">변경</button></td></tr>`).join("")}
         <tr><th>기본 공격</th><td colspan="2"><select id="sAtk"><option value="left" ${st.attackButton === "left" ? "selected" : ""}>마우스 왼쪽</option><option value="right" ${st.attackButton === "right" ? "selected" : ""}>마우스 오른쪽</option></select></td></tr></table>`
@@ -757,6 +768,7 @@ export default class UI {
     bind("sUi", (el) => { st.ui = el.value / 100; $("sUiV").textContent = el.value; });
     bind("sZoom", (el) => { st.zoom = el.value; });
     bind("sShake", (el) => { st.shake = el.checked; }, "change");
+    bind("sAutoFull", (el) => { st.autoFull = el.checked; if (el.checked) this._leftFull = false; }, "change"); bind("sSoftCur", (el) => { st.softCursor = el.checked; }, "change");
     bind("sDmg", (el) => { st.damageNumbers = el.checked; }, "change");
     bind("sArrows", (el) => { st.arrows = el.checked; }, "change");
     bind("sAtk", (el) => { st.attackButton = el.value; }, "change");

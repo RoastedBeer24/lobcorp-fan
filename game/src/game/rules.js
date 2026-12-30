@@ -58,7 +58,7 @@ export const MOVESETS = {
                skill: { id: "chiburi", name: "치부리", sp: 0, cd: 15000, self: 0.1, selfBleed: { chance: 0.5, n: 2 }, perBleed: 2 }, trail: 0xd8e4ff, onHit: { bleed: { chance: 0.3, n: 2 } } },
   wingbeat:  { combo: [{ anim: "flick", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "flickL", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "diagR", ms: 340, gap: 0.9 }, { anim: "sweepL", ms: 460, gap: 1.5, mul: 1.5, reach: 1.2, side: 16, fin: true }],
                heavy: { anim: "sweepR", wind: 350, mul: 1.6, reach: 1.3, side: 16, cd: 2600 }, skill: { id: "bless", name: "요정의 가호", sp: 6, cd: 15000 }, trail: 0x8af8c8 },
-  soda:      { combo: [{ anim: "shot" }], skill: { id: "can", name: "뚜껑 따인 음료수", sp: 0, cd: 12000, heal: [6, 6], share: { n: 2, range: 48, sp: 3 } }, ammo: { mag: 8, reload: 1400 }, trail: 0xe090ff,
+  soda:      { combo: [{ anim: "shot" }], skill: { id: "can", name: "뚜껑 따인 음료수", sp: 0, cd: 12000, heal: [6, 6], share: { n: 2, range: 48, sp: 3 } }, ammo: { mag: 8, reload: 1400, casing: false }, trail: 0xe090ff,
                onHit: { sink: { chance: 0.25, n: 2 } } },   // 뚜껑 따인 음료수: a full magazine becomes the drink (HP, SP; half the SP to the two nearest colleagues)
   pistol:    { combo: [{ anim: "shot" }], ammo: { mag: 6, reload: 2500 }, trail: 0xffe08a },
 };

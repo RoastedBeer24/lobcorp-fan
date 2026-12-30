@@ -199,6 +199,8 @@ export function sightPolygon(o, range = SIGHT, rays = 144) {
   }
   return pts;
 }
+/** the tile at a point is a wall or a lift shaft (stops sight, blows and bullets alike) */
+export const opaqueAt = opaque;
 export function canSee(a, b, range = SIGHT) {
   const ax = a.x, ay = a.y - 6, bx = b.x, by = b.y - 6, d = Math.hypot(bx - ax, by - ay);
   if (d > range) return false;

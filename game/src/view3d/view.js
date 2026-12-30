@@ -5,10 +5,11 @@ import * as THREE from "three";
 import { buildFloor, textPlane, WALL_H } from "./world.js";
 import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, giftModel, lookSig, setWeaponStage, setSuitStage } from "./kit.js";
 import "./icons.js";
+import { initSoftCursor } from "../ui/softcursor.js";
 import { DEPT_PAL } from "./tex.js";
 import { ABNO3D } from "./abnos.js";
 import { FpRig, streakMesh } from "./fp.js";
-import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
+import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf, MAIN_F } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
 import { MOVESETS, RESOURCES, resStage, maxHp, maxSp } from "../game/rules.js";
 import { zoneRect } from "../scenes/sys/radio.js";
@@ -69,14 +70,15 @@ export class View3D {
   bindInput() {
     const cv = this.canvas, s = this.s; let drag = null;
     cv.addEventListener("mousedown", (e) => {
-      if (s.ui.modalOpen) return;
+      if (s.ui.modalOpen || s.ui.consoleOpen) return;
       if (!this.locked) { try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch { /* refused: drag to look */ } }
       if (!this.locked) return;
       if (e.altKey && e.button === 0) s.startHeavy(); else if (e.altKey && e.button === 2) s.useSkill(); else if (e.button === 2) s.aiming = !!s.moveset?.(s.G?.employee).ammo; else if (e.button === 0) s.atkHeld = true;   // right button alone: aim a gun
     });
     addEventListener("mouseup", (e) => { if (e.button === 2) s.aiming = false; else s.atkHeld = false; });
     document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === cv; });
-    addEventListener("mousemove", (e) => { if (this.locked) this.look(e.movementX * 0.0025, e.movementY * 0.0025); });
+    this.soft = initSoftCursor({ isLocked: () => this.locked, wants: () => !!s.ui.modalOpen && s.settings.softCursor !== false });
+    addEventListener("mousemove", (e) => { if (this.locked && !this.soft.on && !s.ui.consoleOpen) this.look(e.movementX * 0.0025, e.movementY * 0.0025); });
     cv.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || !this.locked) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, mouse: e.pointerType === "mouse" && e.button === 0 }; });
     addEventListener("pointermove", (e) => { if (!drag || e.pointerId !== drag.id || this.locked) return; drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); this.look((e.clientX - drag.x) * 0.006, (e.clientY - drag.y) * 0.006); drag.x = e.clientX; drag.y = e.clientY; });
     // where the mouse cannot be captured (some embedded frames): drag to look, a plain click attacks
@@ -100,12 +102,22 @@ export class View3D {
       // o.a: the effect's height as a share of the view (my own blows land a few steps from my eye: sized by the world they
       // would fill the screen), whatever the distance
       if (o.a) { const d = Math.max(3, m.position.distanceTo(this.cam.position)), hh = o.a * 1.45 * d, sg = Math.sign(m.scale.x) || 1; m.scale.set((fw / fh) * hh * sg, hh, 1); }
-      if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar" || name === "stage" || name === "splash" || name === "muzzle") { m.material.blending = THREE.AdditiveBlending; m.material.depthTest = name === "pillar"; }
-      if (name === "hit" || name === "devour" || name === "sink" || name === "bleed" || name === "parry") m.material.depthTest = false; }   // on the body's surface, never lost inside the model
+      if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar" || name === "stage" || name === "splash" || name === "muzzle") { m.material.blending = THREE.AdditiveBlending; }
+      if (o.op != null) m.material.opacity = o.op;
+      // on a body's surface and not lost inside the model — but never through a wall or a pane: drawn with depth, a
+      // little nearer the eye than where it happened
+      if (!o.a && /^(hit|devour|sink|bleed|parry|slash|finisher|splash|stage)$/.test(name)) { const to = this.cam.position.clone().sub(m.position), d = to.length(); if (d > 1) m.position.addScaledVector(to, Math.min(7, d * 0.45) / d); } }
     // my own blow's effects go on the camera's layer, in front of my weapon (the weapon is always drawn over the world)
     if (o.a && !flat) { this.cam.updateMatrixWorld(); this.cam.worldToLocal(m.position); m.material.depthTest = false; m.renderOrder = 12; this.cam.add(m); }
     else { m.renderOrder = 5; this.dyn.add(m); }
-    this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
+    this.fxs.push({ m, t, base, frames, fw, fh, age: -(o.wait || 0) }); if (o.wait) m.visible = false;
+  }
+  // the regenerator: its liquid stands as high as the gauge; when the gauge empties the room gets the gas
+  syncRegen(F, f) {
+    const s = this.s, k = Math.max(0, Math.min(1, (s.regen?.[f] || 0) / (s.regenMs?.(f) || 15000))), L = F.regenLiq; if (!L) return;
+    L.scale.y = Math.max(0.01, 23.4 * k); L.children[0].scale.y = 1 / L.scale.y; L.children[0].position.y = 1 - 0.25 / L.scale.y; L.visible = k > 0.004;
+    if (F._rk > 0.8 && k < 0.2) { const M = MAIN_F(f); for (let i = 0; i < 7; i++) this.fx("gas", M.x1 + 16 + Math.random() * (M.x2 - M.x1 - 32), M.y1 + 20 + Math.random() * (M.y2 - M.y1 - 40), { c: 0x58f0a0, k: 1.5 + Math.random() * 0.6, op: 0.28, h: 17, wait: i * 0.07 }); }
+    F._rk = k;
   }
   // every effect sheet loaded ahead: an effect's first frames are its point (a parry's flash), a sheet still loading loses them
   preloadFx() { for (const name of Object.keys(FXDEF)) for (const v of FX_VARIANTS[name] || [null]) { const key = v ? `fx_${name}_${v}` : `fx_${name}`; this.fxBase[key] ||= this.tex.load(`assets/fx/${key}.png`); } }
@@ -149,13 +161,15 @@ export class View3D {
   update(time, delta) {
     const s = this.s; if (!this.active || !s.player) return;
     const dt = Math.min(0.05, delta / 1000), t = time / 1000, p = (s.state.dead && s.spectateTarget?.()) || s.player, f = floorOf(p), e = s.G?.employee;   // dead in co-op: through a living colleague's eyes
-    if (s.ui.modalOpen && this.locked) document.exitPointerLock?.();
+    if (s.ui.modalOpen && this.locked && s.settings.softCursor === false) document.exitPointerLock?.();   // (else the game's own cursor points inside windows: ui/softcursor.js)
+    this.soft?.sync();
     if (f !== this.curFloor) {
       if (this.floors[this.curFloor]) this.floors[this.curFloor].group.visible = false;
       this.curFloor = f; this.floorData(f).group.visible = true;
       const P = DEPT_PAL[f % 4]; this.hemi.color.setHex(P.amb); this.scene.fog.color.setHex(P.fog); this.scene.background.setHex(P.fog);
     }
     const F = this.floorData(f);
+    this.syncRegen(F, f);
     // camera
     const working = s.state.working && s.state.unit;
     void working;
@@ -193,7 +207,7 @@ export class View3D {
     this.syncPeople(t, dt, f); this.syncBreachers(t, dt, f, time); this.syncBubbles(); this.syncZones(f, t); this.syncCorpses(f);
     // effects and floating texts
     for (let i = this.fxs.length - 1; i >= 0; i--) {
-      const x = this.fxs[i], img = x.base.image; if (!img?.width) continue; x.age += dt;
+      const x = this.fxs[i], img = x.base.image; if (!img?.width) continue; x.age += dt; if (x.age < 0) continue; x.m.visible = true;
       if (!x.up) { x.t.needsUpdate = true; x.up = true; }
       const fr = Math.floor(x.age * 30); if (fr >= x.frames) { x.m.removeFromParent(); x.m.material.dispose(); x.t.dispose(); this.fxs.splice(i, 1); continue; }
       const cols = Math.floor(img.width / x.fw), rows = Math.ceil(x.frames / cols); x.t.repeat.set(1 / cols, 1 / rows); x.t.offset.set((fr % cols) / cols, 1 - (Math.floor(fr / cols) + 1) / rows);

@@ -362,3 +362,14 @@ body.mobile #mini3d { top: 46px !important; }
 .combatHud .rs.s1 { box-shadow: 0 0 0 1px var(--rc); } .combatHud .rs.s2 { box-shadow: 0 0 0 1px var(--rc), 0 0 10px var(--rc); } .combatHud .rs.s1 u i, .combatHud .rs.s2 u i { opacity: 1; }
 /* a window is open: the play controls and read-outs under it are put away (they showed through the dimming) */
 body:has(#modal:not(.hidden)) #touch, body:has(#modal:not(.hidden)) .combatHud, body:has(#modal:not(.hidden)) .aim, body:has(#modal:not(.hidden)) .prompt, body:has(#modal:not(.hidden)) #mini3d, body:has(#modal:not(.hidden)) .workHud { visibility: hidden; }
+
+/* the game's own cursor inside windows while the mouse stays captured (ui/softcursor.js) */
+#softCur { position: fixed; left: 0; top: 0; z-index: 100000; width: 0; height: 0; pointer-events: none; }
+#softCur::before { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 20px; background: #fff; clip-path: polygon(0 0, 0 16px, 4px 12px, 7px 19px, 10px 18px, 7px 11px, 13px 11px); filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000); }
+.btn.vhover:not(:disabled) { border-image-source: url("/assets/ui/button_hover.png"); color: #fff; }
+.vhover:not(.btn) { outline: 1px solid var(--amber); outline-offset: 1px; }
+/* the test console (ui/console.js) */
+#devcon { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(560px, 92vw); z-index: 99990; background: rgba(10,10,14,.92); border: 1px solid #5a5b68; padding: 6px 8px; font: 12px/1.5 "Galmuri11", monospace; color: var(--ink); }
+#devcon.hidden { display: none; }
+#devconLog { white-space: pre-wrap; max-height: 150px; overflow: hidden; } #devconLog .dim { color: #8a8b98; } #devconLog .good { color: #7fe0a0; } #devconLog .bad { color: #e8574a; }
+#devconIn { width: 100%; box-sizing: border-box; background: #16161c; color: #fff; border: 1px solid #3a3b48; font: inherit; padding: 3px 6px; outline: none; }

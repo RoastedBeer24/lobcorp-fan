@@ -74,5 +74,15 @@ export default async function ({ browser, url }) {
   // 적안: each hit heals a little once the weapon is awake
   const rh = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.resOf('me'); e.weapon='redeyes'; s._cs=null; const r=s.resOf('me'); const br=s.breachers[0]; e.hp=10; r.res=2; r.resWp='redeyes'; s.onWeaponHit('me',[br],false); const a=e.hp; r.res=17; s.onWeaponHit('me',[br],false); return [a, e.hp]; })()`);
   expect(rh[0] === 10 && rh[1] === 11, `적안 heals per hit at its stages, not before (${rh})`);
+  // walls and shut unit doors stop blows and bullets (the door's window is only seen through)
+  const los = await g.ev(`(() => { const s=${S}, e=s.G.employee, br=s.breachers[0], u=s.units[0], d=u.slot.door, dir=Math.sign(u.slot.abno.y-d.y); e.weapon='soda'; s._cs=null; u.doorOpen=false;
+    br.x=d.x; br.y=d.y+dir*22; const src={ x:d.x, y:d.y-dir*20 }; const shut=s.pathClear(src, br), ray=s.rayReach(src, 0, dir, 200); u.doorOpen=true; const open=s.pathClear(src, br); u.doorOpen=false;
+    const h0=br.hp; s.hitsFrom({ ...s.moveSrc('me','c0'), x:src.x, y:src.y, dir:{ x:0, y:dir }, who:'me', anim:'shot' }); return [shut, open, ray < 30, br.hp === h0]; })()`);
+  expect(los[0] === false && los[1] === true && los[2] && los[3], `a shut containment door stops a shot, an open one does not (${los})`);
+  // the test console: /unlock all
+  await g.page.keyboard.press("Backquote"); await g.page.keyboard.type("/unlock all"); await g.page.keyboard.press("Enter"); await g.page.waitForTimeout(150);
+  const ul = await g.ev(`(() => { const s=${S}, G=s.G, i=G.abno.spider_bud?.info; return [G.lob, !!G.stock.weapons.daredevil, !!G.stock.suits.redeyes, !!(i && i.basic && i.escape && i.pref.instinct), !!s.ui.consoleOpen, Object.keys(G.employee.gifts).length]; })()`);
+  expect(ul[0] === 999 && ul[1] && ul[2] && ul[3] && ul[4] && ul[5] === 0, `/unlock all: every abnormality's information, every weapon and suit, LOB to the top, no gifts (${ul})`);
+  await g.page.keyboard.press("Backquote"); expect(!(await g.ev(`${S}.ui.consoleOpen`)), "the console closes with the same key");
   await g.ctx.close(); return g.errors;
 }
