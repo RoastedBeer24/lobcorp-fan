@@ -41,8 +41,8 @@ export const WEAPONS = {
 // a stick may jab with its end (제압봉), and only the blade (필사즉생) thrusts. Guns have no heavy attack: the right
 // button aims them (further reach in a tighter line, slower walk). A later gun may still have one: give its row a `heavy`.
 export const MOVESETS = {
-  baton:     { combo: [{ anim: "diagR", ms: 340, gap: 0.85 }, { anim: "diagL", ms: 340, gap: 0.85 }, { anim: "jab", ms: 300, gap: 0.9, mul: 0.9, reach: 1.2, side: 6 }, { anim: "slam", ms: 480, gap: 1.4, mul: 1.6, fin: true }],
-               heavy: { anim: "sweepR", wind: 450, mul: 2.2, side: 14, cd: 2600 }, skill: { id: "shove", name: "밀쳐내기", sp: 0, cd: 6000 }, trail: 0xe8e6e0 },
+  baton:     { combo: [{ anim: "diagR", ms: 340, gap: 0.85 }, { anim: "diagL", ms: 340, gap: 0.85 }, { anim: "sweepR", ms: 320, gap: 0.9, mul: 0.9, side: 12 }, { anim: "slam", ms: 480, gap: 1.4, mul: 1.6, fin: true }],
+               heavy: { anim: "sweepL", wind: 450, mul: 2.2, side: 14, cd: 2600 }, skill: { id: "shove", name: "밀쳐내기", sp: 0, cd: 6000 }, trail: 0xe8e6e0 },
   penitence: { combo: [{ anim: "diagR", ms: 380, gap: 0.95 }, { anim: "sweepL", ms: 420, gap: 1, side: 12 }, { anim: "slam", ms: 540, gap: 1.3, mul: 1.5, fin: true }],
                heavy: { anim: "slam", wind: 650, mul: 2, cd: 3200, pillar: 1 }, skill: { id: "confess", name: "고해", sp: 6, cd: 20000, res: true }, trail: 0xffd060 },
   redeyes:   { combo: [{ anim: "sweepR", ms: 380, gap: 0.9, side: 14 }, { anim: "sweepL", ms: 380, gap: 0.9, side: 14 }, { anim: "diagR", ms: 380, gap: 0.9 }, { anim: "spin", ms: 520, gap: 1.3, around: true, mul: 1.3, fin: true }],
