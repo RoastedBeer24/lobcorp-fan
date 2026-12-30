@@ -14,7 +14,7 @@ export default async function ({ browser, url }) {
   expect(!(await g.ev(`${S}.visibleToMe(${S}.npcs[0])`)), "NPC in another room is not perceived");
   await g.ev(`void ${S}.player.body.reset(${S}.units[1].slot.door.x, 10.4*16)`); await g.page.waitForTimeout(300);
   expect(await g.ev(`${S}.visibleToMe(${S}.units[1].slot.door)`), "the door is perceived from in front of it");
-  await g.ev(`(() => { const s=${S}; s.player.body.reset(5*16, 4*16); s.npcs[0].x=5*16; s.npcs[0].y=5*16; (s.clerks||[]).forEach(c => { c.x=5*16+8; c.y=5*16; c.path=[]; c.nextThink=1e12; }); s.lowerQliphoth(s.units[1], 1, 't'); })()`); await g.page.waitForTimeout(1500);
+  await g.ev(`(() => { const s=${S}; s.player.body.reset(5*16, 4*16); s.npcs[0].x=5*16; s.npcs[0].y=5*16; s.npcs[0].update=()=>{}; (s.clerks||[]).forEach(c => { c.x=5*16+8; c.y=5*16; c.path=[]; c.nextThink=1e12; c.update=()=>{}; }); s.lowerQliphoth(s.units[1], 1, 't'); })()`); await g.page.waitForTimeout(1500);
   expect(await g.ev(`${S}.sightOf(${S}.breachers[0])`) === 112, "Forsaken Murderer sight 7 tiles");
   expect(await g.ev(`!${S}.breachers[0].target`), "nobody in its sight → no target");
   await g.ev(`${S}.breachers[0].hit(1, 'RED', ${S}.npcs[0])`);

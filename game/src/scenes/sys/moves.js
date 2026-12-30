@@ -20,11 +20,13 @@ export class Moves {
   // true when a shot may be fired (takes the round); empty → reloads instead
   takeRound() { const c = this.ammoOf("me"); if (!c) return true; if (c.reloadUntil) return false; if (c.ammo <= 0) { this.reload(); return false; } c.ammo--; return true; }
   // ---- basic combo: the next step when attacks follow each other, else back to the first ----
-  nextCombo(a = "me") { const ms = this.moveset(this.fighterOf(a)), c = this.cs(a), now = this.time.now; c.step = now - c.last < attackCd(this.fighterOf(a)) * 1.9 ? (c.step + 1) % ms.combo.length : 0; c.last = now; return { key: `c${c.step}`, mv: ms.combo[c.step] }; }
+  nextCombo(a = "me") { const ms = this.moveset(this.fighterOf(a)), c = this.cs(a), now = this.time.now; c.step = now - c.last < attackCd(this.fighterOf(a)) * ((c.gap || 1) + 0.9) ? (c.step + 1) % ms.combo.length : 0; c.last = now; c.gap = ms.combo[c.step].gap || 1; return { key: `c${c.step}`, mv: ms.combo[c.step] }; }
+  // the wait before the next attack: the weapon's interval × the last step's gap
+  swingGap(a = "me") { return attackCd(this.fighterOf(a)) * (this.cs(a).gap || 1); }
   moveSrc(a, key, dir) {
     const me = !a || a === "me", m = this.fighterOf(a), ms = this.moveset(m), mv = key === "heavy" && ms.heavy ? ms.heavy : ms.combo[+String(key).slice(1)] || ms.combo[0], base = weaponDmg(m), k = mv.mul || 1, p = me ? this.player : a;
     return { x: p.x, y: p.y, facing: me ? this.facing : a.facing, wp: WEAPONS[m.weapon || "baton"], dmg: [Math.max(1, Math.round(base[0] * k)), Math.max(1, Math.round(base[1] * k))], murder: me ? this.state.panic?.type === "fortitude" : false,
-      self: me ? this.playerTarget() : a, name: m.name, who: me ? "me" : undefined, dir: dir || (me ? this.fpDir?.() : null), reachMul: mv.reach || 1, side: mv.side, around: !!mv.around };
+      self: me ? this.playerTarget() : a, name: m.name, who: me ? "me" : undefined, dir: dir || (me ? this.fpDir?.() : null), reachMul: mv.reach || 1, side: mv.side, around: !!mv.around, anim: mv.anim, trail: ms.trail, big: !!mv.fin || key === "heavy" };
   }
   doMove(key) { if (this.isClient) return this.net?.send("host", { t: "swing", x: this.player.x + this.facing * 10, d: this.fpDir?.() || undefined, k: key }); this.hitsFrom(this.moveSrc("me", key)); }
   // ---- heavy attack: a wind-up, then the weapon's big move ----
@@ -36,7 +38,8 @@ export class Moves {
     this.time.delayedCall(h.wind, () => {
       this.heavy = null; if (!this.canAct()) return;
       if (h.burst) { const n = this.ammoOf("me").ammo; for (let i = 0; i < n; i++) this.time.delayedCall(i * 95, () => { if (this.canAct() && this.takeRound()) { this.shotFx(); this.doMove("c0"); } }); return; }
-      const t = this.time.now; this.swing = { start: t - (h.hits > 1 ? 80 : 150), dur: h.hits > 1 ? 720 : 520, dir: this.facing, anim: h.anim, heavy: true };   // the wind-up was the gather: the track starts part-way in this.swingN = (this.swingN || 0) + 1; this.lastSwing = t; this.sfx("swing", "sfx", 1);
+      const t = this.time.now; this.swing = { start: t - (h.hits > 1 ? 80 : 150), dur: h.hits > 1 ? 720 : 520, dir: this.facing, anim: h.anim, heavy: true };   // the wind-up was the gather: the track starts part-way in
+      this.swingN = (this.swingN || 0) + 1; this.lastSwing = t; c.gap = 1; c.step = -1; this.sfx("swing", "sfx", 1);
       for (let i = 0; i < (h.hits || 1); i++) this.time.delayedCall((h.hits > 1 ? 150 : 95) + i * 190, () => this.canAct() && this.doMove("heavy"));
       if (h.pillar) { const d = this.fpDir?.() || { x: this.facing, y: 0 }; this.time.delayedCall(260, () => this.lightPillar("me", this.player.x + d.x * 18, this.player.y + d.y * 18, 1)); }
       if (h.shake && this.view3d) this.view3d.kick = 1;
@@ -101,10 +104,10 @@ export class Moves {
     }
     if (!ag.canSwing(time) || time < c.stanceUntil) return;
     if (ms.heavy && !ms.heavy.burst && time > c.heavyAt && Math.random() < 0.25) {
-      c.heavyAt = time + ms.heavy.cd * 1.5; ag.swing(time, br.x); ag.lastSwing = time + ms.heavy.wind; ag.swingT = time + ms.heavy.wind; ag.swingAnim = ms.heavy.anim;
+      c.heavyAt = time + ms.heavy.cd * 1.5; ag.swing(time, br.x); ag.lastSwing = time + ms.heavy.wind; ag.swingT = time + ms.heavy.wind; ag.swingAnim = ms.heavy.anim; ag.swingDur = 520; c.gap = 1;
       this.time.delayedCall(ms.heavy.wind, () => { if (ag.alive && !ag.panic && br.alive) { this.hitsFrom(this.moveSrc(ag, "heavy")); if (ms.heavy.pillar) this.lightPillar(ag, br.x, br.y, 1); } });
       return;
     }
-    const { mv } = this.nextCombo(ag); ag.swing(time, br.x); ag.swingAnim = mv.anim; this.npcHitBreacher(ag, br);
+    const { mv } = this.nextCombo(ag); ag.swing(time, br.x); ag.swingAnim = mv.anim; ag.swingDur = mv.ms || 380; this.npcHitBreacher(ag, br);
   }
 }

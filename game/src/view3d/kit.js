@@ -259,10 +259,12 @@ export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload 
     const g = Math.min(1, swing / 0.3), gk = 1 - (1 - g) ** 3, k = swing < 0.3 ? 0 : Math.min(1, (swing - 0.3) / 0.25) ** 2, r = swing < 0.55 ? 0 : 1 - (1 - (swing - 0.55) / 0.45) ** 3, L = (a, b, c) => (a + (b - a) * gk + (c - b) * k) * (1 - r) + -0.35 * r * (a === -0.35 ? 1 : 0);
     const lean = 0.16 * k * (1 - r);
     if (anim === "shot") { P.armR.rotation.x = -1.55 - (1 - swing) * 0.3; }
-    else if (/sweep|iai/.test(anim)) { const d = anim === "sweepL" ? -1 : 1; P.armR.rotation.x = -1.45 * (1 - r) - 0.35 * r; P.armR.rotation.z = d * (1.2 * gk - 2.3 * k) * (1 - r); P.body.rotation.y = d * (0.7 * gk - 1.5 * k) * (1 - r); P.armL.rotation.x = -0.6 * (1 - r); }
+    else if (/sweep|iai|cross/.test(anim)) { const d = anim === "sweepL" ? -1 : 1; P.armR.rotation.x = -1.45 * (1 - r) - 0.35 * r; P.armR.rotation.z = d * (1.2 * gk - 2.3 * k) * (1 - r); P.body.rotation.y = d * (0.7 * gk - 1.5 * k) * (1 - r); P.armL.rotation.x = -0.6 * (1 - r); }
     else if (anim === "spin") { P.armR.rotation.x = -1.45 * (1 - r) - 0.35 * r; P.armR.rotation.z = -0.9 * (1 - r); P.body.rotation.y = (0.6 * gk - (0.6 + Math.PI * 2) * k) * (1 - r) + 0; if (r > 0) P.body.rotation.y = 0; }
-    else if (anim === "thrust") { P.armR.rotation.x = L(-0.35, -0.9, -1.55); P.body.rotation.y = (0.6 * gk - 0.9 * k) * (1 - r); P.body.rotation.x = lean; }
+    else if (anim === "thrust" || anim === "jab") { P.armR.rotation.x = L(-0.35, -0.9, -1.55); P.body.rotation.y = (0.6 * gk - 0.9 * k) * (1 - r); P.body.rotation.x = lean; }
     else if (anim === "rise") { P.armR.rotation.x = L(-0.35, 0.7, -2.7); P.body.rotation.x = -lean * 0.6; }
+    else if (anim === "slam" || anim === "quake") { P.armR.rotation.x = P.armL.rotation.x = L(-0.35, -3.1, -0.2); P.armL.rotation.z = -0.35 * (1 - r); P.armR.rotation.z = 0.2 * (1 - r); P.body.rotation.x = -0.18 * gk * (1 - k) + lean * 2.2; }   // both hands up, then the whole back into it
+    else if (/diag|flick/.test(anim)) { const d = /L$/.test(anim) ? -1 : 1; P.armR.rotation.x = L(-0.35, -2.6, -0.1); P.armR.rotation.z = d * (0.7 * gk - 1.5 * k) * (1 - r); P.body.rotation.y = d * (0.45 * gk - 0.9 * k) * (1 - r); P.body.rotation.x = lean; }
     else { P.armR.rotation.x = L(-0.35, -3.05, 0.35); P.armL.rotation.x = -0.5 * gk * (1 - r); P.body.rotation.x = lean; }   // overhead, diagonals, flicks
   } else P.body.rotation.x = 0;
   if (work) { P.armL.rotation.x = P.armR.rotation.x = -1.2 + Math.sin(t * 5) * 0.15; }

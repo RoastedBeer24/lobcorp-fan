@@ -22,10 +22,11 @@ const POST = {
     void main(){
       vec3 c = texture2D(tC, vUv).rgb; float d = lin(vUv);
       float e = abs(lin(vUv + vec2(px.x, 0.)) - d) + abs(lin(vUv - vec2(px.x, 0.)) - d) + abs(lin(vUv + vec2(0., px.y)) - d) + abs(lin(vUv - vec2(0., px.y)) - d);
-      float edge = smoothstep(0.03, 0.09, e / d) * (1. - smoothstep(110., 230., d));
+      float a = 3. + d * 0.07;   // only real silhouettes (a body against the room), never the folds of one model: those flickered
+      float edge = smoothstep(a, a * 1.8, e) * (1. - smoothstep(110., 230., d));
       c *= 1. - 0.8 * edge;
       float r = length(vUv - .5), v = smoothstep(0.78, 0.3, r);
-      c *= mix(0.4, 1., v);
+      c *= mix(0.62, 1., v);
       c += vec3(0.5, 0.02, 0.02) * (1. - v) * (hurt + alarm * (0.25 + 0.2 * sin(time * 6.)));
       gl_FragColor = vec4(c * (1. - fade), 1.);
       #include <colorspace_fragment>
@@ -38,13 +39,14 @@ export class View3D {
     const host = document.getElementById("game"), cv = (this.canvas = document.createElement("canvas"));
     cv.id = "view3d"; cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair;display:block";
     host.appendChild(cv); s.game.canvas.style.display = "none";
+    this.aim = document.createElement("div"); this.aim.className = "aim"; host.appendChild(this.aim);   // the point attacks and looks go to
     this.lite = !!navigator.webdriver && !/view=3d/.test(location.search);   // automated tests: a tiny picture, a few frames a second
     this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: "high-performance" });
-    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x060608); this.scene.fog = new THREE.Fog(0x060608, 50, 280);
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x060608); this.scene.fog = new THREE.Fog(0x060608, 90, 360);
     this.cam = new THREE.PerspectiveCamera(72, 1, 0.4, 700); this.scene.add(this.cam);
-    this.hemi = new THREE.HemisphereLight(0xa0a0a0, 0x202024, 0.75); this.scene.add(this.hemi);
+    this.hemi = new THREE.HemisphereLight(0xb8b8c0, 0x34343c, 1.05); this.scene.add(this.hemi);
     this.lights = Array.from({ length: 7 }, () => { const l = new THREE.PointLight(0xffffff, 0, 150, 1); this.scene.add(l); return l; });
-    this.target = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4), magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    this.target = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4), samples: this.lite ? 0 : 4, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
     this.postMat = new THREE.ShaderMaterial(POST); this.postScene = new THREE.Scene(); this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMat));
     this.floors = {}; this.curFloor = -1; this.yaw = 0; this.pitch = 0; this.locked = false;
@@ -92,12 +94,13 @@ export class View3D {
     const flat = name === "telegraph" || name === "radio_burst" || name === "soda_wave";
     let m;
     if (flat) { m = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.5, y); }
-    else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); m.scale.set(fw * 0.8, fh * 0.8, 1); m.position.set(x, name === "slam" || name === "run" || name === "dash" || name === "lift" ? fh * 0.4 : 13, y); }
+    else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); const k = name === "pillar" ? WALL_H / fh : 0.8 * (o.k || 1); m.scale.set(fw * k * (o.flip && name === "slash" ? -1 : 1), fh * k, 1); m.position.set(x, name === "pillar" ? WALL_H * 0.42 : name === "slam" || name === "run" || name === "dash" || name === "lift" ? fh * 0.4 : name === "slash" ? 15 : 13, y);
+      if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar") { m.material.blending = THREE.AdditiveBlending; m.material.depthTest = name === "pillar"; } }
     m.renderOrder = 5; this.dyn.add(m); this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
   }
   floatText(x, z, str, color = "#e8e6e0") {
-    const p = textPlane(str, Math.max(10, str.length * 3.4), 5, color, "none", 10), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthTest: false }));
-    sp.scale.set(p.geometry.parameters.width, 5, 1); sp.position.set(x, 24, z); sp.renderOrder = 9; this.dyn.add(sp); this.texts.push({ m: sp, age: 0 });
+    const p = textPlane(str, Math.max(12, str.length * 4.4), 6.4, color, "none", 10), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthTest: false }));
+    sp.scale.set(p.geometry.parameters.width, 6.4, 1); sp.position.set(x, 24, z); sp.renderOrder = 9; this.dyn.add(sp); this.texts.push({ m: sp, age: 0 });
   }
 
   // ---------- minimap (the overview the top-down view used to give) ----------
@@ -105,7 +108,7 @@ export class View3D {
     const c = (this.mini = document.createElement("canvas")); c.width = MAP_W * 4; c.height = FLOOR_H * 4; c.id = "mini3d";
     c.style.cssText = "position:absolute;right:6px;top:6px;width:" + MAP_W * 4 + "px;height:" + FLOOR_H * 4 + "px;image-rendering:pixelated;border:1px solid #3a3b48;background:#0c0c10cc;z-index:2;pointer-events:none";
     document.getElementById("stage").appendChild(c);
-    const x = (this.cross = document.createElement("div")); x.style.cssText = "position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#e8e6e0aa;z-index:2;pointer-events:none"; document.getElementById("stage").appendChild(x);
+    const x = (this.cross = document.createElement("div")); x.style.cssText = "position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#e8e6e0aa;z-index:2;pointer-events:none"; 
   }
   drawMinimap(f) {
     const g = this.mini.getContext("2d"), s = this.s, r0 = f * FLOOR_H, k = 4 / T, oy = r0 * T;
@@ -140,6 +143,8 @@ export class View3D {
     const O = this.fp.off;
     this.cam.position.set(p.x, EYE + bob + O.y - this.deadK * 15, p.y);
     this.kick = Math.max(0, (this.kick || 0) - dt * 4);
+    { const fd = s.fpDir(), p = s.player, hot = !!fd && (s.breachers || []).some((b) => { if (!b.alive) return false; const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy); return d < 44 && (dx * fd.x + dy * fd.y) / (d || 1) > 0.8; });
+      this.aim.className = "aim" + (hot ? " hot" : ""); this.aim.style.display = s.started && !s.state.dead && !s.ui.modalOpen && !document.body.classList.contains("mobile") ? "" : "none"; }
     const shake = (s.state.panic ? Math.sin(t * 23) * 0.03 : 0) + Math.sin(t * 60) * 0.05 * this.kick;
     this.cam.rotation.set(this.pitch * (1 - this.deadK) - this.deadK * 0.9 + shake + O.pitch, this.yaw + shake + O.yaw, this.deadK * 0.5 + O.roll, "YXZ");
     this.cam.fov += ((s.dash && time < s.dash.until ? 84 : 72) + O.fov - this.cam.fov) * Math.min(1, dt * 14); this.cam.updateProjectionMatrix();
@@ -220,13 +225,9 @@ export class View3D {
     const s = this.s, q = s._fx3; if (q?.length) { for (const f of q.splice(0)) {
       const col = f.kind === "pillar" ? 0xffe080 : f.c || 0xe8e6e0, mk = (geo, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       if (f.kind === "tracer") { const dx = f.x2 - f.x, dz = f.y2 - f.y, L = Math.hypot(dx, dz) || 1, m = mk(new THREE.BoxGeometry(0.35, 0.35, L), 0.95); m.position.set(f.x + dx / 2, 15.5, f.y + dz / 2); m.rotation.y = Math.atan2(dx, dz); this.dyn.add(m); (this.fx3s ||= []).push({ g: m, at: time, life: 110, kind: "tracer" }); continue; }
-      const g = new THREE.Group(); if (f.kind === "pillar") { const b = mk(new THREE.CylinderGeometry(7, 7, WALL_H, 10, 1, true), 0.55); b.position.y = WALL_H / 2; g.add(b); const c2 = mk(new THREE.CylinderGeometry(3, 3, WALL_H, 8, 1, true), 0.8); c2.position.y = WALL_H / 2; g.add(c2); }
-      else { const b = mk(new THREE.SphereGeometry(8, 8, 6), 0.6); b.position.y = 12; g.add(b); }
-      const r = mk(new THREE.RingGeometry(8, 11, 24), 0.7); r.rotation.x = -Math.PI / 2; r.position.y = 0.6; g.add(r);
-      g.position.set(f.x, 0, f.y); this.dyn.add(g); (this.fx3s ||= []).push({ g, at: time, life: f.kind === "pillar" ? 700 : 380, kind: f.kind }); } }
+      if (f.kind === "pillar") this.fx("pillar", f.x, f.y, {}); else this.fx("finisher", f.x, f.y, { c: col, k: 1.5 }); } }
     for (let i = (this.fx3s ||= []).length - 1; i >= 0; i--) { const x = this.fx3s[i], k = (time - x.at) / x.life; if (k >= 1) { this.dyn.remove(x.g); x.g.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); this.fx3s.splice(i, 1); continue; }
-      if (x.kind === "tracer") { x.g.material.opacity = 1 - k; continue; }
-      x.g.children.forEach((m) => { m.material.opacity = (1 - k) * 0.7; }); if (x.kind !== "pillar") x.g.scale.setScalar(0.6 + k * 1.4); else x.g.scale.set(1 + k * 0.4, 1, 1 + k * 0.4); }
+      x.g.material.opacity = 1 - k; }
   }
   syncAbno(i, u, sl, t) {
     const D = u.data, want = D && !u.breach ? D.id : null; let a = this.abnos[i];
@@ -272,7 +273,7 @@ export class View3D {
       if (!r || r.sig !== sig) {
         if (r) this.dyn.remove(r.o);
         const o = employeeModel(a.m), tag = textPlane(`${a.isClerk ? "사무직 " : ""}${a.name || ""}`, 30, 4.4, a.isClerk ? "#a8a6b8" : "#e8e6e0", "none", 9), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.material.map, transparent: true, depthWrite: false }));
-        sp.scale.set(17, 2.5, 1); sp.position.y = 28.6; o.add(sp);
+        sp.scale.set(22, 3.2, 1); sp.position.y = 29; o.add(sp);
         this.dyn.add(o); r = { o, sig, x: a.x, z: a.y, h: r?.h ?? Math.random() * 6, walk: 0, tag: sp }; this.ents.set(a, r);
       }
       const vis = floorOf(a) === f && !a.disposed && Math.hypot(a.x - me.x, a.y - me.y) > 5.5; r.o.visible = vis;   // nobody is drawn with the camera inside them if (!vis) { r.x = a.x; r.z = a.y; continue; }
@@ -285,12 +286,12 @@ export class View3D {
       else if (a.state === "work") { const u = s.units.find((x) => x.user === a); if (u) want = Math.atan2(u.slot.abno.x - a.x, u.slot.abno.y - a.y); }
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 10);
       r.walk += ((sp > 4 ? 1 : 0) - r.walk) * Math.min(1, dt * 10);
-      const sr = a.swingT >= 0 ? (s.time.now - a.swingT) / 380 : -1, sw = sr < 0 && sr > -2.2 ? 0.29 * Math.max(0, 1 + sr * 0.55) : sr;
+      const sr = a.swingT >= 0 ? (s.time.now - a.swingT) / (a.swingDur || 380) : -9, sw = sr < 0 && sr > -2.2 ? 0.29 * Math.max(0, 1 + sr * 0.55) : sr;
       poseEmployee(r.o, t + r.h, { walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.stanceUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
       this.marks(a, r, t, dead);
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
       r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
-      { const dd = Math.hypot(a.x - me.x, a.y - me.y); r.tag.visible = !dead && dd < 70 && dd > 16; }
+      { const dd = Math.hypot(a.x - me.x, a.y - me.y); r.tag.visible = !dead && dd < 120 && dd > 16; }
       // G.O 시각화 (정보팀 research): health and sanity bars over the head
       const gv = !dead && !!s.infoLevel("govis") && a.m?.stats && a.hp != null;
       if (gv && !r.hpB) { for (const [k, c, y] of [["hpB", 0xe8443c, 30.4], ["spB", 0x4f9ee8, 29.5]]) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, depthWrite: false })); b.position.y = y; r.o.add(b); r[k] = b; } }

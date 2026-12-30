@@ -50,7 +50,7 @@ export const hostMethods = {
       case "swing":
         if (ga && ga.alive && !ga.hostDriven()) {
           ga.swing(this.time.now, +d.x);
-          const key = d.k === "heavy" || /^c[0-3]$/.test(d.k) ? d.k : "c0"; ga.swingAnim = (key === "heavy" ? this.moveset(ga.m).heavy : this.moveset(ga.m).combo[+key.slice(1)])?.anim;
+          const key = d.k === "heavy" || /^c[0-5]$/.test(d.k) ? d.k : "c0"; ga.swingAnim = (key === "heavy" ? this.moveset(ga.m).heavy : this.moveset(ga.m).combo[+key.slice(1)])?.anim;
           this.time.delayedCall(key === "heavy" ? 0 : 90, () => ga.alive && this.hitsFrom(this.moveSrc(ga, key, unitDir(d.d))));
         }
         return;

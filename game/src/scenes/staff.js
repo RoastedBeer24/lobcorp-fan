@@ -106,7 +106,7 @@ export class Agent {
   goHome() { this.go(this.home, () => { this.state = "idle"; }); }
 
   // ---------- attacks ----------
-  canSwing(time) { return time - this.lastSwing > attackCd(this.m); }
+  canSwing(time) { return time - this.lastSwing > attackCd(this.m) * (this._cs?.gap || 1); }
   swing(time, targetX) {
     this.lastSwing = time; this.swingT = time; this.swingN = (this.swingN || 0) + 1;
     if (targetX !== undefined) this.facing = targetX >= this.x ? 1 : -1;

@@ -17,7 +17,9 @@ export function textPlane(text, w, h, color = "#f0b429", bg = "#14141a", px = 8)
   m.userData.set = (s, col = color) => {
     if (m.userData.text === s + col) return; m.userData.text = s + col;
     const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); if (bg !== "none") { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
-    g.fillStyle = col; g.font = `${Math.round(c.height * 0.6)}px Galmuri11, monospace`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, c.width / 2, c.height / 2 + 1, c.width - 4); t.needsUpdate = true;
+    g.fillStyle = col; g.font = `${Math.round(c.height * 0.6)}px Galmuri11, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+    if (bg === "none") { g.lineJoin = "round"; g.lineWidth = Math.max(3, c.height * 0.16); g.strokeStyle = "#08080c"; g.strokeText(s, c.width / 2, c.height / 2 + 1, c.width - 4); }   // loose text gets a dark edge: readable over any wall
+    g.fillText(s, c.width / 2, c.height / 2 + 1, c.width - 4); t.needsUpdate = true;
   };
   m.userData.set(text);
   return m;
