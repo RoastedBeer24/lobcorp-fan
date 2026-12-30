@@ -39,9 +39,9 @@ export const MOVESETS = {
   baton:     { combo: [{ anim: "diagR", ms: 340, gap: 0.85 }, { anim: "diagL", ms: 340, gap: 0.85 }, { anim: "jab", ms: 300, gap: 0.9, mul: 0.9, reach: 1.2, side: 6 }, { anim: "slam", ms: 480, gap: 1.4, mul: 1.6, fin: true }],
                heavy: { anim: "sweepR", wind: 450, mul: 2.2, side: 14, cd: 2600 }, skill: { id: "shove", name: "밀쳐내기", sp: 0, cd: 6000 }, trail: 0xe8e6e0 },
   penitence: { combo: [{ anim: "diagR", ms: 360, gap: 0.9 }, { anim: "sweepL", ms: 400, gap: 1, side: 12 }, { anim: "jab", ms: 300, gap: 0.8, mul: 0.8, reach: 1.15, side: 6 }, { anim: "slam", ms: 520, gap: 1.3, mul: 1.5, fin: true }],
-               heavy: { anim: "slam", wind: 650, mul: 2, cd: 3200, pillar: 1 }, skill: { id: "atone", name: "속죄의 빛", sp: 6, cd: 12000 }, trail: 0xffd060 },
+               heavy: { anim: "slam", wind: 650, mul: 2, cd: 3200, pillar: 1 }, skill: { id: "confess", name: "고해", sp: 6, cd: 20000, res: true }, trail: 0xffd060 },
   redeyes:   { combo: [{ anim: "sweepR", ms: 380, gap: 0.9, side: 14 }, { anim: "sweepL", ms: 380, gap: 0.9, side: 14 }, { anim: "rise", ms: 360, gap: 0.9 }, { anim: "spin", ms: 520, gap: 1.3, around: true, mul: 1.3, fin: true }],
-               heavy: { anim: "cross", wind: 400, mul: 1.3, hits: 2, reach: 1.5, side: 12, cd: 3400 }, skill: { id: "web", name: "거미줄", sp: 5, cd: 10000 }, trail: 0xe8302a },
+               heavy: { anim: "cross", wind: 400, mul: 1.3, hits: 2, reach: 1.5, side: 12, cd: 3400 }, skill: { id: "devour", name: "포식", sp: 5, cd: 20000, res: true }, trail: 0xe8302a },
   regret:    { combo: [{ anim: "sweepR", ms: 520, gap: 1.1, side: 12 }, { anim: "sweepL", ms: 480, gap: 1 }, { anim: "slam", ms: 620, gap: 1.3, mul: 1.3, fin: true }],
                heavy: { anim: "quake", wind: 750, mul: 1.8, around: true, reach: 1.4, cd: 4200, shake: 1 }, skill: { id: "guard", name: "자책", sp: 5, cd: 14000 }, trail: 0xb0acc0 },
   daredevil: { combo: [{ anim: "sweepR", ms: 280, gap: 0.75, mul: 0.85, side: 12 }, { anim: "sweepL", ms: 280, gap: 0.75, mul: 0.85, side: 12 }, { anim: "rise", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "thrust", ms: 300, gap: 0.9, reach: 1.3, side: 5 }, { anim: "overhead", ms: 420, gap: 1.5, mul: 1.5, fin: true }],
@@ -51,6 +51,21 @@ export const MOVESETS = {
   soda:      { combo: [{ anim: "shot" }], heavy: { anim: "shot", wind: 250, burst: true, cd: 3000 }, skill: { id: "can", name: "한 캔 따기", sp: 0, cd: 9000 }, ammo: { mag: 8, reload: 1400 } },
   pistol:    { combo: [{ anim: "shot" }], ammo: { mag: 6, reload: 2500 } },
 };
+// A weapon's own resource (fan design, after the user's brief): gained on landed hits (+1, finisher / heavy +2), it
+// strengthens the weapon in stages and is spent whole by the weapon's skill. Built for long fights: about 8 s of
+// unbroken hits to the first stage, 16 s to the second; idle ms without a hit, then one lost every decay ms.
+// One row per weapon — the mechanics read only this table:
+//   onHit: bleed[stage] = 출혈 put on the target per hit · sp[stage] = SP back per hit
+//   skill (MOVESETS.skill.res: needs at least one stack, spends them all):
+//     devour — damage = heavy damage × (1 + stacks × perStack) + target's bleed × perBleed, heal = heal × damage dealt
+//     confess — a shield of perStack per stack (RED and WHITE damage only) for `last` ms
+export const RESOURCES = {
+  redeyes:   { name: "적안", max: 20, stages: [{ at: 8, name: "경계" }, { at: 16, name: "포식" }], idle: 8000, decay: 2000, color: "#e8302a", bleed: [1, 2, 3], devour: { perStack: 0.1, perBleed: 1.5, heal: 0.3 } },
+  penitence: { name: "참회", max: 20, stages: [{ at: 8, name: "경계" }, { at: 16, name: "고해" }], idle: 8000, decay: 2000, color: "#ffd060", sp: [0, 1, 2], confess: { perStack: 3, last: 15000, types: ["RED", "WHITE"] } },
+};
+export const resStage = (def, n) => (def ? def.stages.filter((st) => n >= st.at).length : 0);
+// 출혈: every tick the target takes RED damage of one per `per` stacks (at least 1) and loses one stack
+export const BLEED = { max: 30, tick: 1000, per: 4 };
 export const SUITS = {
   standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
   penitence: { name: "참회", risk: "ZAYIN", resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, req: {},

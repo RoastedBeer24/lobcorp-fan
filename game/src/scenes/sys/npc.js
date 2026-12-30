@@ -190,11 +190,12 @@ export class Npc {
     const reach = (src.wp.reach || 16) * (src.reachMul || 1), side = src.side ?? 10;
     const d3 = src.dir;   // first person: the same reach box, turned toward where the attacker looks
     const inReach = (o) => { const dx = o.x - src.x, dy = o.y - src.y; if (src.around) return Math.hypot(dx, dy) <= reach; if (d3) { const al = dx * d3.x + dy * d3.y, sd = Math.abs(dx * d3.y - dy * d3.x); return al >= -3 && al <= reach && sd <= side; } return !(Math.abs(dy) > 10 || Math.abs(dx) > reach || (Math.abs(dx) > 3 && Math.sign(dx) !== src.facing)); };
-    let landed = false;
+    let landed = false; const hitBrs = [];
     // the cut itself (PixelFX impacts/lc-slash, tinted with the weapon's colour and turned to the move)
     const SL = { diagR: [-0.6, 1], diagL: [0.6, 0], sweepR: [0, 1], sweepL: [0, 0], spin: [0, 0, 1.7], cross: [-0.5, 1, 1.4], iai: [0.15, 0, 1.6], overhead: [-1.5708, 0], slam: [-1.5708, 0, 1.3], quake: [-1.5708, 0, 1.5], rise: [1.5708, 0], flick: [-0.9, 1, 0.7], flickL: [0.9, 0, 0.7] }[src.anim];
     if (SL && src.trail != null) { const dx = d3 ? d3.x : src.facing, dy = d3 ? d3.y : 0, far = src.around ? 0 : Math.min(reach * 0.75, 14); this.playFx("slash", src.x + dx * far, src.y + dy * far, { c: src.trail, r: SL[0], flip: !!SL[1], k: (SL[2] || 1) * (src.big ? 1.25 : 1), mine: src.who === "me" }); }
-    for (const br of this.breachers) if (br.alive && inReach(br)) { if (src.big && src.trail != null) this.playFx("finisher", br.x, br.y, { c: src.trail, k: 1.2 }); this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self); this.markAttack(src.who || src.self); landed = true; if (src.who === "me") { this.shake(0.35); this.hitAt = this.time.now; } }
+    for (const br of this.breachers) if (br.alive && inReach(br)) { if (src.big && src.trail != null) this.playFx("finisher", br.x, br.y, { c: src.trail, k: 1.2 }); this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self, { big: src.big, dir: d3 }); hitBrs.push(br); this.markAttack(src.who || src.self); landed = true; this.cue(src.big ? "finisher" : "hit"); if (src.who === "me") { this.shake(src.big ? 0.75 : 0.35); this.hitAt = this.time.now; this.hitBig = !!src.big; if (src.big) this.view3d?.flash(src.trail, 0.22); } }
+    if (hitBrs.length) this.onWeaponHit(src.who === "me" ? "me" : src.self, hitBrs, src.big);
     // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;

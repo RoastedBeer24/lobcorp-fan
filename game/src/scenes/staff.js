@@ -49,7 +49,7 @@ export class Agent {
   // ---------- damage / panic ----------
   takeDamage(kind, amount, type, attackerRisk = "ZAYIN") {
     if (!this.alive) return;
-    let dmg = damageTaken(this.m, type, amount, attackerRisk); if (kind === "hp") dmg *= this.s.guardMul?.(this) ?? 1;
+    let dmg = damageTaken(this.m, type, amount, attackerRisk); if (kind === "hp") dmg *= this.s.guardMul?.(this) ?? 1; dmg = this.s.shieldAbsorb?.(this, dmg, type) ?? dmg; if (dmg <= 0) return;
     if (type === "PALE") dmg = Math.round(maxHp(this.m) * dmg) / 100;   // original: PALE takes 1% of max HP per point from employees
     this.applyRaw(kind, dmg, type, this.s.resistWord?.(this.m, type));
   }

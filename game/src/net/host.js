@@ -230,16 +230,16 @@ export const hostMethods = {
       const e = this.G.employee, b = this.player.body;
       return { i: "h", x: r1(this.player.x), y: r1(this.player.y), f: this.facing, st: this.state.dead ? "dead" : this.state.panic ? "panic" : "normal",
         mv: this.state.working === "entering" || Math.abs(b.velocity.x) + Math.abs(b.velocity.y) > 1, sw: this.swingN || 0,
-        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, wk: this.state.working === true, rn: !!this._running };
+        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, wk: this.state.working === true, rn: !!this._running, rs: this._cs?.res || 0 };
     }
     return { i: o.isGuest ? `g${o.m.id}` : `n${o.id}`, x: r1(o.x), y: r1(o.y), f: o.facing, st: o.state === "dead" ? "dead" : o.panic ? "panic" : "normal",
-      mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null,
+      mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null, rs: o._cs?.res || 0, dr: o.drawn ? 1 : 0,
       wk: o.state === "work", tk: o.task?.kind || null, dp: !!o.disposed, rn: !!(o.isGuest && !o.hostDriven() && o.netPos.rn) };
   },
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;
@@ -247,7 +247,7 @@ export const hostMethods = {
       if (rosterChanged) this.net.send(peer, { t: "roster", list: roster });
       const ents = snaps.filter(([o]) => o !== ga).map(([, s]) => s);
       this.net.send(peer, { t: "snap", ents, brs, you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
-        st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp),
+        st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp), rs: ga._cs?.res || 0, sh: ga._cs?.shield || 0,
         working: ga.entering ? "entering" : ga.state === "work", unit: this.units.findIndex((u) => u.user === ga), carry: !!this.carrierOf(ga) } });
     }
   },

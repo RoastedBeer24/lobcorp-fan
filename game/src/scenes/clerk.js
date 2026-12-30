@@ -33,7 +33,14 @@ export class ClerkAgent extends Agent {
   combat(time) {
     const s = this.s;
     if (time > (this._seeT || 0)) { this._seeT = time + 300; this._br = s.breachers.find((b) => b.alive && floorOf(b) === floorOf(this) && s.sees(this, b)) || null; }
-    const br = this._br; if (!br || !br.alive) { this.fighting = false; return; }
+    const br = this._br;
+    if (!br || !br.alive) {   // no threat in sight: a moment's watchfulness, then the pistol goes back in its holster
+      if (this.fighting) { this.fighting = false; this.calmAt = time; }
+      if (this.drawn && time - (this.calmAt || 0) > 1500 && !this.reloadEnd) { this.drawn = false; s.cue?.("holster"); }
+      if (this.reloadEnd && time > this.reloadEnd) { this.reloadEnd = 0; this.ammo = this.gun().mag; }
+      return;
+    }
+    if (!this.drawn) { this.drawn = true; this.drawAt = time; s.cue?.("draw"); }   // drawing takes a moment before the first shot
     this.fighting = true; this.state = "idle";
     const G = this.gun(); if (this.ammo == null) this.ammo = G.mag;
     if (this.reloadEnd && time > this.reloadEnd) { this.reloadEnd = 0; this.ammo = G.mag; }
@@ -48,7 +55,7 @@ export class ClerkAgent extends Agent {
     } else if (d > 85 || !same) {
       if (time > (this._moveT || 0)) { this._moveT = time + 500; this.go({ x: br.x - Math.sign(dx || 1) * 64, y: br.y }); }
     } else this.path = [];
-    if (d <= 90 && !this.reloadEnd && this.canSwing(time)) {
+    if (d <= 90 && !this.reloadEnd && time - this.drawAt > 420 && this.canSwing(time)) {
       this.swing(time, br.x);
       s.clerkShoot(this, br, G);
       if (--this.ammo <= 0) { this.reloadEnd = time + G.reload; if (s.visibleToMe?.(this)) s.floatTextAt(this.x, this.y - 20, "장전", "#c8c4b8"); }
@@ -63,7 +70,7 @@ export class ClerkAgent extends Agent {
     if (this.panic || !this.alive) return;
     const now = this.s.time.now;
     this.panic = { type: "temperance", lv: 1, clerk: true, next: 0, start: now, nextRoll: now + 30000, recoverAt: now + rnd(25000, 40000) };
-    this.state = "panic"; this.path = []; this.onArrive = null; this.panicSeen = new Set();
+    this.state = "panic"; this.path = []; this.onArrive = null; this.panicSeen = new Set(); this.drawn = false; this.fighting = false;
     this.s.onClerkPanic(this);
   }
   endPanic(bySuppress) {

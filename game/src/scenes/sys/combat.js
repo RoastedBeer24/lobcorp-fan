@@ -24,7 +24,8 @@ export class Combat {
   hurt(kind, amount, type, label = "") {
     const e = this.G.employee;
     if (this.state.panic?.type === "justice") amount *= 1 - 0.1 * this.state.panic.lv;
-    if (kind === "hp") amount *= this.guardMul("me");   // 자책 (후회)   // 격리실 개방 panic: tougher (original)
+    if (kind === "hp") amount *= this.guardMul("me");   // 자책 (후회)
+    amount = this.shieldAbsorb("me", amount, type);   // 고해 (참회)   // 격리실 개방 panic: tougher (original)
     if (amount > 0) {
       e[kind] = Math.max(0, e[kind] - amount);
       if (kind === "hp") this.hurtPerks(this.playerTarget(), type);
@@ -46,10 +47,10 @@ export class Combat {
   // a jolt of the first-person camera (설정: 화면 흔들림)
   shake(k = 1) { if (this.settings.shake && this.view3d) this.view3d.kick = Math.max(this.view3d.kick || 0, k); }
   floatText(s, color) { this.floatTextAt(this.player.x, this.player.y - 20, s, color); }
-  floatTextAt(x, y, s, color) {
+  floatTextAt(x, y, s, color, size = 1) {
     if (/^[+-]\d/.test(s) && !this.infoLevel("dmgnorm")) return;   // damage/heal numbers need 정보팀 '피해 정규화' research
     if (!this.visibleToMe({ x, y: y + 20 })) return;                // nothing pops up outside your sight
-    this.view3d?.floatText(x, y + 20, s, color);
+    this.view3d?.floatText(x, y + 20, s, color, size);
   }
 
   startPanic(forceType) {

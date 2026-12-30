@@ -354,3 +354,5 @@ body.mobile .combatHud { bottom: auto; top: 44px; }
 /* the aim point in the middle of the first-person view (amber: an escaped abnormality is in front, close enough to matter) */
 .aim { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border: 1px solid #08080c; background: #e8e6e0; opacity: .8; pointer-events: none; z-index: 1; }
 .aim.hot { background: #f0b429; opacity: 1; box-shadow: 0 0 0 2px #08080c, 0 0 0 3px #f0b429; }
+.combatHud .rs { min-width: 120px; border-color: var(--rc); } .combatHud .rs b { color: var(--rc); } .combatHud .rs u { position: relative; height: 5px; } .combatHud .rs u i { background: var(--rc); opacity: .75; } .combatHud .rs u em { position: absolute; top: -1px; bottom: -1px; width: 1px; background: #e8e6e0; }
+.combatHud .rs.s1 { box-shadow: 0 0 0 1px var(--rc); } .combatHud .rs.s2 { box-shadow: 0 0 0 1px var(--rc), 0 0 10px var(--rc); } .combatHud .rs.s1 u i, .combatHud .rs.s2 u i { opacity: 1; }

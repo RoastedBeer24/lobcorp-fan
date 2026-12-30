@@ -6,7 +6,7 @@
 // A swing starts from wherever the hands are (so a combo flows from one follow-through into the next gather) and, after
 // its last key, settles back to the ready pose in its own time — the game's swing may be long over by then.
 import * as THREE from "three";
-import { weaponModel, suitOf } from "./kit.js";
+import { weaponModel, suitOf, setWeaponStage } from "./kit.js";
 import { MOVESETS } from "../game/rules.js";
 
 const PI = Math.PI, IDLE = [[4.8, -6, -9.4], [-0.35, 0.3, -0.25]], GUN = [[3.2, -3.9, -9.6], [0.03, PI, 0]], SCALE = 0.7;
@@ -73,12 +73,16 @@ export class FpRig {
   update(time, dt, moving, t) {
     const s = this.v.s, e = s.G?.employee, id = e?.weapon || "baton", sig = id + (e?.suit || "") + (e?.look?.skin || "#f2ccb0");
     if (this.sig !== sig) this.setWeapon(id, e);
+    setWeaponStage(this.weapon, s.stageOf && s.G ? s.stageOf("me") : 0);
     const show = s.started && !s.state.dead && (!s.state.working || s.workAct?.cur?.workId === "repression"); this.rig.visible = show; if (!show) { this.trail.geometry.setDrawRange(0, 0); this.samples.length = 0; return; }
     const idle = this.gun ? GUN : IDLE, cs = s._cs || {}, sw = s.swing, sk = s.skillAnim && time - s.skillAnim.start < (SKILL_MS[s.skillAnim.id] || 500) ? s.skillAnim : null, o = this.off;
     // a landed hit holds the pose for a few frames
     if (sw !== this._sw) { this._sw = sw; if (sw && sw.anim !== "shot") { this.hold = 0; this.cur = { anim: sw.anim, start: sw.start, dur: sw.dur, heavy: !!sw.heavy, fin: !!sw.fin, from: [this.P.slice(), this.R.slice()] }; } }
     const cur = sk || s.heavy || time < (cs.stanceUntil || 0) ? (this.cur = null) : this.cur;
-    if (cur && s.hitAt && time - s.hitAt < (cur.heavy ? 110 : cur.fin ? 90 : 60) && s.hitAt >= cur.start) this.hold += dt * 1000;
+    if (cur && s.hitAt && time - s.hitAt < (cur.heavy ? 150 : cur.fin ? 125 : 80) && s.hitAt >= cur.start) this.hold += dt * 1000;
+    // the blow lands: the view is thrown along the weapon's travel and springs back (screen only)
+    if (s.hitAt && s.hitAt !== this._hitAt) { this._hitAt = s.hitAt; const k = s.hitBig ? 1.9 : 1, vx = this.P[0] - (this._pp?.[0] ?? this.P[0]), vy = this.P[1] - (this._pp?.[1] ?? this.P[1]), n = Math.hypot(vx, vy) || 1; this.punch = { yaw: (-vx / n) * 0.02 * k, pitch: (vy / n) * 0.016 * k - 0.006 * k, roll: (vx / n) * 0.012 * k, at: time }; }
+    this._pp = this.P.slice();
     let striking = false, heavyK = 0, recoil = 0;
     for (let j = 0; j < 3; j++) { this.P[j] = idle[0][j]; this.R[j] = idle[1][j]; }
     if (sk) this.at(TRACKS[sk.id] || TRACKS.thrust, (time - sk.start) / (SKILL_MS[sk.id] || 500), idle, idle);
@@ -105,7 +109,8 @@ export class FpRig {
     const left = this.two || !!sk || (this.gun && !!cs.reloadUntil) || heavyK > 0 || /slam|quake/.test(cur?.anim || ""); this.armL.visible = this.handL.visible = left; if (left) place(this.armL, this.handL, grip2, -9.5);
     // the body follows the weapon: the camera turns, tips and drops a little with the hand
     const tgt = { yaw: -(this.P[0] - idle[0][0]) * 0.0075, pitch: (this.P[1] - idle[0][1]) * 0.0045 - recoil * 0.012, roll: (this.R[2] - idle[1][2]) * 0.022, y: -1.3 * heavyK, fov: -5 * heavyK + (s.hitAt && time - s.hitAt < 140 ? (cur?.fin || cur?.heavy ? 7 : 4) * (1 - (time - s.hitAt) / 140) : 0) };
-    for (const k2 of Object.keys(o)) o[k2] += (tgt[k2] - o[k2]) * Math.min(1, dt * 18);
+    if (this.punch) { const a = (time - this.punch.at) / 190; if (a >= 1) this.punch = null; else { const w = Math.cos(a * Math.PI * 1.5) * (1 - a) ** 2; tgt.yaw += this.punch.yaw * w * 3; tgt.pitch += this.punch.pitch * w * 3; tgt.roll += this.punch.roll * w * 3; } }
+    for (const k2 of Object.keys(o)) o[k2] += (tgt[k2] - o[k2]) * Math.min(1, dt * (this.punch ? 40 : 18));
     this.ribbon(time, striking && !this.gun);
   }
   // the tip's path as a fading ribbon (camera space)

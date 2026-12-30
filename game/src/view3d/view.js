@@ -3,21 +3,21 @@
 // into looking around. World x → x, world y → z, 16 units per tile. Loaded on demand (three.js).
 import * as THREE from "three";
 import { buildFloor, textPlane, WALL_H } from "./world.js";
-import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, giftModel, lookSig } from "./kit.js";
+import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, giftModel, lookSig, setWeaponStage } from "./kit.js";
 import { DEPT_PAL } from "./tex.js";
 import { ABNO3D } from "./abnos.js";
 import { FpRig } from "./fp.js";
 import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
-import { MOVESETS, maxHp, maxSp } from "../game/rules.js";
+import { MOVESETS, RESOURCES, resStage, maxHp, maxSp } from "../game/rules.js";
 import { zoneRect } from "../scenes/sys/radio.js";
 
 const EYE = 21, RES_H = 500;
 const POST = {
-  uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, fade: { value: 0 }, alarm: { value: 0 }, time: { value: 0 } },
+  uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, fade: { value: 0 }, alarm: { value: 0 }, time: { value: 0 }, flash: { value: new THREE.Vector4(0, 0, 0, 0) } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
   // ink outlines from depth edges, a vignette, a red pulse when hurt or while an alarm is on
-  fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, fade, alarm, time;
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, fade, alarm, time; uniform vec4 flash;
     float lin(vec2 uv){ float z = texture2D(tD, uv).x * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
     void main(){
       vec3 c = texture2D(tC, vUv).rgb; float d = lin(vUv);
@@ -28,6 +28,7 @@ const POST = {
       float r = length(vUv - .5), v = smoothstep(0.78, 0.3, r);
       c *= mix(0.62, 1., v);
       c += vec3(0.5, 0.02, 0.02) * (1. - v) * (hurt + alarm * (0.25 + 0.2 * sin(time * 6.)));
+      c += flash.rgb * flash.a * (0.35 + 0.65 * (1. - v));   // a hit of weight: the weapon's colour for a few frames, strongest at the rim
       gl_FragColor = vec4(c * (1. - fade), 1.);
       #include <colorspace_fragment>
     }`,
@@ -94,13 +95,15 @@ export class View3D {
     const flat = name === "telegraph" || name === "radio_burst" || name === "soda_wave";
     let m;
     if (flat) { m = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.5, y); }
-    else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); const k = name === "pillar" ? WALL_H / fh : 0.8 * (o.k || 1); m.scale.set(fw * k * (o.flip && name === "slash" ? -1 : 1), fh * k, 1); m.position.set(x, name === "pillar" ? WALL_H * 0.42 : name === "slam" || name === "run" || name === "dash" || name === "lift" ? fh * 0.4 : name === "slash" ? 15 : 13, y);
-      if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar") { m.material.blending = THREE.AdditiveBlending; m.material.depthTest = name === "pillar"; } }
+    else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); const k = name === "pillar" ? WALL_H / fh : 0.8 * (o.k || 1); m.scale.set(fw * k * (o.flip && name === "slash" ? -1 : 1), fh * k, 1); m.position.set(x, name === "pillar" ? WALL_H * 0.42 : name === "slam" || name === "run" || name === "dash" || name === "lift" || name === "shield" || name === "stage" ? fh * 0.4 : name === "slash" || name === "devour" ? 15 : 13, y);
+      if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar" || name === "stage") { m.material.blending = THREE.AdditiveBlending; m.material.depthTest = name === "pillar"; } }
     m.renderOrder = 5; this.dyn.add(m); this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
   }
-  floatText(x, z, str, color = "#e8e6e0") {
+  // a short wash of colour over the picture (big hits, stage-ups, skills)
+  flash(color, k = 0.3) { const c = new THREE.Color(color); this.postMat.uniforms.flash.value.set(c.r, c.g, c.b, Math.max(this.postMat.uniforms.flash.value.w, k)); }
+  floatText(x, z, str, color = "#e8e6e0", size = 1) {
     const p = textPlane(str, Math.max(12, str.length * 4.4), 6.4, color, "none", 10), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthTest: false }));
-    sp.scale.set(p.geometry.parameters.width, 6.4, 1); sp.position.set(x, 24, z); sp.renderOrder = 9; this.dyn.add(sp); this.texts.push({ m: sp, age: 0 });
+    sp.position.set(x, 24, z); sp.renderOrder = 9; this.dyn.add(sp); this.texts.push({ m: sp, age: 0, w: p.geometry.parameters.width * size, h: 6.4 * size, big: size > 1.05 });
   }
 
   // ---------- minimap (the overview the top-down view used to give) ----------
@@ -177,7 +180,8 @@ export class View3D {
       const fr = Math.floor(x.age * 30); if (fr >= x.frames) { this.dyn.remove(x.m); x.m.material.dispose(); x.t.dispose(); this.fxs.splice(i, 1); continue; }
       const cols = Math.floor(img.width / x.fw), rows = Math.ceil(x.frames / cols); x.t.repeat.set(1 / cols, 1 / rows); x.t.offset.set((fr % cols) / cols, 1 - (Math.floor(fr / cols) + 1) / rows);
     }
-    for (let i = this.texts.length - 1; i >= 0; i--) { const x = this.texts[i]; x.age += dt; x.m.position.y += dt * 9; x.m.material.opacity = Math.max(0, 1 - x.age / 0.9); if (x.age > 0.9) { this.dyn.remove(x.m); x.m.material.map.dispose(); x.m.material.dispose(); this.texts.splice(i, 1); } }
+    for (let i = this.texts.length - 1; i >= 0; i--) { const x = this.texts[i]; x.age += dt; const life = x.big ? 1.15 : 0.9, pop = 1 + (x.big ? 0.7 : 0.35) * Math.max(0, 1 - x.age / 0.14);   // numbers punch out, then settle and rise
+      x.m.scale.set(x.w * pop, x.h * pop, 1); x.m.position.y += dt * (x.age < 0.14 ? 26 : 6); x.m.material.opacity = Math.max(0, Math.min(1, (life - x.age) / 0.35)); if (x.age > life) { this.dyn.remove(x.m); x.m.material.map.dispose(); x.m.material.dispose(); this.texts.splice(i, 1); } }
     this.fp.update(time, dt, moving, t);
     if (time > (this._miniT || 0)) { this._miniT = time + 150; this.drawMinimap(f); }
     this.cross.style.display = s.started && !s.ui.modalOpen ? "block" : "none"; this.mini.style.display = s.started ? "block" : "none";
@@ -185,7 +189,7 @@ export class View3D {
     this.syncWork(t); this.syncFx3(time);
     if (this.lite && (this._fr = (this._fr || 0) + 1) % 6) return;
     this.syncCctv(F, f, p);
-    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t;
+    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t; U.flash.value.w = Math.max(0, U.flash.value.w - dt * 2.6);
     this.r.setRenderTarget(this.target); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.postScene, this.postCam);
   }
   // the markers of the work being done (game/workact.js): the spot to go to, the circling companion marker and its
@@ -287,7 +291,9 @@ export class View3D {
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 10);
       r.walk += ((sp > 4 ? 1 : 0) - r.walk) * Math.min(1, dt * 10);
       const sr = a.swingT >= 0 ? (s.time.now - a.swingT) / (a.swingDur || 380) : -9, sw = sr < 0 && sr > -2.2 ? 0.29 * Math.max(0, 1 + sr * 0.55) : sr;
-      poseEmployee(r.o, t + r.h, { walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.stanceUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
+      r.aim = (r.aim || 0) + ((a.drawn && !dead ? 1 : 0) - (r.aim || 0)) * Math.min(1, dt * 7);
+      { const w = r.o.userData.weapon; if (w) { if (a.isClerk) w.visible = r.aim > 0.12; setWeaponStage(w, a.m ? resStage(RESOURCES[a.m.weapon], a._cs?.res ?? a.resN ?? 0) : 0); } }
+      poseEmployee(r.o, t + r.h, { aim: r.aim, walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.stanceUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
       this.marks(a, r, t, dead);
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
       r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
@@ -318,8 +324,11 @@ export class View3D {
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 12);
       const dur = { windup: 0.6, recover: 0.35, lwind: 0.75 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
       poseMurderer(r.o, t, ph === "move" ? (moving ? "move" : "idle") : ph, Math.min(1, (t - r.at) / dur));
-      if (b.hitT && b.hitT !== r.hitT) { r.hitT = b.hitT; r.flash = 1; } r.flash = Math.max(0, (r.flash || 0) - 0.09); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
-      r.o.position.set(b.x, 0, b.y); r.o.rotation.y = r.h;
+      if (b.hitT && b.hitT !== r.hitT) { r.hitT = b.hitT; r.flash = 1; } if (b.hitT && b.hitT !== r.hitT2) { r.hitT2 = b.hitT; if (!b.hitDot) { r.flinch = b.hitBig ? 1 : 0.5; const pl = s.player; r.fa = Math.atan2(b.x - pl.x, b.y - pl.y); } }
+      r.flash = Math.max(0, (r.flash || 0) - 0.09); r.flinch = Math.max(0, (r.flinch || 0) - dt * 4.5); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
+      // struck: it rocks away from the blow and is shoved a little (the picture only), then comes back
+      { const f = Math.sin(r.flinch * Math.PI) * (0.6 + r.flinch * 0.4), sx = Math.sin(r.fa || 0), sz = Math.cos(r.fa || 0); r.o.position.set(b.x + sx * f * 2.2, 0, b.y + sz * f * 2.2); r.o.rotation.set(-f * 0.22 * Math.cos((r.fa || 0) - r.h), r.h, f * 0.22 * Math.sin((r.fa || 0) - r.h), "YXZ"); }
+      { const bl = b.bleed || 0; if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 16, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(16, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set(bl ? `출혈 ${bl}` : ""); r.bleedTag.visible = bl > 0; } }
       const warn = (ph === "windup" || ph === "lwind") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
       const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis"); r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
@@ -363,4 +372,4 @@ export class View3D {
 }
 void WALL_H; void T;
 // tools/render-sprites.mjs draws the 2D sprites from these same models
-if (typeof window !== "undefined") window.__view3d = { THREE, ABNO3D, employeeModel, weaponModel, giftModel, murdererModel, poseMurderer };
+if (typeof window !== "undefined") window.__view3d = { THREE, ABNO3D, employeeModel, poseEmployee, setWeaponStage, weaponModel, giftModel, murdererModel, poseMurderer };

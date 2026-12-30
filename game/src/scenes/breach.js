@@ -30,17 +30,18 @@ export class Breacher {
     return null;
   }
 
-  hit(amount, type, by) {
+  hit(amount, type, by, o = {}) {
     if (!this.alive) return 0;
     const dmg = Math.max(1, Math.round(amount * (this.b.resist[type] ?? 1) * (this.s.time.now < (this.vulnUntil || 0) ? 1.3 : 1)));
     this.hp -= dmg;
     const now = this.s.time.now; this.lastHurt = now;
     this.hitT = now;
-    if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x, this.y - 26, `-${dmg}`, type === "PALE" ? "#4fc8d0" : type === "WHITE" ? "#f4f1e8" : "#e8574a");
+    this.hitBig = !!o.big; this.hitDot = !!o.dot;
+    if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x + (Math.random() - 0.5) * 8, this.y - 26, `-${dmg}`, o.dot ? "#b0242a" : type === "PALE" ? "#4fc8d0" : type === "WHITE" ? "#f4f1e8" : "#e8574a", o.dot ? 0.75 : Math.min(2, 0.9 + dmg / 22 + (o.big ? 0.35 : 0)));
     if (by && by.alive !== false && this.hp > 0) { this.target = by; this.lastSeen = { x: by.x, y: by.y }; }   // turns on whoever hits it
     if (this.hp <= 0) { this.s.onBreacherDown(this, by); return dmg; }
     // hit feel: a short freeze and a nudge away from the attacker (not while lunging)
-    if (by && this.phase !== "lunge") { this.freeze = 0.05; const k = Math.sign(this.x - by.x) || 1, nx = this.x + k * 1.5; if (areaOf({ x: nx, y: this.y }) === areaOf(this)) this.x = nx; }
+    if (by && this.phase !== "lunge") { this.freeze = o.big ? 0.12 : 0.05; const dx = this.x - by.x, dy = this.y - by.y, n = Math.hypot(dx, dy) || 1, push = o.big ? 3 : 0.8, nx = this.x + (dx / n) * push, ny = this.y + (dy / n) * push; if (areaOf({ x: nx, y: ny }) === areaOf(this)) { this.x = nx; this.y = ny; } }
     // stagger: enough damage within a few seconds (a group, not one agent) breaks its attack
     const st = this.b.stagger;
     if (st) {

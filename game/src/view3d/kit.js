@@ -2,6 +2,7 @@
 // unit on every face (16 units = one facility tile), and models made of named parts with pivots for animation.
 // Models: employees built from a member's look / suit / weapon / gifts, weapons, 버려진 살인마 (all fan designs).
 import * as THREE from "three";
+import { MOVESETS } from "../game/rules.js";
 import { mat, colorMat, COMMON } from "./tex.js";
 COMMON();   // the shared materials exist before any model asks for them by name
 
@@ -81,14 +82,27 @@ const W = {
     b.box(P, bone, -1.6, 11.2, 0.8, 3.2, 3.2, 1.7).box(P, bone, -1.1, 10.2, 0.9, 2.2, 1.1, 1.4).box(P, dk, -1.2, 12.3, 2.5, 0.9, 1.1, 0.15).box(P, dk, 0.3, 12.3, 2.5, 0.9, 1.1, 0.15).box(P, dk, -0.2, 11.3, 2.5, 0.4, 0.6, 0.15)
       .box(P, thr, -2, 13.6, 0.5, 4, 0.7, 2.2).box(P, th, -2.2, 10.6, 0.4, 0.7, 3.4, 2.3).box(P, th, 1.5, 10.6, 0.4, 0.7, 3.4, 2.3);
     [[-2.6, 14.2, 1.4], [2, 14.4, 0.6], [-0.4, 14.6, 2.6], [-2.9, 11.6, 2.4], [2.3, 10.2, 2.2]].forEach(([x, y, z]) => b.box(P, th, x, y, z, 0.6, 0.6, 0.6));
+    // 참회 stacks (setWeaponStage): no halo → a faint ring (경계) → a bright ring with rays (고해), behind the skull
+    b.part("st1", [0, 0, 0]).part("st2", [0, 0, 0]);
+    const dim = mat("w_halo1", { base: "#c9962a", emissive: true, alpha: 0.75 }), lit = mat("w_halo2", { base: "#ffe080", emissive: true }), core = mat("w_halo3", { base: "#fff6d0", emissive: true });
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      b.box("st1", dim, c * 5 - 0.5, 12.7 + sn * 5 - 0.5, -1.9, 1, 1, 0.4, { r: [0, 0, (a * 180) / Math.PI] });
+      b.box("st2", lit, c * 5.6 - 0.65, 12.7 + sn * 5.6 - 0.65, -1.9, 1.3, 1.3, 0.5, { r: [0, 0, (a * 180) / Math.PI] });
+      if (i % 2 === 0) b.box("st2", core, c * 7.6 - 0.3, 12.7 + sn * 7.6 - 0.3, -1.8, 0.6, i % 4 ? 1.6 : 2.6, 0.3, { r: [0, 0, (a * 180) / Math.PI - 90] }); }
   },
   // 적안: a black teardrop on a black rod, bulging with white-and-red eyes
   redeyes(b, P) {
     const d = mat("w_red_d", { base: "#17131c", amt: 0.08 }), wh = mat("a_eyeW", { base: "#eeeae4", amt: 0.03 }), e = mat("lampRed"), pk = mat("w_red_pk", { base: "#c88a90", amt: 0.04 }), dk = mat("dark");
     b.box(P, d, -0.45, -2.4, -0.45, 0.9, 10.4, 0.9).box(P, mat("steel"), -0.6, -2.9, -0.6, 1.2, 0.7, 1.2).box(P, mat("steel"), -0.6, 7.2, -0.6, 1.2, 0.5, 1.2);
     for (const [y, h, w] of [[7.7, 1.2, 1.8], [8.9, 1.6, 3.2], [10.5, 2.2, 4.8], [12.7, 2.8, 5.8], [15.5, 2, 4.8], [17.5, 1.2, 3]]) b.box(P, d, -w / 2, y, -w * 0.4, w, h, w * 0.8);
-    const eye = (x, y, s, z, f) => f ? b.box(P, pk, x - 0.2, y - 0.2, z, s + 0.4, s + 0.4, 0.2).box(P, wh, x, y, z + (z > 0 ? 0.2 : -0.2), s, s, 0.2).box(P, e, x + s * 0.25, y + s * 0.25, z + (z > 0 ? 0.4 : -0.4), s * 0.5, s * 0.5, 0.15).box(P, dk, x + s * 0.4, y + s * 0.4, z + (z > 0 ? 0.52 : -0.52), s * 0.2, s * 0.2, 0.1)
-      : b.box(P, wh, z, y, x, 0.2, s, s).box(P, e, z + (z > 0 ? 0.2 : -0.2), y + s * 0.25, x + s * 0.25, 0.15, s * 0.5, s * 0.5);
+    // 적안 stacks (setWeaponStage): lids shut → half open (경계) → wide open and burning (포식)
+    b.part("sa", [0, 0, 0]).part("st0", [0, 0, 0]).part("st1", [0, 0, 0]).part("st2", [0, 0, 0]);
+    const lid = mat("w_red_lid", { base: "#3a2a34", amt: 0.05 }), hot = mat("w_red_hot", { base: "#ff5040", emissive: true });
+    const eye = (x, y, s, z, f) => { const o = z > 0 ? 1 : -1;
+      if (f) { b.box(P, pk, x - 0.2, y - 0.2, z, s + 0.4, s + 0.4, 0.2).box("sa", wh, x, y, z + o * 0.2, s, s, 0.2).box("sa", e, x + s * 0.25, y + s * 0.25, z + o * 0.4, s * 0.5, s * 0.5, 0.15).box("sa", dk, x + s * 0.4, y + s * 0.4, z + o * 0.52, s * 0.2, s * 0.2, 0.1);
+        b.box("st0", lid, x - 0.05, y - 0.05, z + o * 0.25, s + 0.1, s + 0.1, 0.3).box("st0", dk, x, y + s * 0.42, z + o * 0.45, s, s * 0.14, 0.2).box("st1", lid, x - 0.05, y + s * 0.5, z + o * 0.25, s + 0.1, s * 0.55, 0.45);
+        b.box("st2", hot, x + s * 0.15, y + s * 0.15, z + o * 0.45, s * 0.7, s * 0.7, 0.12); }
+      else { b.box("sa", wh, z, y, x, 0.2, s, s).box("sa", e, z + o * 0.2, y + s * 0.25, x + s * 0.25, 0.15, s * 0.5, s * 0.5); b.box("st0", lid, z + o * 0.05, y - 0.05, x - 0.05, 0.3, s + 0.1, s + 0.1).box("st1", lid, z + o * 0.05, y + s * 0.5, x - 0.05, 0.42, s * 0.55, s + 0.1).box("st2", hot, z + o * 0.25, y + s * 0.15, x + s * 0.15, 0.12, s * 0.7, s * 0.7); } };
     eye(-2.2, 13, 2.2, 2.32, 1); eye(0.6, 15.4, 1.4, 1.92, 1); eye(0.3, 10.8, 1.5, 1.92, 1); eye(-1.8, 13.4, 1.8, -2.52, 1); eye(0.4, 11, 1.4, -2.12, 1); eye(-1, 12.8, 1.8, 2.9, 0); eye(-0.6, 13.4, 1.6, -3.1, 0);
   },
   // 후회: a thin rod carrying a great ribbed lump of pale iron — the Murderer's own head
@@ -130,7 +144,9 @@ const G = {
   noise(b, P) { const dk = mat("dark"), cols = ["#e84a9a", "#3ad84a", "#7a3ac8", "#e8e8f0", "#4fc8d0"]; b.box(P, dk, -4, 0, 0, 8, 8, 1); for (let i = 0; i < 9; i++) b.box(P, mat(`n_g${i % 5}b`, { base: cols[i % 5], emissive: true }), -3.2 + (i % 3) * 2.2, 0.8 + Math.floor(i / 3) * 2.2, 1, 1.8, 1.8, 0.3); },
 };
 export function giftModel(id) { const m = new Model(); (G[id] || G.noise)(m, "root"); return m.build(); }
-export function weaponModel(id) { const m = new Model(); (W[id] || W.baton)(m, "root"); return m.build(); }
+export function weaponModel(id) { const m = new Model(); (W[id] || W.baton)(m, "root"); const r = m.build(); setWeaponStage(r, 0); return r; }
+/** a weapon's stage look (rules.RESOURCES): st0 / st1 / st2 show at that stage only, sa at any stage above 0 */
+export function setWeaponStage(root, st) { const P = root?.userData.parts; if (!P || root.userData.stage === st) return; root.userData.stage = st; for (const k of ["st0", "st1", "st2"]) if (P[k]) P[k].visible = +k[2] === st; if (P.sa) P.sa.visible = st > 0; }
 
 // ---------------------------------------------------------------- employees (25.5 units tall — head 8, long legs; face +z)
 const SUITS = {
@@ -194,7 +210,8 @@ export function employeeModel(m) {
   } else {   // the company suit: shirt, tie, lapels, buttons
     M.box("body", colorMat(S.shirt || "#eeeef2"), -1.3, 11.4, F, 2.6, 4.4, 0.2).box("body", colorMat(S.tie || L.tie || "#c42c34"), -0.45, 9.6, F + 0.2, 0.9, 5.8, 0.2).box("body", colorMat(S.tie || L.tie || "#c42c34"), -0.7, 14.6, F + 0.2, 1.4, 0.9, 0.25)
       .box("body", pants, -2.7, 11.6, F, 1.4, 4.2, 0.35).box("body", pants, 1.3, 11.6, F, 1.4, 4.2, 0.35).box("body", dark, 0.9, 10.2, F, 0.5, 0.5, 0.3).box("body", dark, 0.9, 9.2, F, 0.5, 0.5, 0.3);
-    if (m.clerk) M.box("body", colorMat("#e8e6e0"), 1.6, 12.8, F + 0.35, 1.4, 1, 0.15);   // a clerk's name badge
+    if (m.clerk) M.box("body", colorMat("#e8e6e0"), 1.6, 12.8, F + 0.35, 1.4, 1, 0.15)   // a clerk's name badge
+      .box("legR", mat("w_holster", { base: "#2a2420", amt: 0.06 }), 3.45, 6.2, -1, 0.9, 3, 2).box("legR", mat("w_holster", { base: "#2a2420", amt: 0.06 }), 3.42, 9.2, -1.3, 0.75, 0.5, 2.6);   // a holster on the right thigh
   }
   // head and face
   M.box("head", skin, -5.5, 12, -5, 11, 10, 10);
@@ -242,23 +259,27 @@ export function employeeModel(m) {
   if (g.brooch === "noise") M.box("body", mat("lampCold"), 1.4, 12.6, 2.4, 1.4, 1.4, 0.3);
   const root = M.build();
   // the weapon rides in the right hand, pointing forward
-  const w = weaponModel(m.weapon || "baton"); w.position.set(0.05, -5.9, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w;
+  const w = weaponModel(m.weapon || "baton"); w.position.set(0.05, -5.9, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w; root.userData.gun = !!MOVESETS[m.weapon || "baton"]?.ammo;
   return root;
 }
 // walking / idle / swing / panic / work poses
-export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload = false, guard = false, panic = false, work = false, dead = false, look = 0 } = {}) {
+export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload = false, guard = false, panic = false, work = false, dead = false, look = 0, aim = 0 } = {}) {
   const P = root.userData.parts, s = Math.sin(t * 9) * walk;
-  P.legL.rotation.x = s * 0.7; P.legR.rotation.x = -s * 0.7; P.armL.rotation.x = -s * 0.6; P.armR.rotation.x = s * 0.6 - 0.35;
+  P.legL.rotation.x = s * 0.7; P.legR.rotation.x = -s * 0.7; P.armL.rotation.x = -s * 0.6; P.armR.rotation.x = s * 0.22 - 0.35;   // the weapon arm barely swings: the weapon stays clear of the legs
   const y0 = (P.body.userData.y0 ??= P.body.position.y);   // the hip height: the bob is added to it, never replaces it
   P.body.position.y = y0 + Math.abs(Math.cos(t * 9)) * 0.5 * walk + Math.sin(t * 2) * 0.12 * (1 - walk);
   P.head.rotation.set(Math.sin(t * 1.3) * 0.03, look, 0); P.armL.rotation.z = P.armR.rotation.z = 0;
   P.body.rotation.y = 0; P.body.rotation.x = 0;
+  if (aim > 0) {   // a drawn pistol: the hand comes up from the hip, the other steadies it; each shot kicks the muzzle up
+    const k = aim * aim * (3 - 2 * aim), kick = swing >= 0 && swing < 1 ? (1 - swing) ** 2 * 0.35 : 0;
+    P.armR.rotation.x += (-1.5 - kick - P.armR.rotation.x) * k; P.armR.rotation.z = -0.12 * k; P.armL.rotation.x += (-1.25 - kick * 0.6 - P.armL.rotation.x) * k; P.armL.rotation.z = 0.5 * k; P.body.rotation.y = -0.25 * k; P.head.rotation.y = look + 0.25 * k;
+  }
   if (reload) { P.armR.rotation.x = -0.9; P.armL.rotation.x = -1 + Math.sin(t * 12) * 0.15; P.armL.rotation.z = 0.5; P.head.rotation.x = 0.3; }
   if (guard) { P.armR.rotation.x = -0.4; P.armR.rotation.z = -0.9; P.body.rotation.y = -0.5; }
   if (swing >= 0 && swing < 1) {   // three beats: gather (g), strike (k), recover (r); the body turns and leans into the blow
     const g = Math.min(1, swing / 0.3), gk = 1 - (1 - g) ** 3, k = swing < 0.3 ? 0 : Math.min(1, (swing - 0.3) / 0.25) ** 2, r = swing < 0.55 ? 0 : 1 - (1 - (swing - 0.55) / 0.45) ** 3, L = (a, b, c) => (a + (b - a) * gk + (c - b) * k) * (1 - r) + -0.35 * r * (a === -0.35 ? 1 : 0);
     const lean = 0.16 * k * (1 - r);
-    if (anim === "shot") { P.armR.rotation.x = -1.55 - (1 - swing) * 0.3; }
+    if (anim === "shot" || aim > 0) { if (!aim) P.armR.rotation.x = -1.55 - (1 - swing) * 0.3; }
     else if (/sweep|iai|cross/.test(anim)) { const d = anim === "sweepL" ? -1 : 1; P.armR.rotation.x = -1.45 * (1 - r) - 0.35 * r; P.armR.rotation.z = d * (1.2 * gk - 2.3 * k) * (1 - r); P.body.rotation.y = d * (0.7 * gk - 1.5 * k) * (1 - r); P.armL.rotation.x = -0.6 * (1 - r); }
     else if (anim === "spin") { P.armR.rotation.x = -1.45 * (1 - r) - 0.35 * r; P.armR.rotation.z = -0.9 * (1 - r); P.body.rotation.y = (0.6 * gk - (0.6 + Math.PI * 2) * k) * (1 - r) + 0; if (r > 0) P.body.rotation.y = 0; }
     else if (anim === "thrust" || anim === "jab") { P.armR.rotation.x = L(-0.35, -0.9, -1.55); P.body.rotation.y = (0.6 * gk - 0.9 * k) * (1 - r); P.body.rotation.x = lean; }
@@ -269,6 +290,9 @@ export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload 
   } else P.body.rotation.x = 0;
   if (work) { P.armL.rotation.x = P.armR.rotation.x = -1.2 + Math.sin(t * 5) * 0.15; }
   if (panic) { P.armL.rotation.x = P.armR.rotation.x = -2.7; P.armL.rotation.z = -0.4 + Math.sin(t * 20) * 0.15; P.armR.rotation.z = 0.4 - Math.sin(t * 20) * 0.15; P.head.rotation.z = Math.sin(t * 16) * 0.12; }
+  // the wrist: at rest a melee weapon is carried upright in front of the shoulder (not levelled at whoever stands ahead);
+  // in a swing it straightens out along the blow. A gun hangs along the arm and points where the arm does.
+  { const w = root.userData.weapon; if (w && !root.userData.gun) { const act = swing >= 0 && swing < 1 ? Math.min(1, swing / 0.2) * (1 - Math.max(0, (swing - 0.75) / 0.25)) : 0, rest = panic ? 1.1 : 0.6; w.rotation.x = rest + (Math.PI / 2 - rest) * act; w.rotation.z = -0.45 * (1 - act); } }   // and leans outward, clear of the head
   if (dead) { P.armL.rotation.x = -0.3; P.armR.rotation.x = 0.2; P.legL.rotation.x = 0.15; P.legR.rotation.x = -0.1; P.body.position.y = y0; }
 }
 
