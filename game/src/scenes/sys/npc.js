@@ -186,6 +186,8 @@ export class Npc {
     const e = this.G.employee;
     this.hitsFrom({ x: this.player.x, y: this.player.y, facing: this.facing, wp: WEAPONS[e.weapon], dmg: weaponDmg(e), murder: this.state.panic?.type === "fortitude", self: this.playerTarget(), name: e.name, who: "me", dir: this.fpDir?.() });
   }
+  // the point a blow shows at: the target's surface on the attacker's side — for my own blows at eye height, where I am looking
+  impactPoint(src, t, mine) { const dx = t.x - src.x, dy = t.y - src.y, d = Math.hypot(dx, dy) || 1, back = Math.min(d * 0.6, mine ? 9 : 7); return { x: t.x - (dx / d) * back, y: t.y - (dy / d) * back, h: mine ? 20.2 : 14 }; }
   hitsFrom(src) {
     const reach = (src.wp.reach || 16) * (src.reachMul || 1), side = src.side ?? 10;
     const d3 = src.dir;   // first person: the same reach box, turned toward where the attacker looks
@@ -194,7 +196,9 @@ export class Npc {
     // the cut itself (PixelFX impacts/lc-slash, tinted with the weapon's colour and turned to the move)
     const SL = { diagR: [-0.6, 1], diagL: [0.6, 0], sweepR: [0, 1], sweepL: [0, 0], spin: [0, 0, 1.7], cross: [-0.5, 1, 1.4], iai: [0.15, 0, 1.6], overhead: [-1.5708, 0], iaiDown: [-1.5708, 0, 1.5], slam: [-1.5708, 0, 1.3], quake: [-1.5708, 0, 1.5], rise: [1.5708, 0], flick: [-0.9, 1, 0.7], flickL: [0.9, 0, 0.7] }[src.anim];
     if (SL && src.trail != null) { const dx = d3 ? d3.x : src.facing, dy = d3 ? d3.y : 0, far = src.around ? 0 : Math.min(reach * 0.75, 14); this.playFx("slash", src.x + dx * far, src.y + dy * far, { c: src.trail, r: SL[0], flip: !!SL[1], k: (SL[2] || 1) * (src.big ? 1.25 : 1), mine: src.who === "me" }); }
-    for (const br of this.breachers) if (br.alive && inReach(br)) { if (src.big && src.trail != null) this.playFx("finisher", br.x, br.y, { c: src.trail, k: 1.2 }); this.playFx("hit", br.x - src.facing * 4, br.y - 10, { v: src.wp.type, flip: src.facing < 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self, { big: src.big, dir: d3 }); hitBrs.push(br); this.markAttack(src.who || src.self); landed = true; this.cue(src.big ? "finisher" : "hit"); if (src.who === "me") { this.shake(src.big ? 0.75 : 0.35); this.hitAt = this.time.now; this.hitBig = !!src.big; if (src.big) this.view3d?.flash(src.trail, 0.22); } }
+    const mine = src.who === "me";
+    for (const br of this.breachers) if (br.alive && inReach(br)) { const ip = this.impactPoint(src, br, mine);
+      if (src.big && src.trail != null) this.playFx("finisher", ip.x, ip.y, { c: src.trail, k: 1.2, h: ip.h, a: mine ? 0.46 : 0 }); this.playFx("hit", ip.x, ip.y, { v: src.wp.type, flip: src.facing < 0, h: ip.h, a: mine ? (src.big ? 0.26 : 0.19) : 0 }); br.hit(Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.type, src.self, { big: src.big, dir: d3 }); hitBrs.push(br); this.markAttack(src.who || src.self); landed = true; this.cue(src.big ? "finisher" : "hit"); if (src.who === "me") { this.shake(src.big ? 0.75 : 0.35); this.hitAt = this.time.now; this.hitBig = !!src.big; if (src.big) this.view3d?.flash(src.trail, 0.22); } }
     if (src.anim === "shot") { const dx = d3 ? d3.x : src.facing, dy = d3 ? d3.y : 0, tb = hitBrs.sort((a, b) => Math.hypot(a.x - src.x, a.y - src.y) - Math.hypot(b.x - src.x, b.y - src.y))[0], ex = tb ? tb.x : src.x + dx * reach, ey = tb ? tb.y : src.y + dy * reach, c = src.trail ?? 0xffe08a;
       this.fx3("tracer", src.x + dx * 9, src.y + dy * 9, { x2: Math.round(ex), y2: Math.round(ey), c, mine: src.who === "me" }); if (tb) this.playFx("splash", ex - dx * 5, ey - dy * 5, { c }); }
     if (hitBrs.length) this.onWeaponHit(src.who === "me" ? "me" : src.self, hitBrs, src.big);

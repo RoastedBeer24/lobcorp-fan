@@ -18,7 +18,7 @@ import {
   HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
 } from "../../game/rules.js";
 import { pickLine } from "../../data/lines.js";
-import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS, FX_VARIANTS, PANIC_FX } from "../consts.js";
+import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, SELF_FX, HIT_TYPES, AURAS, FX_VARIANTS, PANIC_FX } from "../consts.js";
 
 export class Perception {
   // ================= effects (PixelFX) =================
@@ -27,9 +27,10 @@ export class Perception {
     const def = FXDEF[name]; if (!def) return null;
     const vs = FX_VARIANTS[name], v = vs ? (vs.includes(String(opts.v)) ? String(opts.v) : vs[0]) : null, key = v ? `fx_${name}_${v}` : `fx_${name}`;
     const [, w, h, px, py] = def;
-    if (this.net?.role === "host" && !opts.local) this.net.broadcast({ t: "fx", n: name, x: Math.round(x), y: Math.round(y), v, f: !!opts.flip, d: opts.depth, sg: opts.sight ? 1 : 0, c: opts.c, r: opts.r, k: opts.k });
+    if (this.net?.role === "host" && !opts.local) this.net.broadcast({ t: "fx", n: name, x: Math.round(x), y: Math.round(y), v, f: !!opts.flip, d: opts.depth, sg: opts.sight ? 1 : 0, c: opts.c, r: opts.r, k: opts.k, h: opts.h });   // (a: only ever for the one who struck — not sent)
     if (opts.sight && !this.visibleToMe({ x, y })) return null;     // status effects only show inside your own sight
     if (opts.mine) return null;   // my own cut: the first-person weapon and its ribbon already show it
+    if (SELF_FX.includes(name) && this.player && !this.state?.dead && Math.hypot(x - this.player.x, y - this.player.y) < 5) { this.view3d?.fxCam(name, { ...opts, v }); return null; }
     this.view3d?.fx(name, x, y, { ...opts, v });
     return null;
   }

@@ -22,7 +22,7 @@ export class Moves {
     if (this.isClient || !(n > 0)) return; const h = this.stHolder(o), R = kind === "bleed" ? BLEED : SINK, p = !o || o === "me" || o.isPlayer ? this.player : o;
     if (!(h[kind] > 0)) h[kind + "T"] = this.time.now;   // the first tick a full interval after it starts
     h[kind] = Math.min(R.max, (h[kind] || 0) + n); if (by) h[kind + "By"] = by;
-    this.playFx(kind === "bleed" ? "bleed" : "splash", p.x, p.y, kind === "bleed" ? {} : { c: 0x8a6ad8 }); this.cue(kind);
+    this.playFx(kind === "bleed" ? "bleed" : "sink", p.x, p.y, { h: 15 }); this.cue(kind);
   }
   // what a weapon puts on whatever it just hit (MOVESETS.onHit, and 적안's stage table), each by its own chance
   statusOnHit(a, targets, stage = 0) {
@@ -114,9 +114,9 @@ export class Moves {
     if (sk.id === "devour") { tgt = this.breachers.filter((b) => b.alive && front(b, 40)).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0]; if (!tgt) { if (me) this.ui.log("삼킬 대상이 앞에 없다.", "dim"); return false; } }
     if (sk.id === "can") {   // 뚜껑 따인 음료수: the full magazine in the gun is the drink
       const ac = this.ammoOf(me ? "me" : a), am = this.moveset(m).ammo; if (!ac || ac.reloadUntil || ac.ammo < am.mag) { if (me) this.ui.log("탄창이 가득 차 있어야 한다.", "dim"); return false; }
-      ac.ammo = 0; me ? this.heal(sk.heal[0], sk.heal[1]) : a.heal(sk.heal[0], sk.heal[1]); this.cue("drink");
+      ac.ammo = 0; me ? this.heal(sk.heal[0], sk.heal[1]) : a.heal(sk.heal[0], sk.heal[1]); this.cue("drink"); this.time.delayedCall(me ? 900 : 0, () => this.playFx("drink", p.x, p.y, {}));
       const near = this.everyone().filter((o) => o !== self && o.alive !== false && !(o.isPlayer && this.state.dead) && Math.hypot(o.x - p.x, o.y - p.y) <= sk.share.range).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y)).slice(0, sk.share.n);
-      for (const o of near) { o.isPlayer ? this.heal(0, sk.share.sp) : o.heal?.(0, sk.share.sp); this.floatTextAt(o.x, o.y - 26, `+${sk.share.sp} SP`, "#e090ff"); this.playFx("calm", o.x, o.y); }
+      for (const o of near) { o.isPlayer ? this.heal(0, sk.share.sp) : o.heal?.(0, sk.share.sp); this.floatTextAt(o.x, o.y - 26, `+${sk.share.sp} SP`, "#e090ff"); this.playFx("drink", o.x, o.y, {}); }
     }
     if (sk.id === "chiburi") { tgt = this.breachers.filter((b) => b.alive && front(b, WEAPONS[m.weapon].reach * 1.6)).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0]; if (!tgt) { if (me) this.ui.log("벨 대상이 앞에 없다.", "dim"); return false; } }
     c.skillAt = now + sk.cd; if (sk.sp) { if (me) { this.G.employee.sp -= sk.sp; this.ui.renderHud(); } else a.sp -= sk.sp; }
@@ -124,21 +124,21 @@ export class Moves {
     else if (sk.id === "devour") {   // 포식: every stack and the target's bleeding into one bite; part of it comes back as HP
       const D = def.devour, n = rc.res, bl = tgt.bleed || 0, hv = this.moveset(m).heavy, raw = ((base[0] + base[1]) / 2) * (hv?.mul || 1) * (hv?.hits || 1) * (1 + n * D.perStack) + bl * D.perBleed;
       rc.res = 0; tgt.bleed = 0; const dealt = tgt.hit(Math.round(raw), WEAPONS[m.weapon].type, self, { big: true }), heal = Math.round(dealt * D.heal * 10) / 10;
-      me ? this.heal(heal, 0) : a.heal?.(heal, 0); this.playFx("devour", tgt.x, tgt.y, {}); this.floatTextAt(p.x, p.y - 30, `+${heal}`, "#4fd17a", 1.2); this.cue("devour");
+      me ? this.heal(heal, 0) : a.heal?.(heal, 0); { const ip = this.impactPoint(p, tgt, me); this.playFx("devour", ip.x, ip.y, { h: ip.h, a: me ? 0.62 : 0 }); } this.floatTextAt(p.x, p.y - 30, `+${heal}`, "#4fd17a", 1.2); this.cue("devour");
       if (me) { this.hitAt = now; this.shake(0.8); this.view3d?.flash(def.color, 0.5); }
     } else if (sk.id === "confess") {   // 고해: every stack into a shield against RED and WHITE
       const C = def.confess; c.shield = rc.res * C.perStack; c.shieldUntil = now + C.last; c.shieldTypes = C.types; rc.res = 0;
       this.playFx("shield", p.x, p.y, {}); this.floatTextAt(p.x, p.y - 30, `보호막 ${c.shield}`, def.color, 1.2); this.cue("confess"); if (me) this.view3d?.flash(def.color, 0.4);
     }
-    else if (sk.id === "guard") { c.guardUntil = now + 6000; this.fx3("burst", p.x, p.y, { c: 0xb0acc0 }); }
+    else if (sk.id === "guard") { c.guardUntil = now + 6000; this.playFx("stage", p.x, p.y, { c: 0xb0acc0 }); }
     else if (sk.id === "chiburi") {   // 치부리: through oneself and the target; the target's bleeding goes into the cut
       const hv = this.moveset(m).heavy, bl = tgt.bleed || 0, raw = ((base[0] + base[1]) / 2) * (hv?.mul || 1) + bl * sk.perBleed, mhp = maxHp(m), cur = me ? this.G.employee.hp : a.hp, cost = Math.max(0, Math.min(cur - 1, Math.round(mhp * sk.self * 10) / 10));
       if (me) { this.G.employee.hp = Math.round((cur - cost) * 10) / 10; this.ui.renderHud(); this.floatText(`-${cost}`, "#e8574a"); } else a.hp = Math.round((cur - cost) * 10) / 10;
       if (Math.random() < sk.selfBleed.chance) this.addStatus(me ? "me" : a, "bleed", sk.selfBleed.n, null);
-      tgt.bleed = 0; tgt.hit(Math.round(raw), WEAPONS[m.weapon].type, self, { big: true }); this.playFx("slash", tgt.x, tgt.y, { c: 0xe8302a, r: -0.5, k: 1.6 }); this.playFx("finisher", tgt.x, tgt.y, { c: 0xe8302a, k: 1.4 }); this.playFx("bleed", p.x, p.y, {}); this.cue("chiburi");
+      tgt.bleed = 0; tgt.hit(Math.round(raw), WEAPONS[m.weapon].type, self, { big: true }); { const ip = this.impactPoint(p, tgt, me); this.playFx("slash", ip.x, ip.y, { c: 0xe8302a, r: -0.5, k: 1.6, h: ip.h, a: me ? 0.36 : 0 }); this.playFx("finisher", ip.x, ip.y, { c: 0xe8302a, k: 1.4, h: ip.h, a: me ? 0.46 : 0 }); } this.playFx("bleed", p.x, p.y, {}); this.cue("chiburi");
       if (me) { this.hitAt = now; this.hitBig = true; this.shake(0.8); this.view3d?.flash("#e8302a", 0.45); }
     }
-    else if (sk.id === "bless") { c.blessUntil = now + 6000; c.blessT = now; this.fx3("burst", p.x, p.y, { c: 0x8af8c8 }); }
+    else if (sk.id === "bless") { c.blessUntil = now + 6000; c.blessT = now; this.playFx("stage", p.x, p.y, { c: 0x8af8c8 }); }
     this.sfx("swing", "sfx", 0.6); if (me) { this.skillAnim = { id: sk.id, start: now }; this.ui.log(`스킬 — ${sk.name}`, "dim"); } else if (this.visibleToMe?.(a)) this.floatTextAt(a.x, a.y - 22, sk.name, "#f0b429");
     return true;
   }
@@ -146,7 +146,7 @@ export class Moves {
   stanceCounter(o) {
     const me = !!o.isPlayer, c = me ? this._cs : o._cs, now = this.time.now; if (!c || !(now < (c.parryUntil || 0))) return false;
     c.parryUntil = 0; const m = me ? this.G.employee : o.m, h = this.moveset(m).heavy; if (!h) return false;
-    c.heavyBonus = h.parryMul || 1.5; this.floatTextAt(o.x, o.y - 24, "반격!", "#d8e4ff", 1.3); this.cue("parry"); this.playFx("finisher", o.x, o.y, { c: 0xd8e4ff, k: 0.9 });
+    c.heavyBonus = h.parryMul || 1.5; this.floatTextAt(o.x, o.y - 24, "반격!", "#d8e4ff", 1.3); this.cue("parry"); this.playFx("parry", o.x, o.y, { c: 0xd8e4ff });
     if (me) { this.view3d?.flash("#d8e4ff", 0.3); this.releaseHeavy(h); }
     else { o.swingT = now; o.swingAnim = h.anim; o.swingDur = 520; c.parried = now; this.time.delayedCall(95, () => { if (o.alive && !o.panic) this.hitsFrom(this.moveSrc(o, "heavy")); }); }
     return true;

@@ -54,7 +54,7 @@ export const clientMethods = {
       case "say": return this.onSayMsg(d);
       case "talkReply": return this.ui.onTalkReply?.(d.k, d.text);
       case "fx3": (this._fx3 ||= []).push({ kind: d.k, x: d.x, y: d.y, x2: d.x2, y2: d.y2, c: d.c, at: this.time.now }); return;
-      case "fx": this.playFx(d.n, d.x, d.y, { v: d.v, flip: d.f, depth: d.d, sight: !!d.sg, local: true, c: d.c, r: d.r, k: d.k }); return;
+      case "fx": this.playFx(d.n, d.x, d.y, { v: d.v, flip: d.f, depth: d.d, sight: !!d.sg, local: true, c: d.c, r: d.r, k: d.k, h: d.h }); return;
       case "dayEnd": {
         Object.assign(this.G.employee, d.me);
         Object.assign(this.myChar, { stats: d.me.stats, weapon: d.me.weapon, suit: d.me.suit, gifts: d.me.gifts, armorStage: d.me.armorStage });

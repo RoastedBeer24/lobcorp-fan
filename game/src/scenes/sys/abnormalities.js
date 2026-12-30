@@ -121,7 +121,7 @@ export class Abnormalities {
     }
     return null;
   }
-  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); this.playFx("hit", br.x - Math.sign(br.x - ag.x) * 4, br.y - 10, { v: w.type, flip: br.x < ag.x }); br.hit(Phaser.Math.Between(...weaponDmg(ag.m)), w.type, ag); this.attackPerks(ag); }
+  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); { const ip = this.impactPoint(ag, br, false); this.playFx("hit", ip.x, ip.y, { v: w.type, flip: br.x < ag.x, h: ip.h }); } br.hit(Phaser.Math.Between(...weaponDmg(ag.m)), w.type, ag); this.attackPerks(ag); }
   onBreacherDown(br, by) {
     const u = br.unit;
     this.playFx("suppress", br.x, br.y);
