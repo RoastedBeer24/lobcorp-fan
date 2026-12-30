@@ -35,21 +35,23 @@ export const WEAPONS = {
 // fin = the finisher (heavier screen feel). mul: damage ×, reach: reach ×, side: half-width of the hit, around: hits
 // everything within reach, wind: wind-up ms, anim: how the 3D view swings it, trail: colour of the swing's arc.
 // E.G.O skills cost SP. A combo's average mul / gap stays near the weapon's old output.
-// The moves fit the weapon: blunt heads (참회's cross, 적안, 후회, 날갯짓) only ever strike — swings, upswings, slams —
+// The moves fit the weapon, each one a blow a person would really make with it: a heavy blunt head (참회's cross, 적안,
+// 후회, 날갯짓) comes down or across — diagonal, backhand, overhead — never up from below against its own weight and never point-first;
+// 참회 follows the reference (a gold arc over the top and down, a level strike, the overhead that ends it);
 // a stick may jab with its end (제압봉), and only the blade (필사즉생) thrusts. Guns have no heavy attack: the right
 // button aims them (further reach in a tighter line, slower walk). A later gun may still have one: give its row a `heavy`.
 export const MOVESETS = {
   baton:     { combo: [{ anim: "diagR", ms: 340, gap: 0.85 }, { anim: "diagL", ms: 340, gap: 0.85 }, { anim: "jab", ms: 300, gap: 0.9, mul: 0.9, reach: 1.2, side: 6 }, { anim: "slam", ms: 480, gap: 1.4, mul: 1.6, fin: true }],
                heavy: { anim: "sweepR", wind: 450, mul: 2.2, side: 14, cd: 2600 }, skill: { id: "shove", name: "밀쳐내기", sp: 0, cd: 6000 }, trail: 0xe8e6e0 },
-  penitence: { combo: [{ anim: "diagR", ms: 360, gap: 0.9 }, { anim: "sweepL", ms: 400, gap: 1, side: 12 }, { anim: "rise", ms: 340, gap: 0.8, mul: 0.8 }, { anim: "slam", ms: 520, gap: 1.3, mul: 1.5, fin: true }],
+  penitence: { combo: [{ anim: "diagR", ms: 380, gap: 0.95 }, { anim: "sweepL", ms: 420, gap: 1, side: 12 }, { anim: "slam", ms: 540, gap: 1.3, mul: 1.5, fin: true }],
                heavy: { anim: "slam", wind: 650, mul: 2, cd: 3200, pillar: 1 }, skill: { id: "confess", name: "고해", sp: 6, cd: 20000, res: true }, trail: 0xffd060 },
-  redeyes:   { combo: [{ anim: "sweepR", ms: 380, gap: 0.9, side: 14 }, { anim: "sweepL", ms: 380, gap: 0.9, side: 14 }, { anim: "rise", ms: 360, gap: 0.9 }, { anim: "spin", ms: 520, gap: 1.3, around: true, mul: 1.3, fin: true }],
+  redeyes:   { combo: [{ anim: "sweepR", ms: 380, gap: 0.9, side: 14 }, { anim: "sweepL", ms: 380, gap: 0.9, side: 14 }, { anim: "diagR", ms: 380, gap: 0.9 }, { anim: "spin", ms: 520, gap: 1.3, around: true, mul: 1.3, fin: true }],
                heavy: { anim: "cross", wind: 400, mul: 1.3, hits: 2, reach: 1.5, side: 12, cd: 3400 }, skill: { id: "devour", name: "포식", sp: 5, cd: 20000, res: true }, trail: 0xe8302a },
   regret:    { combo: [{ anim: "sweepR", ms: 520, gap: 1.1, side: 12 }, { anim: "sweepL", ms: 480, gap: 1 }, { anim: "slam", ms: 620, gap: 1.3, mul: 1.3, fin: true }],
                heavy: { anim: "quake", wind: 750, mul: 1.8, around: true, reach: 1.4, cd: 4200, shake: 1 }, skill: { id: "guard", name: "자책", sp: 5, cd: 14000 }, trail: 0xb0acc0 },
   daredevil: { combo: [{ anim: "sweepR", ms: 280, gap: 0.75, mul: 0.85, side: 12 }, { anim: "sweepL", ms: 280, gap: 0.75, mul: 0.85, side: 12 }, { anim: "rise", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "thrust", ms: 300, gap: 0.9, reach: 1.3, side: 5 }, { anim: "overhead", ms: 420, gap: 1.5, mul: 1.5, fin: true }],
                heavy: { anim: "iai", wind: 500, mul: 2, reach: 2.2, side: 6, cd: 3000 }, skill: { id: "sheathe", name: "납도", sp: 4, cd: 8000 }, trail: 0xd8e4ff },
-  wingbeat:  { combo: [{ anim: "flick", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "flickL", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "rise", ms: 340, gap: 0.9 }, { anim: "sweepL", ms: 460, gap: 1.5, mul: 1.5, reach: 1.2, side: 16, fin: true }],
+  wingbeat:  { combo: [{ anim: "flick", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "flickL", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "diagR", ms: 340, gap: 0.9 }, { anim: "sweepL", ms: 460, gap: 1.5, mul: 1.5, reach: 1.2, side: 16, fin: true }],
                heavy: { anim: "sweepR", wind: 350, mul: 1.6, reach: 1.3, side: 16, cd: 2600 }, skill: { id: "bless", name: "요정의 가호", sp: 6, cd: 15000 }, trail: 0x8af8c8 },
   soda:      { combo: [{ anim: "shot" }], skill: { id: "can", name: "한 캔 따기", sp: 0, cd: 9000 }, ammo: { mag: 8, reload: 1400 }, trail: 0xe090ff },
   pistol:    { combo: [{ anim: "shot" }], ammo: { mag: 6, reload: 2500 }, trail: 0xffe08a },

@@ -41,7 +41,7 @@ export default async function ({ browser, url }) {
   const dv = await g.ev(`(() => { const s=${S}, c=s.resOf('me'), e=s.G.employee; ${place} c.res=16; c.resAt=s.time.now; br.bleed=10; e.hp=1; c.skillAt=0; const st=s.stageOf('me'), ok=s.useSkill('me'); return [st, ok, c.res, br.bleed, 9999-br.hp, e.hp, e.sp]; })()`);
   expect(dv[0] === 2 && dv[1] && dv[2] === 0 && dv[3] === 0 && dv[4] >= 30 && dv[5] > 1 && dv[6] === 15, `포식 spends every stack and the bleeding, hits hard, heals, costs SP (${dv})`);
   expect(!(await g.ev(`(() => { const s=${S}; s._cs.skillAt=0; return s.useSkill('me'); })()`)), "포식 needs stacks");
-  await g.ev(`(() => { const s=${S}; s.G.employee.weapon='penitence'; s.G.employee.sp=10; ${place} s.resOf('me').res=8; s.resOf('me').resAt=s.time.now; s.lastSwing=-9999; s.startSwing(s.player.x); })()`); await until(g, `${S}._cs.res >= 9`, 2000);
+  await g.ev(`(() => { const s=${S}; s.G.employee.weapon='penitence'; s.G.employee.sp=10; ${place} s.resOf('me').res=8; s.resOf('me').resAt=s.time.now; s._cs.last=-1e9; s.lastSwing=-9999; s.startSwing(s.player.x); })()`); await until(g, `${S}._cs.res >= 9`, 2000);
   expect(await g.ev(`${S}._cs.res === 9 && ${S}.G.employee.sp === 11`), "참회 at 경계 gives a stack and 1 SP per hit");
   const cf = await g.ev(`(() => { const s=${S}, c=s.resOf('me'), e=s.G.employee; c.skillAt=0; e.hp=20; const ok=s.useSkill('me'), sh=c.shield; s.hurt('hp', 10, 'RED'); const a=[e.hp, c.shield]; s.hurt('hp', 5, 'BLACK'); return [ok, sh, ...a, e.hp, c.res]; })()`);
   expect(cf[0] && cf[1] === 27 && cf[2] === 20 && cf[3] === 17 && cf[4] === 15 && cf[5] === 0, `고해 turns the stacks into a shield against RED and WHITE only (${cf})`);

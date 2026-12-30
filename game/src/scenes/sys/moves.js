@@ -82,7 +82,7 @@ export class Moves {
     this.time.delayedCall(260, () => { for (const br of this.breachers) if (br.alive && Math.hypot(br.x - x, br.y - y) < 18) br.hit(Math.round(((base[0] + base[1]) / 2) * mul), "WHITE", self); });
   }
   // an effect only the 3D view draws (pillar, burst, guard …); mirrored to guests
-  fx3(kind, x, y, o = {}) { (this._fx3 ||= []).push({ kind, x, y, at: this.time.now, ...o }); if (this.net?.role === "host") this.net.broadcast({ t: "fx3", k: kind, x: Math.round(x), y: Math.round(y), x2: o.x2, y2: o.y2, c: o.c }); }
+  fx3(kind, x, y, o = {}) { if (!o.mine) (this._fx3 ||= []).push({ kind, x, y, at: this.time.now, ...o }); if (this.net?.role === "host") this.net.broadcast({ t: "fx3", k: kind, x: Math.round(x), y: Math.round(y), x2: o.x2, y2: o.y2, c: o.c }); }
   // ---- weapon skill ----
   useSkill(a = "me", dir = null) {
     const me = !a || a === "me", m = this.fighterOf(a), sk = this.moveset(m).skill, c = this.cs(a), now = this.time.now; if (!sk || now < c.skillAt) return false;

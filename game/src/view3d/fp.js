@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { weaponModel, suitOf, setWeaponStage } from "./kit.js";
 import { MOVESETS } from "../game/rules.js";
 
-const PI = Math.PI, IDLE = [[4.8, -6, -9.4], [-0.35, 0.3, -0.25]], GUN = [[3.8, -4.4, -10.6], [0.05, PI + 0.2, -0.08]], AIM = [[0, -4.75, -11.5], [0, PI, 0]], SCALE = 0.7;
+const PI = Math.PI, IDLE = [[4.8, -6, -9.4], [-0.35, 0.3, -0.25]], GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
 // guns: carried low at the right hip pointing a little inward; the right button brings the sights up to the eye (AIM).
 // Reloading and 소다's can are acted out by the left hand (LH: where it is, in view space) with a prop in it.
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], sm = (u, a, b) => { const k = Math.max(0, Math.min(1, (u - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -63,15 +63,15 @@ export class FpRig {
     const idx = []; for (let i = 0; i < this.N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); geo.setIndex(idx); geo.setDrawRange(0, 0);
     this.trail = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); this.trail.frustumCulled = false; this.trail.renderOrder = 10; view.cam.add(this.trail);
     const mz = new THREE.TextureLoader().load("assets/fx/fx_muzzle.png"); mz.magFilter = mz.minFilter = THREE.NearestFilter; mz.colorSpace = THREE.SRGBColorSpace; mz.repeat.set(1 / 3, 1 / 3);   // PixelFX projectiles/lc-muzzle: 7 frames, 3 columns
-    this.casings = []; this.shotN = 0;
-    this.flash = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 7.5), new THREE.MeshBasicMaterial({ map: mz, color: 0xffe9a0, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); this.flash.visible = false; this.flash.renderOrder = 11;
+    this.casings = []; this.tracers = [];
+    this.flash = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: mz, color: 0xffe9a0, transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, side: THREE.DoubleSide })); this.flash.visible = false; this.flash.renderOrder = 11;
   }
   setWeapon(id, e) {
     if (this.weapon) this.rig.remove(this.weapon);
-    this.ms = MOVESETS[id] || MOVESETS.baton; this.gun = !!this.ms.ammo; const sc = this.gun ? SCALE * 1.5 : SCALE;
+    this.ms = MOVESETS[id] || MOVESETS.baton; this.gun = !!this.ms.ammo; const sc = this.gun ? GUN_SCALE : SCALE;
     const w = this.weapon = weaponModel(id); w.scale.setScalar(sc); this.rig.add(w); this.wid = id;
     w.updateMatrixWorld(true); this.tipLen = new THREE.Box3().setFromObject(w).max.y / sc; this.two = id === "regret" || id === "daredevil";
-    if (this.gun) { w.add(this.flash); this.flash.position.set(0, 3.2, 8.5); } else this.flash.removeFromParent();
+    if (this.gun) { w.add(this.flash); this.flash.position.set(MUZZLE[0], MUZZLE[1] + 0.3, MUZZLE[2] + 0.6); } else this.flash.removeFromParent();
     const S = suitOf(e || {}); this.armR.material.color.set(S.coat); this.armL.material.color.set(S.coat); const skin = e?.look?.skin || "#f2ccb0"; this.handR.material.color.set(skin); this.handL.material.color.set(skin);
     this.sig = id + (e?.suit || "") + skin;
   }
@@ -97,7 +97,7 @@ export class FpRig {
     let striking = false, heavyK = 0, recoil = 0;
     for (let j = 0; j < 3; j++) { this.P[j] = idle[0][j]; this.R[j] = idle[1][j]; }
     if (sk) this.at(TRACKS[sk.id] || TRACKS.thrust, (time - sk.start) / (SKILL_MS[sk.id] || 500), idle, idle);
-    else if (sw && sw.anim === "shot") recoil = 1 - Math.min(1, (time - sw.start) / sw.dur);
+    else if (this.gun && this.shotAt != null && time >= this.shotAt && time - this.shotAt < 170) recoil = 1 - (time - this.shotAt) / 170;
     else if (cur) {   // the swing itself, then the follow-through easing back to the ready pose
       const tr = TRACKS[cur.anim] || TRACKS.diagR, last = tr[tr.length - 1].t, el = time - cur.start - this.hold, u = Math.max(0, el / cur.dur);
       this.at(tr, u, cur.from); striking = u > tr[0].t - 0.06 && u < last + 0.04;
@@ -130,10 +130,15 @@ export class FpRig {
     if (recoil) { const r = recoil * recoil; this.P[1] += 1 * r; this.P[2] += 1.7 * r; this.R[0] -= 0.42 * r; }
     const sway = moving ? Math.sin(t * 9) : 0, breathe = Math.sin(t * 1.7) * 0.08;
     const w = this.weapon; w.position.set(this.P[0] + sway * 0.18, this.P[1] + Math.abs(sway) * 0.22 + breathe, this.P[2]); w.rotation.set(this.R[0], this.R[1], this.R[2]);
-    { const fr = sw && sw.anim === "shot" ? Math.floor((time - sw.start) / 33) : 9; this.flash.visible = fr < 5; if (fr < 5) { const m = this.flash.material.map; m.offset.set((fr % 3) / 3, 1 - (Math.floor(fr / 3) + 1) / 3); this.flash.material.color.set(this.ms.trail || 0xffe9a0); }
-      // a spent casing for every shot: out to the right, tumbling, gone below the picture
-      if (sw && sw.anim === "shot" && sw !== this._shotSw) { this._shotSw = sw; const c = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.6, 0.28), new THREE.MeshLambertMaterial({ color: 0xd8a830 })); c.position.set(this.P[0] + 0.6, this.P[1] + 1.6, this.P[2] + 0.5); this.rig.add(c); this.casings.push({ m: c, v: [3.4 + Math.random() * 2, 5 + Math.random() * 2, 1], at: time }); }
-      for (let i = this.casings.length - 1; i >= 0; i--) { const c = this.casings[i]; c.v[1] -= 34 * dt; c.m.position.x += c.v[0] * dt; c.m.position.y += c.v[1] * dt; c.m.position.z += c.v[2] * dt; c.m.rotation.x += dt * 19; c.m.rotation.z += dt * 13; if (time - c.at > 700 || !show) { this.rig.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); this.casings.splice(i, 1); } } }
+    { if (sw && sw.anim === "shot" && sw !== this._shotSw) this.shotAt = sw.start;   // the rig keeps the shot's time itself: the scene forgets a shot before its flash is over
+      const fr = this.shotAt != null && time >= this.shotAt ? Math.floor((time - this.shotAt) / 33) : 9; this.flash.visible = this.gun && fr < 5; if (fr < 5) { const m = this.flash.material.map; m.offset.set((fr % 3) / 3, 1 - (Math.floor(fr / 3) + 1) / 3); this.flash.material.color.set(this.ms.trail || 0xffe9a0); }
+      // every shot: a streak from the muzzle to where the sights point, and a spent casing out of the port
+      if (sw && sw.anim === "shot" && sw !== this._shotSw) { this._shotSw = sw; w.updateMatrix(); const col = this.ms.trail || 0xffe9a0;
+        const M = new THREE.Vector3(...MUZZLE).applyMatrix4(w.matrix), E = new THREE.Vector3(0, -0.4, -150), d = E.clone().sub(M), L = d.length();
+        const tr = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); tr.position.copy(M).addScaledVector(d, 0.5); tr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize()); tr.scale.z = L; this.rig.add(tr); this.tracers.push({ m: tr, at: time });
+        const c = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.14), new THREE.MeshLambertMaterial({ color: 0xd8a830 })); c.position.copy(new THREE.Vector3(...PORT).applyMatrix4(w.matrix)); this.rig.add(c); this.casings.push({ m: c, v: [2.6 + Math.random() * 1.6, 3.6 + Math.random() * 1.6, 0.6], at: time }); }
+      for (let i = this.tracers.length - 1; i >= 0; i--) { const x = this.tracers[i], k = (time - x.at) / 90; if (k >= 1 || k < 0 || !show) { this.rig.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); this.tracers.splice(i, 1); } else x.m.material.opacity = 1 - k; }
+      for (let i = this.casings.length - 1; i >= 0; i--) { const c = this.casings[i]; c.v[1] -= 30 * dt; c.m.position.x += c.v[0] * dt; c.m.position.y += c.v[1] * dt; c.m.position.z += c.v[2] * dt; c.m.rotation.x += dt * 19; c.m.rotation.z += dt * 13; if (time - c.at > 600 || time < c.at || !show) { this.rig.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); this.casings.splice(i, 1); } } }
     // forearms from the elbows (off the bottom of the screen) to the hands on the grip
     w.updateMatrix(); const grip = new THREE.Vector3(0, this.gun ? -0.6 : 0.4, 0).applyMatrix4(w.matrix), grip2 = new THREE.Vector3(0, this.gun ? -0.2 : -3.4, this.gun ? 2.4 : 0).applyMatrix4(w.matrix);
     const place = (arm, hand, H, ex) => { const E = new THREE.Vector3(ex, -17, 1.5), d = H.clone().sub(E), L = d.length(); arm.position.copy(E); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()); arm.scale.set(1, 1, Math.max(1, L - 1)); hand.position.copy(H); hand.quaternion.copy(arm.quaternion); };
