@@ -17,7 +17,7 @@ export function modelIcon(kind, key, w = 64, h = 64) {
   try {
     if (!R) init(); let obj, yaw = 0, fit = null;
     if (kind === "emp") { obj = employeeModel({ look: key.look || {}, suit: key.suit, gifts: key.gifts || {}, armorStage: key.armorStage || 0, weapon: "baton", clerk: key.suit === "clerk" }); obj.userData.weapon.visible = false; poseEmployee(obj, 0.3, { swing: -9 }); setSuitStage(obj, key.stage || 0); yaw = 0.3; fit = key.bust ? [-7, 7, 4, 18] : [-7.4, 7.4, 0, 26.4]; }
-    else if (kind === "weapon") { const id = key.id || key; obj = weaponModel(id); setWeaponStage(obj, key.stage || 0); yaw = /baton|daredevil/.test(id) ? Math.PI / 2 : /soda|pistol/.test(id) ? -Math.PI / 2 : 0; }
+    else if (kind === "weapon") { const id = key.id || key; obj = weaponModel(id); setWeaponStage(obj, key.stage || 0); yaw = key.yaw != null ? key.yaw : /baton|daredevil/.test(id) ? Math.PI / 2 : /soda|pistol/.test(id) ? -Math.PI / 2 : 0; }
     else if (kind === "gift") { obj = giftModel(key); yaw = key === "penitence" ? 0 : 0.35; if (key === "penitence") obj.rotation.x = 0.6; }
     else if (kind === "abno") { const def = ABNO3D[key]; if (!def) return null; obj = def.make(); def.pose(obj, 0.4, null, null); obj.traverse((m) => { if (m.userData.glow) m.visible = false; }); }
     else return null;

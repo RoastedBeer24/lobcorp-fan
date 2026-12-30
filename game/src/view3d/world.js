@@ -105,11 +105,22 @@ export function buildFloor(f) {
   B.box(D.pipe, T, 35, oz + T + 0.4, 9 * T, 2.6, 2.6);
   // ---- main room / rest room (tiles 11..19): the regenerator, lockers, a bench line, a vending machine
   const R = REGEN_POS(f), rx = R.x, rz = oz + T;
-  B.box(C.steelDark, rx - 9, 0, rz, 18, 3, 3.4).box(C.steel, rx - 7, 27, rz, 14, 3, 3.4).box(C.steelDark, rx - 1.5, 30, rz + 0.5, 3, H - 30, 2.4);
-  // the tube: dark glass, and inside it the liquid that climbs as the gauge fills (view.syncRegen scales it)
-  const tube = new THREE.Mesh(new THREE.BoxGeometry(10, 24, 2.6), new THREE.MeshBasicMaterial({ color: 0x0c2a22, transparent: true, opacity: 0.45, depthWrite: false })); tube.position.set(rx, 15, rz + 1.7); tube.renderOrder = 2; extra.add(tube);
-  const lg = new THREE.BoxGeometry(9, 1, 1.8); lg.translate(0, 0.5, 0); const regenLiq = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: 0x58f0a0 })); regenLiq.position.set(rx, 3.2, rz + 1.7); regenLiq.scale.y = 0.01; extra.add(regenLiq);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 1.8), new THREE.MeshBasicMaterial({ color: 0xc8ffe0 })); top.position.set(0, 1, 0); regenLiq.add(top);
+  B.box(C.steelDark, rx - 9, 0, rz, 18, 2, 3.4).box(C.steel, rx - 7, 28.6, rz, 14, 1.4, 3.4).box(C.steelDark, rx - 1.5, 30, rz + 0.5, 3, H - 30, 2.4);
+  // the tank: a glass vessel in a steel frame, standing out from the wall. Inside it a liquid — a moving surface, light
+  // caught in its body, bubbles climbing through it — that the view raises with the gauge (view.syncRegen)
+  B.box(C.steelDark, rx - 6.4, 0, rz, 12.8, 3.2, 5.6).box(C.steel, rx - 6, 27, rz, 12, 1.6, 5.4);
+  for (const [px, pz] of [[-5.6, 0.3], [5, 0.3], [-5.6, 4.5], [5, 4.5]]) B.box(C.steel, rx + px, 3.2, rz + pz, 0.6, 23.8, 0.6);
+  const tank = new THREE.Group(); tank.position.set(rx, 3.2, rz + 2.7); extra.add(tank);
+  const cv = document.createElement("canvas"); cv.width = cv.height = 16; { const g = cv.getContext("2d"); g.fillStyle = "#35d88e"; g.fillRect(0, 0, 16, 16);
+    for (const [x, y, w, h, c] of [[1, 2, 5, 2, "#27bd78"], [9, 6, 6, 2, "#27bd78"], [3, 11, 7, 2, "#27bd78"], [12, 13, 4, 2, "#27bd78"], [6, 1, 3, 1, "#7cf5bc"], [12, 4, 2, 1, "#7cf5bc"], [2, 8, 2, 1, "#7cf5bc"], [10, 10, 3, 1, "#7cf5bc"], [5, 14, 2, 1, "#b8ffe0"]]) { g.fillStyle = c; g.fillRect(x, y, w, h); } }
+  const ltex = new THREE.CanvasTexture(cv); ltex.magFilter = ltex.minFilter = THREE.NearestFilter; ltex.wrapS = ltex.wrapT = THREE.RepeatWrapping; ltex.colorSpace = THREE.SRGBColorSpace;
+  const unit = (w, h, d) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, h / 2, 0); return g; };
+  const body = new THREE.Mesh(unit(9.6, 1, 3.6), new THREE.MeshBasicMaterial({ map: ltex, transparent: true, opacity: 0.92 })); tank.add(body);
+  const cols = []; for (let i = 0; i < 8; i++) { const c = new THREE.Mesh(unit(1.2, 1, 3.6), new THREE.MeshBasicMaterial({ color: i % 3 ? 0x8cf8c4 : 0xc8ffe6 })); c.position.x = -4.2 + i * 1.2; tank.add(c); cols.push(c); }
+  const bubbles = []; for (let i = 0; i < 9; i++) { const sz = i % 3 ? 0.45 : 0.7, m = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), new THREE.MeshBasicMaterial({ color: 0xe0fff2 })); m.userData = { x: -3.8 + ((i * 2.9) % 7.6), z: 1.4 - (i % 3) * 0.5, sp: 3.2 + (i % 4) * 1.1, ph: i * 2.3 }; tank.add(m); bubbles.push(m); }
+  const pane = (w, h, d, x, z, op, col = 0xa8ffe0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false })); m.position.set(x, 11.9, z); m.renderOrder = 3; tank.add(m); };
+  pane(10.6, 23.8, 0.15, 0, 2.2, 0.12); pane(0.15, 23.8, 4.2, -5.2, 0, 0.12); pane(0.15, 23.8, 4.2, 5.2, 0, 0.12); pane(0.7, 21, 0.05, -3.6, 2.3, 0.3, 0xffffff); pane(0.3, 14, 0.05, -2.4, 2.3, 0.22, 0xffffff);
+  const regenLiq = { tank, body, cols, bubbles, tex: ltex, shown: 0 };
   lamps.push({ x: rx, y: 14, z: rz + 14, color: 0x50f0a0 });
   B.box(C.wood, 11.5 * T, 6, rz + 0.3, 4 * T, 1.4, 3.2).box(C.steelDark, 11.5 * T + 2, 0, rz + 0.6, 2, 6, 2.4).box(C.steelDark, 15.5 * T - 4, 0, rz + 0.6, 2, 6, 2.4);
   B.box(C.red, 19 * T + 12.5, 0, oz + 5 * T, 3.2, 26, 14).box(mat("lampCold"), 19 * T + 12.2, 12, oz + 5 * T + 2, 0.3, 11, 10);

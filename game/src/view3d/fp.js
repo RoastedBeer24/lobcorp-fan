@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { weaponModel, suitOf, setWeaponStage } from "./kit.js";
 import { MOVESETS } from "../game/rules.js";
 
-const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = { penitence: 1.5 },
+const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = {},
   // a blade is turned on its grip so that the edge leads every cut (the model's edge is on its +z side: left alone it
   // faced the wielder, and the sword looked held backwards). Angles about the grip: π = edge away / down.
   EDGE = { daredevil: { rest: PI, sweepR: PI * 1.5, sweepL: PI * 0.5, spin: PI * 1.5, cross: PI * 1.5, diagR: PI + 0.8, diagL: PI - 0.8, rise: PI * 2, overhead: PI, slam: PI, iaiDown: PI, iai: PI * 0.5, thrust: PI, chiburi: PI * 0.5 } }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
@@ -24,36 +24,61 @@ const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 
 // The strike key of every move sits near the middle of the view (x about 1, a little below the aim point, reaching
 // forward): that is where the target is, so the weapon is seen to go to it.
 const K = (t, p, r, e = "out") => ({ t, p, r, e });
-const TRACKS = {
-  diagR: [K(0.28, [5.6, -0.6, -9.8], [-0.15, 0.2, -0.8]), K(0.47, [1, -2.2, -10.8], [-0.85, 0.3, 0.5], "in"), K(0.6, [-2.4, -6, -10], [-1.3, 0.4, 1.2], "lin")],
-  diagL: [K(0.28, [0.4, -0.6, -9.8], [-0.15, -0.2, 0.8]), K(0.47, [2.2, -2.2, -10.8], [-0.85, -0.2, -0.6], "in"), K(0.6, [5.6, -6, -10], [-1.3, -0.2, -1.2], "lin")],
-  thrust: [K(0.3, [5.8, -4.6, -8.5], [-1, 0.2, -0.25]), K(0.46, [0.8, -2.6, -13.5], [-1.25, 0.05, 0.1], "in"), K(0.64, [1, -2.7, -12.6], [-1.25, 0.05, 0.1], "lin")],
-  overhead: [K(0.32, [3.6, -0.4, -10], [0.18, 0, -0.1]), K(0.46, [1.4, -1.6, -10.8], [-0.7, 0, -0.05], "in"), K(0.6, [1.2, -6.2, -11], [-1.45, 0, 0], "lin")],
-  rise: [K(0.3, [5, -7.4, -9.6], [-1.5, 0.2, -0.4]), K(0.47, [1.6, -3, -10.9], [-0.9, 0.1, 0], "in"), K(0.6, [1.4, -0.4, -10.2], [0.1, 0, 0.2], "lin")],
-  sweepR: [K(0.3, [5.6, -2, -10], [-0.3, 0, -0.7]), K(0.46, [1, -2.4, -10.9], [-0.9, 0, 0], "in"), K(0.6, [-1.8, -3.4, -10.4], [-0.75, 0, 0.8], "lin")],
-  sweepL: [K(0.3, [-1.2, -2, -10], [-0.3, 0, 0.7]), K(0.46, [1, -2.4, -10.9], [-0.9, 0, 0], "in"), K(0.6, [4.6, -3.4, -10.4], [-0.75, 0, -0.75], "lin")],
-  spin: [K(0.18, [5.6, -2, -10], [-0.3, 0, -0.7]), K(0.3, [1, -2.4, -10.9], [-0.9, 0, 0], "in"), K(0.42, [-2.4, -3.6, -10], [-0.75, 0, 1.05], "lin"), K(0.56, [1, -2.2, -10.9], [-0.9, 0, 0], "in"), K(0.7, [5.8, -3.2, -10], [-0.75, 0, -0.9], "lin")],
-  iai: [K(0.16, [-2.6, -5.6, -9.6], [-1, 0.9, 1.3]), K(0.36, [1.8, -3, -10.2], [-0.9, 0, 0.3], "in"), K(0.5, [5.8, -2, -10], [-0.7, -0.2, -1], "lin"), K(0.74, [5.4, -2.6, -10], [-0.7, -0.2, -0.9])],   // from the hip across to the right, all of it inside the picture
-  flick: [K(0.3, [4.9, -3.4, -9.6], [-0.1, 0.3, -0.5]), K(0.46, [1.6, -2.8, -11], [-1, 0.25, -0.1], "in")],
-  jab: [K(0.3, [4.6, -4.4, -8.8], [-0.7, 0.2, -0.2]), K(0.47, [1, -2.8, -12.8], [-1.1, 0.05, 0.1], "in"), K(0.62, [1.1, -2.9, -12.2], [-1.1, 0.05, 0.1], "lin")],
-  slam: [K(0.34, [2.4, -0.4, -10.2], [0.18, 0, 0]), K(0.47, [0.8, -1.8, -10.9], [-0.8, 0, 0], "in"), K(0.62, [0.8, -6.2, -11.2], [-1.45, 0, 0], "lin"), K(0.82, [0.8, -5.9, -11.2], [-1.4, 0, 0])],
-  cross: [K(0.2, [3.8, -1.2, -10.2], [-0.25, 0, -0.5]), K(0.32, [0.8, -2.6, -10.9], [-0.95, 0, 0.2], "in"), K(0.42, [-2.4, -4.6, -10], [-0.85, 0, 1.05], "lin"), K(0.52, [-2, -1.6, -10], [-0.4, 0, 0.85]), K(0.6, [1, -2.6, -10.9], [-0.95, 0, -0.2], "in"), K(0.72, [5.8, -4.6, -10], [-0.85, 0, -0.9], "lin")],
-  quake: [K(0.18, [4.4, -2, -10.2], [-0.3, 0, -0.5]), K(0.36, [3, -0.6, -10.2], [0.2, 0, -0.3]), K(0.5, [0.8, -1.8, -10.9], [-0.8, 0, 0], "in"), K(0.6, [0.8, -6.4, -11.2], [-1.5, 0, 0], "lin"), K(0.84, [0.8, -6, -11.2], [-1.45, 0, 0])],
-  flickL: [K(0.3, [1.6, -3.4, -9.6], [-0.1, -0.3, 0.6]), K(0.46, [2.2, -2.8, -11], [-1, -0.2, -0.5], "in")],
+/* Moves are written as the player sees them. A key says where on the screen the hand is and where the weapon's tip is:
+   S(time, [hand x, hand y, hand distance], [tip x, tip y], ease). Screen units are half the view's height: y −1 is the
+   bottom edge, +1 the top; x 0 the middle, about ±1.78 the sides of a 16:9 view (kept within ±1.5 so narrower screens
+   still hold the move). From these the pose is solved for each weapon's own length (compile): the weapon reaches away
+   from the eye until its tip lies on that point of the screen. So every weapon, long or short, puts its head where the
+   move says — a wind-up that is seen, a blow that arrives at the aim point, a follow-through that stays in the picture.
+   Rules kept by the table: the hand stays low (the forearm comes up from the bottom edge), the strike key (0.46–0.47 of
+   the move, when the damage lands) has the tip at the aim point, blunt weapons only come down or across. */
+const S = (t, g, tip, e = "out") => ({ t, g, tip, e }), TAN = Math.tan((72 / 2) * (Math.PI / 180));
+const IDLE_S = { g: [0.95, -0.9, 8.8], tip: [-0.5, -0.32] };
+const down = (t0, t1, t2, t3) => [S(t0, [0.5, -0.3, 9.4], [0.38, 0.9]), S(t1, [0.32, -0.52, 10.6], [0.02, 0.14], "in"), S(t2, [0.25, -0.86, 10.8], [0.02, -0.5], "lin"), S(t3, [0.25, -0.84, 10.8], [0.02, -0.46])];
+const MOVES = {
+  // from the upper right down to the lower left, and its mirror
+  diagR: [S(0.28, [1.05, -0.4, 9.6], [1.25, 0.82]), S(0.46, [0.38, -0.58, 10.6], [0, 0.1], "in"), S(0.6, [-0.2, -0.82, 10], [-0.95, -0.5], "lin")],
+  diagL: [S(0.28, [0.25, -0.4, 9.6], [-0.85, 0.82]), S(0.46, [0.45, -0.58, 10.6], [0.04, 0.1], "in"), S(0.6, [0.95, -0.82, 10], [1.3, -0.5], "lin")],
+  // level cuts
+  sweepR: [S(0.3, [1.15, -0.52, 9.6], [1.5, 0.3]), S(0.46, [0.4, -0.58, 10.6], [0, 0.04], "in"), S(0.6, [-0.15, -0.62, 10], [-1.1, -0.12], "lin")],
+  sweepL: [S(0.3, [0.05, -0.52, 9.6], [-1.2, 0.3]), S(0.46, [0.45, -0.58, 10.6], [0.02, 0.04], "in"), S(0.6, [0.95, -0.62, 10], [1.4, -0.12], "lin")],
+  // straight down: raised (head at the top of the view), onto the aim point, through to the floor, held there a beat
+  slam: down(0.34, 0.47, 0.62, 0.82), overhead: down(0.32, 0.46, 0.6, 0.78),
+  quake: [S(0.18, [1.1, -0.55, 9.6], [1.4, 0.2]), ...down(0.36, 0.5, 0.6, 0.84)],
+  // the blade only: an upward cut from low on the right, and a thrust
+  rise: [S(0.3, [0.8, -0.92, 9.6], [-0.15, -0.72]), S(0.47, [0.45, -0.58, 10.6], [0.02, 0], "in"), S(0.6, [0.6, -0.25, 10], [0.95, 0.85], "lin")],
+  thrust: [S(0.3, [0.95, -0.62, 8.6], [0.4, -0.22]), S(0.46, [0.22, -0.4, 12.6], [0, 0.02], "in"), S(0.64, [0.24, -0.42, 12], [0, 0.02], "lin")],
+  jab: [S(0.3, [0.95, -0.62, 8.6], [0.4, -0.22]), S(0.46, [0.22, -0.4, 12.4], [0, 0.02], "in"), S(0.62, [0.24, -0.42, 12], [0, 0.02], "lin")],
+  // a light head snapped onto the mark from either side (날갯짓)
+  flick: [S(0.3, [0.9, -0.55, 9.6], [1.1, 0.45]), S(0.46, [0.5, -0.58, 10.4], [0.08, 0.08], "in")],
+  flickL: [S(0.3, [0.3, -0.55, 9.6], [-0.6, 0.45]), S(0.46, [0.5, -0.58, 10.4], [0.02, 0.08], "in")],
+  // twice across: there and back around
+  spin: [S(0.18, [1.15, -0.52, 9.6], [1.5, 0.3]), S(0.3, [0.4, -0.58, 10.6], [0, 0.04], "in"), S(0.42, [-0.2, -0.62, 10], [-1.15, -0.12], "lin"), S(0.56, [0.4, -0.58, 10.6], [0, 0.04], "in"), S(0.7, [0.95, -0.62, 10], [1.4, -0.12], "lin")],
+  cross: [S(0.2, [1, -0.4, 9.6], [1.2, 0.8]), S(0.32, [0.38, -0.58, 10.6], [0, 0.1], "in"), S(0.42, [-0.2, -0.8, 10], [-0.95, -0.5], "lin"), S(0.52, [0.2, -0.42, 9.6], [-0.85, 0.8]), S(0.6, [0.45, -0.58, 10.6], [0.04, 0.1], "in"), S(0.72, [0.95, -0.82, 10], [1.3, -0.5], "lin")],
+  // 거합: from the left hip (the wind-up holds the first key) — across (iai), or up over the head and straight down (iaiDown)
+  iai: [S(0.16, [-0.4, -0.85, 9.6], [-1.3, -0.6]), S(0.36, [0.3, -0.58, 10.4], [0.05, 0.05], "in"), S(0.5, [0.95, -0.5, 10], [1.45, 0.1], "lin"), S(0.74, [0.92, -0.55, 10], [1.4, 0.02])],
+  iaiDown: [S(0.16, [-0.4, -0.85, 9.6], [-1.3, -0.6]), ...down(0.36, 0.5, 0.6, 0.82)],
+  // 치부리: drawn back across the body, snapped out and down to the right as if shaking the blade clean
+  chiburi: [S(0.28, [-0.1, -0.5, 9.8], [-1.1, 0.25]), S(0.42, [0.4, -0.58, 10.6], [0.02, 0.05], "in"), S(0.55, [0.85, -0.7, 10.4], [1.35, -0.55], "lin"), S(0.8, [0.82, -0.72, 10.4], [1.3, -0.6])],
   // skills
-  shove: [K(0.3, [1.6, -4.6, -8.6], [-0.25, 0, 1.4]), K(0.5, [0.6, -3.8, -13.4], [-0.2, 0, 1.45], "in"), K(0.7, [0.8, -4, -12.4], [-0.2, 0, 1.45], "lin")],
-  atone: [K(0.36, [3, 2.2, -9.5], [0.25, 0, 0]), K(0.5, [2, -9.4, -11], [-0.08, 0, 0], "in"), K(0.84, [2, -9.2, -11], [-0.08, 0, 0], "lin")],
-  devour: [K(0.3, [3.2, -0.2, -10], [0.15, 0, -0.2]), K(0.44, [2.4, -3.4, -12.4], [-0.95, 0, 0], "in"), K(0.56, [2.2, -6.6, -12], [-1.45, 0, 0], "lin"), K(0.8, [2.2, -6.2, -12], [-1.4, 0, 0])],   // the head brought down on it like a bite
-  confess: [K(0.35, [1.2, -3.4, -9.4], [-0.1, 0, 0.1]), K(0.8, [1.2, -2.8, -9.4], [-0.05, 0, 0.1], "lin")],   // the cross held upright before the face
-  // 거합 베기: gathered at the left hip (the wind-up holds the first key), drawn up over the head and brought straight down
-  iaiDown: [K(0.16, [-2.6, -5.6, -9.6], [-1, 0.9, 1.3]), K(0.36, [2.2, -0.6, -10.2], [0.15, 0, -0.15]), K(0.5, [0.8, -2, -10.9], [-0.85, 0, 0], "in"), K(0.6, [0.8, -6.2, -11.2], [-1.45, 0, 0], "lin"), K(0.82, [0.8, -5.9, -11.2], [-1.4, 0, 0])],
-  // 치부리: the blade drawn back across the body, then snapped out and down to the right as if shaking it clean
-  chiburi: [K(0.28, [-1.6, -2.2, -9.8], [-0.4, 0.3, 0.9]), K(0.42, [2.6, -3.2, -10.6], [-0.95, 0, 0], "in"), K(0.55, [4.6, -4.4, -10.4], [-1.15, -0.2, -0.8], "lin"), K(0.8, [4.4, -4.6, -10.4], [-1.15, -0.2, -0.75])],
-  web: [K(0.3, [5.8, -5, -8.5], [-1.1, 0.2, -0.2]), K(0.46, [1.6, -3.6, -14.5], [-1.2, 0, 0.5], "in"), K(0.7, [1.8, -3.7, -13.5], [-1.2, 0, 0.5], "lin")],
-  guard: [K(0.3, [0.8, -5.4, -8.6], [-0.2, 0, 0.95]), K(0.78, [0.8, -5.2, -8.6], [-0.2, 0, 0.95], "lin")],
-  bless: [K(0.4, [3, 1.8, -9.5], [0.12, 0, 0]), K(0.8, [3, 2.2, -9.5], [0.12, 0.6, 0], "lin")],
-  can: [K(0.4, [1.2, -3.2, -8.6], [0.9, PI, 0]), K(0.78, [1.2, -3, -8.6], [1.1, PI, 0], "lin")],
+  shove: [S(0.3, [0.75, -0.6, 8.8], [-0.7, -0.45]), S(0.5, [0.55, -0.45, 12.5], [-0.6, -0.3], "in"), S(0.7, [0.57, -0.47, 12], [-0.6, -0.32], "lin")],   // the baton across the chest, driven forward
+  atone: [S(0.36, [0.45, -0.4, 9.5], [0.4, 0.85]), S(0.5, [0.3, -0.95, 11], [0.28, -0.2], "in"), S(0.84, [0.3, -0.94, 11], [0.28, -0.18], "lin")],
+  devour: [S(0.3, [0.5, -0.3, 9.6], [0.42, 0.88]), S(0.44, [0.34, -0.5, 11.6], [0.03, 0.12], "in"), S(0.56, [0.3, -0.85, 11.6], [0.03, -0.45], "lin"), S(0.8, [0.3, -0.83, 11.6], [0.03, -0.42])],   // the head brought down on it like a bite
+  confess: [S(0.35, [0.2, -0.9, 9.6], [0.12, 0.6]), S(0.8, [0.2, -0.86, 9.6], [0.12, 0.64], "lin")],   // the cross held upright before the face, its head inside the view
+  web: [S(0.3, [1, -0.65, 8.6], [0.5, -0.2]), S(0.46, [0.3, -0.45, 13.5], [-0.1, -0.05], "in"), S(0.7, [0.32, -0.46, 13], [-0.1, -0.05], "lin")],
+  guard: [S(0.3, [0.75, -0.75, 9], [-0.75, 0.1]), S(0.78, [0.75, -0.73, 9], [-0.75, 0.12], "lin")],   // the haft held across the body
+  bless: [S(0.4, [0.5, -0.65, 9.5], [0.4, 0.72]), S(0.8, [0.5, -0.6, 9.5], [0.42, 0.78], "lin")],
 };
+// one screen key → the hand's place and the weapon's turn, for a weapon of length L
+// (xs: the table is written for a wide view; a narrower one — the play view between the side panels — draws the move in)
+function solve(k, L, xs = 1) {
+  const d = k.g[2], P = [k.g[0] * xs * TAN * d, k.g[1] * TAN * d, -d], rl = Math.hypot(k.tip[0] * xs * TAN, k.tip[1] * TAN, 1), r = [(k.tip[0] * xs * TAN) / rl, (k.tip[1] * TAN) / rl, -1 / rl];
+  const b = P[0] * r[0] + P[1] * r[1] + P[2] * r[2], c = P[0] * P[0] + P[1] * P[1] + P[2] * P[2] - L * L, disc = b * b - c, sl = b + Math.sqrt(Math.max(0, disc));   // the far crossing: the weapon reaches away from the eye
+  const D = [sl * r[0] - P[0], sl * r[1] - P[1], sl * r[2] - P[2]], n = Math.hypot(...D) || 1, dx = D[0] / n, dy = D[1] / n, dz = D[2] / n;
+  return [P, [Math.atan2(dz, dy), 0, -Math.asin(Math.max(-1, Math.min(1, dx)))]];
+}
+function compile(L, aspect = 1.6) { const xs = Math.min(1, Math.max(0.55, aspect / 1.62)), T = {}; for (const [name, ks] of Object.entries(MOVES)) T[name] = ks.map((k) => { const [p, r] = solve(k, L, xs); return K(k.t, p, r, k.e); }); T.can = RAW_CAN; return { T, idle: solve(IDLE_S, L, Math.max(xs, 0.8)) }; }
+const RAW_CAN = [K(0.4, [1.2, -3.2, -8.6], [0.9, PI, 0]), K(0.78, [1.2, -3, -8.6], [1.1, PI, 0], "lin")];
 const SKILL_MS = { chiburi: 520, devour: 620, confess: 900, shove: 380, atone: 900, web: 460, guard: 650, bless: 850, can: 1500 };
 const EASE = { out: (u) => 1 - (1 - u) ** 3, in: (u) => u * u, lin: (u) => u, io: (u) => u * u * (3 - 2 * u) };
 const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);   // Catmull-Rom: the hand moves through the keys on a curve
@@ -93,11 +118,13 @@ export class FpRig {
     if (this.weapon) this.rig.remove(this.weapon);
     this.ms = MOVESETS[id] || MOVESETS.baton; this.gun = !!this.ms.ammo; const sc = this.gun ? GUN_SCALE : SCALE;
     const wm = (this.wm = weaponModel(id)), w = (this.weapon = new THREE.Group()); w.add(wm); this.roll = 0; w.scale.setScalar(sc); this.rig.add(w); this.wid = id; this.roll = EDGE[id]?.rest || 0; wm.rotation.y = this.roll;
-    w.updateMatrixWorld(true); this.tipLen = new THREE.Box3().setFromObject(w).max.y / sc; this.two = id === "regret" || id === "daredevil";
+    w.updateMatrixWorld(true); this.tipLen = new THREE.Box3().setFromObject(w).max.y / sc; this.fit(); this.two = id === "regret" || id === "daredevil";
     if (this.gun) { w.add(this.flash); this.flash.position.set(MUZZLE[0], MUZZLE[1] + 0.3, MUZZLE[2] + 0.6); } else this.flash.removeFromParent();
     const S = suitOf(e || {}); this.armR.material.color.set(S.coat); this.armL.material.color.set(S.coat); const skin = e?.look?.skin || "#f2ccb0"; this.handR.material.color.set(skin); this.handL.material.color.set(skin);
     this.sig = id + (e?.suit || "") + skin;
   }
+  // the moves solved for this weapon's length and this view's shape
+  fit() { const a = this.v.cam.aspect; this._asp = a; const c = compile(this.tipLen * (this.gun ? GUN_SCALE : SCALE), a); this.T = c.T; this.idle = c.idle; }
   // pose of a track at progress u (0..1); `from` is the pose it starts in, `end` the one it ends in (skills return to idle inside the track)
   at(track, u, from, end) {
     const ks = [K(0, from[0], from[1]), ...track]; if (end) ks.push(K(1, end[0], end[1], "out")); let i = 0; u = Math.min(u, ks[ks.length - 1].t); while (i < ks.length - 2 && u > ks[i + 1].t) i++;
@@ -106,10 +133,10 @@ export class FpRig {
   }
   update(time, dt, moving, t) {
     const s = this.v.s, e = s.G?.employee, id = e?.weapon || "baton", sig = id + (e?.suit || "") + (e?.look?.skin || "#f2ccb0");
-    if (this.sig !== sig) this.setWeapon(id, e);
+    if (this.sig !== sig) this.setWeapon(id, e); else if (this._asp !== this.v.cam.aspect) this.fit();
     setWeaponStage(this.wm, s.stageOf && s.G ? s.stageOf("me") : 0);
     const show = s.started && !s.state.dead && (!s.state.working || s.workAct?.cur?.workId === "repression"); this.rig.visible = show; if (!show) { this.trail.geometry.setDrawRange(0, 0); this.samples.length = 0; return; }
-    const idle = this.gun ? GUN : IDLE, cs = s._cs || {}, sw = s.swing, sk = s.skillAnim && time - s.skillAnim.start < (SKILL_MS[s.skillAnim.id] || 500) ? s.skillAnim : null, o = this.off;
+    const idle = this.gun ? GUN : this.idle, TRACKS = this.T, cs = s._cs || {}, sw = s.swing, sk = s.skillAnim && time - s.skillAnim.start < (SKILL_MS[s.skillAnim.id] || 500) ? s.skillAnim : null, o = this.off;
     // a landed hit holds the pose for a few frames
     if (sw !== this._sw) { this._sw = sw; if (sw && sw.anim !== "shot") { this.hold = 0; this.cur = { anim: sw.anim, start: sw.start, dur: sw.dur, heavy: !!sw.heavy, fin: !!sw.fin, total: sw.total || 0, from: [this.P.slice(), this.R.slice()] }; } }
     const cur = sk || s.heavy || time < (cs.stanceUntil || 0) ? (this.cur = null) : this.cur;
