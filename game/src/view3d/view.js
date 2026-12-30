@@ -71,9 +71,9 @@ export class View3D {
       if (s.ui.modalOpen) return;
       if (!this.locked) { try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch { /* refused: drag to look */ } }
       if (!this.locked) return;
-      if (e.altKey && e.button === 0) s.startHeavy(); else if (e.altKey && e.button === 2) s.useSkill(); else if (e.button === 0) s.atkHeld = true;
+      if (e.altKey && e.button === 0) s.startHeavy(); else if (e.altKey && e.button === 2) s.useSkill(); else if (e.button === 2) s.aiming = !!s.moveset?.(s.G?.employee).ammo; else if (e.button === 0) s.atkHeld = true;   // right button alone: aim a gun
     });
-    addEventListener("mouseup", () => { s.atkHeld = false; });
+    addEventListener("mouseup", (e) => { if (e.button === 2) s.aiming = false; else s.atkHeld = false; });
     document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === cv; });
     addEventListener("mousemove", (e) => { if (this.locked) this.look(e.movementX * 0.0025, e.movementY * 0.0025); });
     cv.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || !this.locked) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, mouse: e.pointerType === "mouse" && e.button === 0 }; });
@@ -96,7 +96,7 @@ export class View3D {
     let m;
     if (flat) { m = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.5, y); }
     else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); const k = name === "pillar" ? WALL_H / fh : 0.8 * (o.k || 1); m.scale.set(fw * k * (o.flip && name === "slash" ? -1 : 1), fh * k, 1); m.position.set(x, name === "pillar" ? WALL_H * 0.42 : name === "slam" || name === "run" || name === "dash" || name === "lift" || name === "shield" || name === "stage" ? fh * 0.4 : name === "slash" || name === "devour" ? 15 : 13, y);
-      if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar" || name === "stage") { m.material.blending = THREE.AdditiveBlending; m.material.depthTest = name === "pillar"; } }
+      if (o.c != null) m.material.color.set(o.c); if (o.r) m.material.rotation = o.r; if (name === "slash" || name === "finisher" || name === "pillar" || name === "stage" || name === "splash" || name === "muzzle") { m.material.blending = THREE.AdditiveBlending; m.material.depthTest = name === "pillar"; } }
     m.renderOrder = 5; this.dyn.add(m); this.fxs.push({ m, t, base, frames, fw, fh, age: 0 });
   }
   // a short wash of colour over the picture (big hits, stage-ups, skills)

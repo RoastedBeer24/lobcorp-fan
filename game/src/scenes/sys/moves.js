@@ -54,7 +54,8 @@ export class Moves {
   moveSrc(a, key, dir) {
     const me = !a || a === "me", m = this.fighterOf(a), ms = this.moveset(m), mv = key === "heavy" && ms.heavy ? ms.heavy : ms.combo[+String(key).slice(1)] || ms.combo[0], base = weaponDmg(m), k = mv.mul || 1, p = me ? this.player : a;
     return { x: p.x, y: p.y, facing: me ? this.facing : a.facing, wp: WEAPONS[m.weapon || "baton"], dmg: [Math.max(1, Math.round(base[0] * k)), Math.max(1, Math.round(base[1] * k))], murder: me ? this.state.panic?.type === "fortitude" : false,
-      self: me ? this.playerTarget() : a, name: m.name, who: me ? "me" : undefined, dir: dir || (me ? this.fpDir?.() : null), reachMul: mv.reach || 1, side: mv.side, around: !!mv.around, anim: mv.anim, trail: ms.trail, big: !!mv.fin || key === "heavy" };
+      self: me ? this.playerTarget() : a, name: m.name, who: me ? "me" : undefined, dir: dir || (me ? this.fpDir?.() : null), reachMul: (mv.reach || 1) * (me && this.aiming && ms.ammo ? 1.35 : 1), side: me && this.aiming && ms.ammo ? 5 : mv.side,   // aimed shots reach further, in a tighter line
+       around: !!mv.around, anim: mv.anim, trail: ms.trail, big: !!mv.fin || key === "heavy" };
   }
   doMove(key) { if (this.isClient) return this.net?.send("host", { t: "swing", x: this.player.x + this.facing * 10, d: this.fpDir?.() || undefined, k: key }); this.hitsFrom(this.moveSrc("me", key)); }
   // ---- heavy attack: a wind-up, then the weapon's big move ----
@@ -73,7 +74,7 @@ export class Moves {
       if (h.shake && this.view3d) this.view3d.kick = 1;
     });
   }
-  shotFx() { const d = this.fpDir?.() || { x: this.facing, y: 0 }; this.swing = { start: this.time.now, dur: 160, dir: this.facing, anim: "shot" }; this.swingN = (this.swingN || 0) + 1; this.sfx("swing", "sfx", 0.5); this.playFx("shot", this.player.x + d.x * 8, this.player.y + d.y * 8, { flip: d.x < 0 }); }
+  shotFx() { const d = this.fpDir?.() || { x: this.facing, y: 0 }; this.swing = { start: this.time.now, dur: 160, dir: this.facing, anim: "shot" }; this.swingN = (this.swingN || 0) + 1; this.sfx("swing", "sfx", 0.5); this.playFx("shot", this.player.x + d.x * 8, this.player.y + d.y * 8, { flip: d.x < 0, mine: true }); }
   // a pillar of light (참회 heavy): WHITE damage to abnormalities in it
   lightPillar(a, x, y, mul) {
     if (this.isClient) return; const m = this.fighterOf(a), base = weaponDmg(m), self = !a || a === "me" ? this.playerTarget() : a;
@@ -133,6 +134,7 @@ export class Moves {
     if (time < (this._mvHud || 0)) return; this._mvHud = time + 120;
     const el = (this._mvEl ||= (() => { const d = document.createElement("div"); d.id = "combatHud"; d.className = "combatHud"; document.getElementById("stage").appendChild(d); return d; })());
     if (!this.started || !this.G || this.state.dead) { el.innerHTML = ""; return; }
+    { const hb = document.getElementById("tHeavy"); if (hb) hb.style.display = this.moveset(this.G.employee).heavy ? "" : "none"; }   // no heavy attack to press with a gun
     const ms = this.moveset(this.G.employee), c = this.cs("me"), ac = this.ammoOf("me"), cd = (at, total) => (time < at ? `<i style="width:${Math.round((1 - (at - time) / total) * 100)}%"></i>` : '<i class="rdy" style="width:100%"></i>');
     const def = this.resDef("me"), rc = def ? this.resOf("me") : null, st = def ? resStage(def, rc.res || 0) : 0, nx = def ? def.stages[st]?.at ?? def.max : 0;
     el.innerHTML = (def ? `<span class="rs s${st}" style="--rc:${def.color}"><b>${def.name} ${rc.res || 0}${st ? ` · ${def.stages[st - 1].name}` : ""}</b><u><i style="width:${Math.round(((rc.res || 0) / def.max) * 100)}%"></i>${def.stages.map((x) => `<em style="left:${(x.at / def.max) * 100}%"></em>`).join("")}</u></span>` : "")

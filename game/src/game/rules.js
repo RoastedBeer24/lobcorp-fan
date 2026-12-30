@@ -35,10 +35,13 @@ export const WEAPONS = {
 // fin = the finisher (heavier screen feel). mul: damage ×, reach: reach ×, side: half-width of the hit, around: hits
 // everything within reach, wind: wind-up ms, anim: how the 3D view swings it, trail: colour of the swing's arc.
 // E.G.O skills cost SP. A combo's average mul / gap stays near the weapon's old output.
+// The moves fit the weapon: blunt heads (참회's cross, 적안, 후회, 날갯짓) only ever strike — swings, upswings, slams —
+// a stick may jab with its end (제압봉), and only the blade (필사즉생) thrusts. Guns have no heavy attack: the right
+// button aims them (further reach in a tighter line, slower walk). A later gun may still have one: give its row a `heavy`.
 export const MOVESETS = {
   baton:     { combo: [{ anim: "diagR", ms: 340, gap: 0.85 }, { anim: "diagL", ms: 340, gap: 0.85 }, { anim: "jab", ms: 300, gap: 0.9, mul: 0.9, reach: 1.2, side: 6 }, { anim: "slam", ms: 480, gap: 1.4, mul: 1.6, fin: true }],
                heavy: { anim: "sweepR", wind: 450, mul: 2.2, side: 14, cd: 2600 }, skill: { id: "shove", name: "밀쳐내기", sp: 0, cd: 6000 }, trail: 0xe8e6e0 },
-  penitence: { combo: [{ anim: "diagR", ms: 360, gap: 0.9 }, { anim: "sweepL", ms: 400, gap: 1, side: 12 }, { anim: "jab", ms: 300, gap: 0.8, mul: 0.8, reach: 1.15, side: 6 }, { anim: "slam", ms: 520, gap: 1.3, mul: 1.5, fin: true }],
+  penitence: { combo: [{ anim: "diagR", ms: 360, gap: 0.9 }, { anim: "sweepL", ms: 400, gap: 1, side: 12 }, { anim: "rise", ms: 340, gap: 0.8, mul: 0.8 }, { anim: "slam", ms: 520, gap: 1.3, mul: 1.5, fin: true }],
                heavy: { anim: "slam", wind: 650, mul: 2, cd: 3200, pillar: 1 }, skill: { id: "confess", name: "고해", sp: 6, cd: 20000, res: true }, trail: 0xffd060 },
   redeyes:   { combo: [{ anim: "sweepR", ms: 380, gap: 0.9, side: 14 }, { anim: "sweepL", ms: 380, gap: 0.9, side: 14 }, { anim: "rise", ms: 360, gap: 0.9 }, { anim: "spin", ms: 520, gap: 1.3, around: true, mul: 1.3, fin: true }],
                heavy: { anim: "cross", wind: 400, mul: 1.3, hits: 2, reach: 1.5, side: 12, cd: 3400 }, skill: { id: "devour", name: "포식", sp: 5, cd: 20000, res: true }, trail: 0xe8302a },
@@ -48,8 +51,8 @@ export const MOVESETS = {
                heavy: { anim: "iai", wind: 500, mul: 2, reach: 2.2, side: 6, cd: 3000 }, skill: { id: "sheathe", name: "납도", sp: 4, cd: 8000 }, trail: 0xd8e4ff },
   wingbeat:  { combo: [{ anim: "flick", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "flickL", ms: 300, gap: 0.8, mul: 0.9 }, { anim: "rise", ms: 340, gap: 0.9 }, { anim: "sweepL", ms: 460, gap: 1.5, mul: 1.5, reach: 1.2, side: 16, fin: true }],
                heavy: { anim: "sweepR", wind: 350, mul: 1.6, reach: 1.3, side: 16, cd: 2600 }, skill: { id: "bless", name: "요정의 가호", sp: 6, cd: 15000 }, trail: 0x8af8c8 },
-  soda:      { combo: [{ anim: "shot" }], heavy: { anim: "shot", wind: 250, burst: true, cd: 3000 }, skill: { id: "can", name: "한 캔 따기", sp: 0, cd: 9000 }, ammo: { mag: 8, reload: 1400 } },
-  pistol:    { combo: [{ anim: "shot" }], ammo: { mag: 6, reload: 2500 } },
+  soda:      { combo: [{ anim: "shot" }], skill: { id: "can", name: "한 캔 따기", sp: 0, cd: 9000 }, ammo: { mag: 8, reload: 1400 }, trail: 0xe090ff },
+  pistol:    { combo: [{ anim: "shot" }], ammo: { mag: 6, reload: 2500 }, trail: 0xffe08a },
 };
 // A weapon's own resource (fan design, after the user's brief): gained on landed hits (+1, finisher / heavy +2), it
 // strengthens the weapon in stages and is spent whole by the weapon's skill. Built for long fights: about 8 s of

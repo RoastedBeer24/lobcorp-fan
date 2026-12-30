@@ -12,6 +12,17 @@ export class Batch {
   constructor() { this.by = new Map(); }
   // box from corner (x,y,z) with size (w,h,d). o: { r: [deg x,y,z], p: pivot, skip: "faces to leave out, e.g. 'b' bottom" }
   box(m, x, y, z, w, h, d, o = {}) {
+    // Two faces in one plane, facing the same way and overlapping, flicker (the depth buffer cannot order them). In a
+    // model (sep: set by Model) a box that would share such a face with an earlier one is grown a hair until it does
+    // not: later boxes are the details, so they end up just proud of what they sit on. `bias` keeps the parts of one
+    // model (arm against body) off each other's planes the same way.
+    if (this.sep && !o.r) {
+      const E = 0.03, L = (this.boxes ||= []); let g = this.bias || 0, B;
+      for (let n = 0; n < 12; n++) { B = [x - g, y - g, z - g, x + w + g, y + h + g, z + d + g]; let clash = false;
+        for (const A of L) { for (let a = 0; a < 3 && !clash; a++) { const u = (a + 1) % 3, v = (a + 2) % 3; if (Math.min(A[u + 3], B[u + 3]) - Math.max(A[u], B[u]) < 0.03 || Math.min(A[v + 3], B[v + 3]) - Math.max(A[v], B[v]) < 0.03) continue; if (Math.abs(A[a] - B[a]) < E * 0.6 || Math.abs(A[a + 3] - B[a + 3]) < E * 0.6) clash = true; } if (clash) break; }
+        if (!clash) break; g += E; }
+      L.push(B); x = B[0]; y = B[1]; z = B[2]; w = B[3] - B[0]; h = B[4] - B[1]; d = B[5] - B[2];
+    }
     let b = this.by.get(m); if (!b) this.by.set(m, (b = { pos: [], nor: [], uv: [], idx: [] }));
     const x1 = x + w, y1 = y + h, z1 = z + d, skip = o.skip || "";
     const F = [   // corners (counter-clockwise seen from outside), normal, uv axes
@@ -51,7 +62,7 @@ export class Batch {
 /** a model made of parts (each a Batch at a pivot, parented to another part) */
 export class Model {
   constructor() { this.parts = {}; this.part("root", [0, 0, 0], null); }
-  part(name, pivot, parent = "root") { this.parts[name] = { pivot, parent, b: new Batch() }; return this; }
+  part(name, pivot, parent = "root") { const b = new Batch(); b.sep = true; b.bias = Object.keys(this.parts).length * 0.007; this.parts[name] = { pivot, parent, b }; return this; }
   box(part, m, x, y, z, w, h, d, o) { this.parts[part].b.box(m, x, y, z, w, h, d, o); return this; }
   build() {
     const G = {};
@@ -292,7 +303,7 @@ export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload 
   if (panic) { P.armL.rotation.x = P.armR.rotation.x = -2.7; P.armL.rotation.z = -0.4 + Math.sin(t * 20) * 0.15; P.armR.rotation.z = 0.4 - Math.sin(t * 20) * 0.15; P.head.rotation.z = Math.sin(t * 16) * 0.12; }
   // the wrist: at rest a melee weapon is carried upright in front of the shoulder (not levelled at whoever stands ahead);
   // in a swing it straightens out along the blow. A gun hangs along the arm and points where the arm does.
-  { const w = root.userData.weapon; if (w && !root.userData.gun) { const act = swing >= 0 && swing < 1 ? Math.min(1, swing / 0.2) * (1 - Math.max(0, (swing - 0.75) / 0.25)) : 0, rest = panic ? 1.1 : 0.6; w.rotation.x = rest + (Math.PI / 2 - rest) * act; w.rotation.z = -0.45 * (1 - act); } }   // and leans outward, clear of the head
+  { const w = root.userData.weapon; if (w && !root.userData.gun) { const act = swing >= 0 && swing < 1 ? Math.min(1, swing / 0.2) * (1 - Math.max(0, (swing - 0.75) / 0.25)) : 0, rest = panic ? 1.1 : 0.6; w.rotation.x = rest + (Math.PI / 2 - rest) * act; w.rotation.z = -0.75 * (1 - act); } }   // and leans outward, clear of the head
   if (dead) { P.armL.rotation.x = -0.3; P.armR.rotation.x = 0.2; P.legL.rotation.x = 0.15; P.legR.rotation.x = -0.1; P.body.position.y = y0; }
 }
 
