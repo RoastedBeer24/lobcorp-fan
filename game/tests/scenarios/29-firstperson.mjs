@@ -34,8 +34,8 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`${S}._cs.ammo`) === 8, "the magazine is full again");
   // weapon resources (rules.RESOURCES): 적안 stacks and bleeding, 포식; 참회 stacks, 고해's shield
   const place = `const br=s.breachers[0]; br.hpMax=br.hp=9999; br.bleed=0; br.x=20*16; br.y=11*16-12; s.player.body.reset(20*16, 11*16); s.view3d.yaw=0;`;
-  await g.ev(`(() => { const s=${S}; s.G.employee.weapon='redeyes'; s.G.employee.sp=20; ${place} s.lastSwing=-9999; s.startSwing(s.player.x); })()`); await until(g, `${S}._cs.res >= 1`, 2000);
-  expect(await g.ev(`${S}._cs.res === 1 && ${S}.breachers[0].bleed === 1 && ${S}.stageOf('me') === 0`), "a hit with 적안 gives a stack and makes the target bleed");
+  await g.ev(`(() => { const s=${S}; s.G.employee.weapon='redeyes'; s.G.employee.sp=20; ${place} window.__r=Math.random; Math.random=()=>0.01; s.lastSwing=-9999; s.startSwing(s.player.x); })()`); await until(g, `${S}._cs.res >= 1`, 2000); await g.ev(`Math.random=window.__r`);
+  expect(await g.ev(`${S}._cs.res === 1 && ${S}.breachers[0].bleed === 2 && ${S}.stageOf('me') === 0`), "a hit with 적안 gives a stack and, when the roll is made, makes the target bleed (2 at the first stage)");
   const hpB = await g.ev(`${S}.breachers[0].hp`); await until(g, `${S}.breachers[0].hp < ${hpB}`, 2500);
   expect(await g.ev(`${S}.breachers[0].hp`) < hpB, "bleeding damages over time");
   const dv = await g.ev(`(() => { const s=${S}, c=s.resOf('me'), e=s.G.employee; ${place} c.res=16; c.resAt=s.time.now; br.bleed=10; e.hp=1; c.skillAt=0; const st=s.stageOf('me'), ok=s.useSkill('me'); return [st, ok, c.res, br.bleed, 9999-br.hp, e.hp, e.sp]; })()`);
@@ -45,5 +45,22 @@ export default async function ({ browser, url }) {
   expect(await g.ev(`${S}._cs.res === 9 && ${S}.G.employee.sp === 11`), "참회 at 경계 gives a stack and 1 SP per hit");
   const cf = await g.ev(`(() => { const s=${S}, c=s.resOf('me'), e=s.G.employee; c.skillAt=0; e.hp=20; const ok=s.useSkill('me'), sh=c.shield; s.hurt('hp', 10, 'RED'); const a=[e.hp, c.shield]; s.hurt('hp', 5, 'BLACK'); return [ok, sh, ...a, e.hp, c.res]; })()`);
   expect(cf[0] && cf[1] === 27 && cf[2] === 20 && cf[3] === 17 && cf[4] === 15 && cf[5] === 0, `고해 turns the stacks into a shield against RED and WHITE only (${cf})`);
+  // 소다: 침잠 by chance, answered by every later blow; 뚜껑 따인 음료수 needs a full magazine and shares SP with two colleagues
+  await g.ev(`(() => { const s=${S}; s.G.employee.weapon='soda'; s._cs.ammo=null; s._cs.wp=null; ${place} br.sink=0; window.__r=Math.random; Math.random=()=>0.01; s.lastSwing=-9999; s.startSwing(s.player.x); })()`); await until(g, `${S}.breachers[0].sink >= 2`, 2000); await g.ev(`Math.random=window.__r`);
+  expect(await g.ev(`${S}.breachers[0].sink`) === 2, "a 소다 hit puts 침잠 on the target when the roll is made");
+  const sk0 = await g.ev(`(() => { const br=${S}.breachers[0]; br.sink=8; const h=br.hp; br.hit(5, 'RED', null); return [h-br.hp, br.sink]; })()`);
+  expect(sk0[0] > 5 && sk0[1] === 7, `침잠 adds WHITE damage to a blow and loses a stack (${sk0})`);
+  const dr = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.ammoOf('me'); c.skillAt=0; c.ammo=3; const no=s.useSkill('me'); c.ammo=8; c.reloadUntil=0; e.hp=5; e.sp=5; const ag=s.agents.filter(a=>a.alive&&!a.isClerk)[0]; if (ag) { ag.x=s.player.x+10; ag.y=s.player.y; ag.sp=2; } const ok=s.useSkill('me'); return [no, ok, c.ammo, e.hp, e.sp, ag ? ag.sp : 5]; })()`);
+  expect(!dr[0] && dr[1] && dr[2] === 0 && dr[3] === 11 && dr[4] === 11 && dr[5] === 5, `뚜껑 따인 음료수: full magazine only, +6 HP / +6 SP, +3 SP to a colleague nearby, the magazine is gone (${dr})`);
+  // 필사즉생: 거합 turns aside a blow landing as the sword is sheathed and answers it; 치부리 cuts oneself and bursts the bleeding
+  const py = await g.ev(`(() => { const s=${S}, e=s.G.employee; e.weapon='daredevil'; e.hp=20; ${place} const c=s.cs('me'); c.heavyAt=0; s.heavy=null; s.startHeavy(); const hp0=br.hp, turned=s.dodged(s.playerTarget()); return [!!turned, c.heavyBonus, !!s.swing && s.swing.anim, !s.heavy, hp0]; })()`);
+  expect(py[0] && py[1] === 1.5 && py[2] === "iaiDown" && py[3], `거합: a blow within the window is blocked and the cut comes at once (${py})`);
+  await until(g, `${S}.breachers[0].hp < ${py[4]}`, 2000); expect(await g.ev(`${S}.breachers[0].hp`) <= py[4] - 20, "the answering cut lands harder than a plain heavy attack");
+  expect(!(await g.ev(`(() => { const s=${S}, c=s.cs('me'); c.heavyAt=0; s.heavy=null; s.startHeavy(); c.parryUntil=s.time.now-1; return s.dodged(s.playerTarget()); })()`)), "outside the window the blow is not turned aside");
+  const ch = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.cs('me'); s.heavy=null; ${place} br.bleed=10; e.hp=20; c.skillAt=0; c.shield=0; window.__r=Math.random; Math.random=()=>0.01; const ok=s.useSkill('me'); Math.random=window.__r; return [ok, e.hp, br.bleed, 9999-br.hp, s._pst?.bleed || 0]; })()`);
+  expect(ch[0] && ch[1] < 20 && ch[1] >= 17 && ch[2] === 0 && ch[3] >= 30 && ch[4] === 2, `치부리 costs a tenth of max HP, spends the target's bleeding for damage, may leave oneself bleeding (${ch})`);
+  const hpS = await g.ev(`${S}.G.employee.hp`); await until(g, `${S}.G.employee.hp < ${hpS}`, 2500); expect(await g.ev(`${S}.G.employee.hp`) < hpS, "bleeding on an employee takes HP over time");
+  const sp0 = await g.ev(`(() => { const s=${S}; s._pst.bleed=0; s.G.employee.sp=15; s.addStatus('me','sink',4,null); return s.G.employee.sp; })()`); await until(g, `${S}.G.employee.sp < ${sp0}`, 2500);
+  expect(await g.ev(`${S}.G.employee.sp`) < sp0, "침잠 on an employee takes SP over time");
   await g.ctx.close(); return g.errors;
 }

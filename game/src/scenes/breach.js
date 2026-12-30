@@ -34,6 +34,10 @@ export class Breacher {
     if (!this.alive) return 0;
     const dmg = Math.max(1, Math.round(amount * (this.b.resist[type] ?? 1) * (this.s.time.now < (this.vulnUntil || 0) ? 1.3 : 1)));
     this.hp -= dmg;
+    if (this.sink > 0 && !o.dot) {   // 침잠: one stack spent, WHITE damage on top of the blow (rules.SINK)
+      const ex = Math.max(1, Math.round(Math.max(1, Math.floor(this.sink / 4)) * (this.b.resist.WHITE ?? 1))); this.sink--; this.hp -= ex;
+      if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x + 6, this.y - 34, `-${ex}`, "#a890f0", 0.8);
+    }
     const now = this.s.time.now; this.lastHurt = now;
     this.hitT = now;
     this.hitBig = !!o.big; this.hitDot = !!o.dot;

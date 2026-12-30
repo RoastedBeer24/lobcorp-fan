@@ -40,13 +40,16 @@ const TRACKS = {
   atone: [K(0.36, [3, 2.2, -9.5], [0.25, 0, 0]), K(0.5, [2, -9.4, -11], [-0.08, 0, 0], "in"), K(0.84, [2, -9.2, -11], [-0.08, 0, 0], "lin")],
   devour: [K(0.3, [3.2, -0.2, -10], [0.15, 0, -0.2]), K(0.44, [2.4, -3.4, -12.4], [-0.95, 0, 0], "in"), K(0.56, [2.2, -6.6, -12], [-1.45, 0, 0], "lin"), K(0.8, [2.2, -6.2, -12], [-1.4, 0, 0])],   // the head brought down on it like a bite
   confess: [K(0.35, [1.2, -3.4, -9.4], [-0.1, 0, 0.1]), K(0.8, [1.2, -2.8, -9.4], [-0.05, 0, 0.1], "lin")],   // the cross held upright before the face
-  sheathe: [K(0.5, [-2.6, -5.6, -9.6], [-1, 0.9, 1.3]), K(0.95, [-2.6, -5.6, -9.6], [-1, 0.9, 1.3], "lin")],   // the blade brought across to the hip (the stance then holds it there)
+  // 거합 베기: gathered at the left hip (the wind-up holds the first key), drawn up over the head and brought straight down
+  iaiDown: [K(0.16, [-2.6, -5.6, -9.6], [-1, 0.9, 1.3]), K(0.36, [2.2, -0.6, -10.2], [0.15, 0, -0.15]), K(0.5, [2, -2.4, -10.4], [-0.85, 0, 0], "in"), K(0.6, [1.8, -6.4, -11], [-1.45, 0, 0], "lin"), K(0.82, [1.8, -6.1, -11], [-1.4, 0, 0])],
+  // 치부리: the blade drawn back across the body, then snapped out and down to the right as if shaking it clean
+  chiburi: [K(0.28, [-1.6, -2.2, -9.8], [-0.4, 0.3, 0.9]), K(0.42, [2.6, -3.2, -10.6], [-0.95, 0, 0], "in"), K(0.55, [4.6, -4.4, -10.4], [-1.15, -0.2, -0.8], "lin"), K(0.8, [4.4, -4.6, -10.4], [-1.15, -0.2, -0.75])],
   web: [K(0.3, [5.8, -5, -8.5], [-1.1, 0.2, -0.2]), K(0.46, [1.6, -3.6, -14.5], [-1.2, 0, 0.5], "in"), K(0.7, [1.8, -3.7, -13.5], [-1.2, 0, 0.5], "lin")],
   guard: [K(0.3, [0.8, -5.4, -8.6], [-0.2, 0, 0.95]), K(0.78, [0.8, -5.2, -8.6], [-0.2, 0, 0.95], "lin")],
   bless: [K(0.4, [3, 1.8, -9.5], [0.12, 0, 0]), K(0.8, [3, 2.2, -9.5], [0.12, 0.6, 0], "lin")],
   can: [K(0.4, [1.2, -3.2, -8.6], [0.9, PI, 0]), K(0.78, [1.2, -3, -8.6], [1.1, PI, 0], "lin")],
 };
-const SKILL_MS = { sheathe: 320, devour: 620, confess: 900, shove: 380, atone: 900, web: 460, guard: 650, bless: 850, can: 1500 };
+const SKILL_MS = { chiburi: 520, devour: 620, confess: 900, shove: 380, atone: 900, web: 460, guard: 650, bless: 850, can: 1500 };
 const EASE = { out: (u) => 1 - (1 - u) ** 3, in: (u) => u * u, lin: (u) => u, io: (u) => u * u * (3 - 2 * u) };
 const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);   // Catmull-Rom: the hand moves through the keys on a curve
 
@@ -125,11 +128,14 @@ export class FpRig {
         const well = new THREE.Vector3(0, -1.6, 0.1), below = new THREE.Vector3(-2.2, -8.6, -9);   // the magazine well (gun space) and the belt (view space)
         this.weapon.position.set(this.P[0], this.P[1], this.P[2]); this.weapon.rotation.set(this.R[0], this.R[1], this.R[2]); this.weapon.updateMatrix(); const W = well.clone().applyMatrix4(this.weapon.matrix);
         const k = rl < 0.2 ? 0 : rl < 0.36 ? sm(rl, 0.2, 0.36) : rl < 0.56 ? 1 : 1 - sm(rl, 0.56, 0.76); LH = W.clone().lerp(below, k); this.mag.visible = (rl > 0.16 && rl < 0.36) || (rl > 0.56 && rl < 0.8); LR = [this.R[0], this.R[1], this.R[2]];
-      } else if (canSk >= 0) {   // 한 캔 따기: the gun drops to the hip, the other hand brings a can up, pops the tab, tips it back
-        const dn = sm(canSk, 0, 0.14) * (1 - sm(canSk, 0.86, 1)); this.P = lerp3(idle[0], [6.6, -7.4, -9.6], dn); this.R = lerp3(idle[1], [0.5, PI + 0.5, -0.3], dn);
-        const up = sm(canSk, 0.08, 0.3) * (1 - sm(canSk, 0.8, 0.96)), drink = sm(canSk, 0.46, 0.6) * (1 - sm(canSk, 0.72, 0.82)), pop = Math.sin(sm(canSk, 0.32, 0.42) * PI);
-        LH = new THREE.Vector3(...lerp3([-3, -14, -7], lerp3([-0.6, -3.6, -8.6], [0, -1.4, -6.2], drink), up)); LH.y += pop * 0.5; LR = [0.1 + drink * 1.15, 0, pop * -0.25]; this.can.visible = up > 0.05;
-      }
+      } else if (canSk >= 0) {   // 뚜껑 따인 음료수: the magazine is pulled out of the gun — it is a can; the tab is popped, it is tipped back, the gun waits at the hip
+        const tip = sm(canSk, 0, 0.1) * (1 - sm(canSk, 0.16, 0.26)), dn = sm(canSk, 0.18, 0.3) * (1 - sm(canSk, 0.86, 1));
+        this.P = lerp3(idle[0], [6.6, -7.4, -9.6], dn); this.R = lerp3(idle[1], [0.5, PI + 0.5, -0.3], dn); this.P[0] -= 2.2 * tip; this.P[1] += 1.8 * tip; this.R[0] += 0.4 * tip; this.R[2] += 0.85 * tip;
+        this.weapon.position.set(this.P[0], this.P[1], this.P[2]); this.weapon.rotation.set(this.R[0], this.R[1], this.R[2]); this.weapon.updateMatrix(); const W = new THREE.Vector3(0, -1.6, 0.1).applyMatrix4(this.weapon.matrix);
+        const out = sm(canSk, 0.1, 0.2), up = sm(canSk, 0.2, 0.36) * (1 - sm(canSk, 0.8, 0.96)), drink = sm(canSk, 0.5, 0.62) * (1 - sm(canSk, 0.72, 0.82)), pop = Math.sin(sm(canSk, 0.38, 0.46) * PI);
+        const low = W.clone().lerp(new THREE.Vector3(-1.4, -6.4, -9), out), hi = new THREE.Vector3(...lerp3([-0.6, -3.6, -8.6], [0, -1.4, -6.2], drink));
+        LH = canSk > 0.86 ? hi.clone().lerp(new THREE.Vector3(-3, -12, -7), sm(canSk, 0.86, 1)) : low.lerp(hi, up); LH.y += pop * 0.5; LR = [0.1 * up + drink * 1.15, 0, pop * -0.25]; this.can.visible = canSk > 0.08 && canSk < 0.97;
+    }
     }
     if (recoil) { const r = recoil * recoil; this.P[1] += 1 * r; this.P[2] += 1.7 * r; this.R[0] -= 0.42 * r; }
     { const want = cur || sk || s.heavy || this.gun || time < (cs.stanceUntil || 0) ? 0 : ROLL[this.wid] || 0; this.roll += (want - this.roll) * Math.min(1, dt * 12); this.wm.rotation.y = this.roll; }
@@ -148,7 +154,7 @@ export class FpRig {
     w.updateMatrix(); const grip = new THREE.Vector3(0, this.gun ? -0.6 : 0.4, 0).applyMatrix4(w.matrix), grip2 = new THREE.Vector3(0, this.gun ? -0.2 : -3.4, this.gun ? 2.4 : 0).applyMatrix4(w.matrix);
     const place = (arm, hand, H, ex) => { const E = new THREE.Vector3(ex, -17, 1.5), d = H.clone().sub(E), L = d.length(); arm.position.copy(E); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()); arm.scale.set(1, 1, Math.max(1, L - 1)); hand.position.copy(H); hand.quaternion.copy(arm.quaternion); };
     place(this.armR, this.handR, grip, 9.5);
-    const left = this.two || !!sk || !!LH || (this.gun && this.aimK > 0.5) || heavyK > 0 || /slam|quake/.test(cur?.anim || ""); this.armL.visible = this.handL.visible = left; if (left) place(this.armL, this.handL, LH || grip2, -9.5);
+    const left = this.two || !!sk || !!LH || (this.gun && this.aimK > 0.5) || heavyK > 0 || /slam|quake|iaiDown/.test(cur?.anim || ""); this.armL.visible = this.handL.visible = left; if (left) place(this.armL, this.handL, LH || grip2, -9.5);
     if (LH) for (const m of [this.mag, this.can]) if (m.visible) { m.position.copy(LH); m.position.y += m === this.can ? 1.2 : 0.9; m.rotation.set(LR[0], LR[1] || 0, LR[2] || 0); }
     // the body follows the weapon: the camera turns, tips and drops a little with the hand
     const tgt = { yaw: -(this.P[0] - idle[0][0]) * 0.0075, pitch: (this.P[1] - idle[0][1]) * 0.0045 - recoil * 0.012, roll: (this.R[2] - idle[1][2]) * 0.022, y: -1.3 * heavyK, fov: -5 * heavyK - 13 * (this.gun ? this.aimK : 0) + (s.hitAt && time - s.hitAt < 140 ? (cur?.fin || cur?.heavy ? 7 : 4) * (1 - (time - s.hitAt) / 140) : 0) };

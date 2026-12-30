@@ -39,6 +39,8 @@ if (process.argv[1]?.endsWith("balance.mjs")) {
     ["NPC 1명 + 사무직(매뉴얼)", { npcs: 1, clerks: true, manual: true }],
     ["NPC 2명 + 사무직(매뉴얼)", { npcs: 2, clerks: true, manual: true }],
     ["NPC 1명 (스탯 45, 적안)", { npcs: 1, st: 45, wp: "redeyes" }],
+    ["NPC 1명 (스탯 45, 필사즉생)", { npcs: 1, st: 45, wp: "daredevil" }],
+    ["NPC 2명 (스탯 20, 소다)", { npcs: 2, wp: "soda" }],
   ];
   for (const [name, o] of cases) {
     const rs = []; for (let i = 0; i < runs; i++) rs.push(await fight(g, o));

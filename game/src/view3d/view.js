@@ -293,7 +293,7 @@ export class View3D {
       const sr = a.swingT >= 0 ? (s.time.now - a.swingT) / (a.swingDur || 380) : -9, sw = sr < 0 && sr > -2.2 ? 0.29 * Math.max(0, 1 + sr * 0.55) : sr;
       r.aim = (r.aim || 0) + ((a.drawn && !dead ? 1 : 0) - (r.aim || 0)) * Math.min(1, dt * 7);
       { const w = r.o.userData.weapon; if (w) { if (a.isClerk) w.visible = r.aim > 0.12; setWeaponStage(w, a.m ? resStage(RESOURCES[a.m.weapon], a._cs?.res ?? a.resN ?? 0) : 0); } }
-      poseEmployee(r.o, t + r.h, { aim: r.aim, walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.stanceUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
+      poseEmployee(r.o, t + r.h, { aim: r.aim, walk: dead ? 0 : r.walk, swing: sw, anim: a.swingAnim, reload: !!a.reloadEnd, guard: s.time.now < (a._cs?.parryUntil || 0), panic: !!a.panic && !dead, work: a.state === "work" && sw < 0, dead });
       this.marks(a, r, t, dead);
       r.o.position.set(a.x + (a.panic?.type === "prudence" ? Math.sin(t * 40) * 0.3 : 0), dead ? 2.4 : 0, a.y);
       r.o.rotation.set(dead ? -Math.PI / 2 : 0, r.h, 0, "YXZ");
@@ -328,7 +328,7 @@ export class View3D {
       r.flash = Math.max(0, (r.flash || 0) - 0.09); r.flinch = Math.max(0, (r.flinch || 0) - dt * 4.5); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
       // struck: it rocks away from the blow and is shoved a little (the picture only), then comes back
       { const f = Math.sin(r.flinch * Math.PI) * (0.6 + r.flinch * 0.4), sx = Math.sin(r.fa || 0), sz = Math.cos(r.fa || 0); r.o.position.set(b.x + sx * f * 2.2, 0, b.y + sz * f * 2.2); r.o.rotation.set(-f * 0.22 * Math.cos((r.fa || 0) - r.h), r.h, f * 0.22 * Math.sin((r.fa || 0) - r.h), "YXZ"); }
-      { const bl = b.bleed || 0; if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 16, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(16, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set(bl ? `출혈 ${bl}` : ""); r.bleedTag.visible = bl > 0; } }
+      { const bl = (b.bleed || 0) * 100 + (b.sink || 0); if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 30, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(30, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set([b.bleed > 0 ? `출혈 ${b.bleed}` : "", b.sink > 0 ? `침잠 ${b.sink}` : ""].filter(Boolean).join(" · "), b.bleed > 0 ? "#ff5a50" : "#a890f0"); r.bleedTag.visible = bl > 0; } }
       const warn = (ph === "windup" || ph === "lwind") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
       const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis"); r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);

@@ -50,10 +50,12 @@ export const hostMethods = {
       case "swing":
         if (ga && ga.alive && !ga.hostDriven()) {
           ga.swing(this.time.now, +d.x);
+          if (d.k === "heavy" && this.time.now - (ga._cs?.parried || -1e9) < 1200) return;   // the parry already made this cut
           const key = d.k === "heavy" || /^c[0-5]$/.test(d.k) ? d.k : "c0"; ga.swingAnim = (key === "heavy" ? this.moveset(ga.m).heavy : this.moveset(ga.m).combo[+key.slice(1)])?.anim;
           this.time.delayedCall(key === "heavy" ? 0 : 90, () => ga.alive && this.hitsFrom(this.moveSrc(ga, key, unitDir(d.d))));
         }
         return;
+      case "parry": if (ga && ga.alive && !ga.hostDriven()) { const h = this.moveset(ga.m).heavy, c = this.cs(ga); if (h?.parry) { c.parryUntil = this.time.now + (h.parryGuest || h.parry); c.heavyBonus = 0; c.parried = 0; } } return;
       case "skill": if (ga && ga.alive && !ga.hostDriven()) this.useSkill(ga, unitDir(d.d)); return;
       case "dash": if (ga && ga.alive) { ga.dodgeUntil = this.time.now + 260; this.playFx("dash", ga.x, ga.y, { flip: d.f < 0, depth: ga.y - 1, local: true }); } return;
       case "roundRes": {
@@ -239,7 +241,7 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;
@@ -247,7 +249,7 @@ export const hostMethods = {
       if (rosterChanged) this.net.send(peer, { t: "roster", list: roster });
       const ents = snaps.filter(([o]) => o !== ga).map(([, s]) => s);
       this.net.send(peer, { t: "snap", ents, brs, you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
-        st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp), rs: ga._cs?.res || 0, sh: ga._cs?.shield || 0,
+        st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp), rs: ga._cs?.res || 0, sh: ga._cs?.shield || 0, bl: ga.bleed || 0, sk: ga.sink || 0,
         working: ga.entering ? "entering" : ga.state === "work", unit: this.units.findIndex((u) => u.user === ga), carry: !!this.carrierOf(ga) } });
     }
   },

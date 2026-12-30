@@ -147,12 +147,12 @@ export const clientMethods = {
         p = { an: b.an, x: b.x, y: b.y, alive: true, isBreacher: true };
         this.brPuppets.set(b.i, p);
       }
-      Object.assign(p, { tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, bleed: b.bl || 0, ph: b.ph, mv: b.mv, box: b.box, tl: b.tl, tt: b.tt, dir: b.dir, tlAt: this.time.now });
+      Object.assign(p, { tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, bleed: b.bl || 0, sink: b.sk || 0, ph: b.ph, mv: b.mv, box: b.box, tl: b.tl, tt: b.tt, dir: b.dir, tlAt: this.time.now });
     }
     for (const [i, p] of this.brPuppets) if (!seen.has(i)) { this.brPuppets.delete(i); }
     this.breachers = [...this.brPuppets.values()];
     const y = d.you, e = this.G?.employee; if (!y || !e) return;
-    { const c = this.resOf("me"); c.res = y.rs || 0; c.shield = y.sh || 0; }
+    { const c = this.resOf("me"); c.res = y.rs || 0; c.shield = y.sh || 0; (this._pst ||= {}).bleed = y.bl || 0; this._pst.sink = y.sk || 0; }
     e.hp = y.hp; e.sp = y.sp;
     const st = y.st;
     if (st !== this._mySt) { this._mySt = st; if (st === "panic") { this.sfx("panic"); this.workAct.abort(); } }
