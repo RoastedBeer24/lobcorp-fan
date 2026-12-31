@@ -87,5 +87,16 @@ export default async function ({ browser, url }) {
   // 치부리 asks for nothing: it is used with nobody in front (the blade is flicked, the wielder still pays)
   const cb = await g.ev(`(() => { const s=${S}, e=s.G.employee, br=s.breachers[0]; s.ui.console?.open(false); e.weapon='daredevil'; s._cs=null; const c=s.cs('me'); c.skillAt=0; s.heavy=null; br.x=s.player.x+400; s.heal(999,0); const h0=e.hp, b0=br.hp, ok=s.useSkill('me'); return [ok, e.hp < h0, br.hp === b0, s.skillAnim?.id]; })()`);
   expect(cb[0] === true && cb[1] && cb[2] && cb[3] === "chiburi", `치부리 works with no target: the cost is paid, nothing is hit (${cb})`);
+  // 후회: 진동 on a hit (the target and the wielder), 진동폭발 with the heavy blow, the turning skill
+  const place2 = `const br=s.breachers[0]; br.hpMax=br.hp=9999; br.tremor=0; br.bleed=0; br.sink=0; br.phase='idle'; br.x=20*16; br.y=11*16-12; s.player.body.reset(20*16, 11*16); s.view3d.yaw=0; (s._pst ||= {}).tremor=0; s._pst.bleed=0;`;
+  const tr = await g.ev(`(() => { const s=${S}, e=s.G.employee; e.weapon='regret'; s._cs=null; s.heavy=null; s.swing=null; s.skillAnim=null; e.sp=20; s.heal(999,0); ${place2} window.__r=Math.random; Math.random=()=>0.01; s.hitsFrom(s.moveSrc('me','c0')); Math.random=window.__r; return [br.tremor, s._pst.tremor]; })()`);
+  expect(tr[0] === 2 && tr[1] === 1, `a hit with 후회 can set the target (2) and the wielder (1) shaking (${tr})`);
+  const tb = await g.ev(`(() => { const s=${S}, e=s.G.employee, br=s.breachers[0]; br.tremor=9; s._pst.tremor=3; e.sp=20; const h0=br.hp; window.__r=Math.random; Math.random=()=>0.99; s.hitsFrom(s.moveSrc('me','heavy')); Math.random=window.__r; return [br.tremor, s._pst.tremor, h0-br.hp, 20-e.sp, br.phase === 'stagger' || br.freeze > 1]; })()`);
+  expect(tb[0] === 0 && tb[1] === 0 && tb[2] >= 24 + 20 && tb[3] === 3 && tb[4], `진동폭발: both shakes spent — (9 + 3) × 2 on top of the blow, a stagger at 8 or more, the wielder's own 3 back as SP (${tb})`);
+  const wh = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.cs('me'); ${place2} e.sp=20; c.skillAt=0; window.__h0=br.hp; return [s.useSkill('me'), e.sp, s.skillAnim?.id, c.whirlUntil > s.time.now]; })()`);
+  expect(wh[0] === true && wh[1] === 15 && wh[2] === "whirl" && wh[3], `회전 타격 is used for 5 SP (${wh})`);
+  await until(g, `${S}.breachers[0].tremor >= 6`, 2500);
+  const wh2 = await g.ev(`(() => { const s=${S}, br=s.breachers[0]; return [br.tremor, s._pst.tremor, window.__h0 - br.hp]; })()`);
+  expect(wh2[0] === 6 && wh2[1] === 3 && wh2[2] >= 25, `three blows around: 2 on the target and 1 on the wielder each time (${wh2})`);
   await g.ctx.close(); return g.errors;
 }

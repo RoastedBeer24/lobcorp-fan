@@ -4,7 +4,7 @@ import { S, openGame, newGame, setUnits } from "../tests/harness.mjs";
 const SETS = { baton: [["diagR", 380], ["diagL", 380], ["sweepR", 300], ["slam", 480], ["H:sweepL", 520], ["S:shove", 380]],
   penitence: [["diagR", 380], ["sweepL", 380], ["slam", 520], ["H:slam", 520], ["S:confess", 900]],
   redeyes: [["sweepR", 380], ["sweepL", 380], ["diagR", 380], ["spin", 520], ["H:cross", 520], ["S:devour", 620]],
-  regret: [["sweepR", 520], ["sweepL", 480], ["slam", 620], ["H:quake", 620], ["S:guard", 650]],
+  regret: [["sweepR", 520], ["sweepL", 480], ["slam", 620], ["H:quake", 620], ["S:whirl", 920]],
   daredevil: [["sweepR", 280], ["sweepL", 280], ["rise", 300], ["thrust", 300], ["overhead", 420], ["H:iaiDown", 520], ["S:chiburi", 520]],
   wingbeat: [["flick", 300], ["flickL", 300], ["diagR", 340], ["sweepL", 460], ["H:sweepR", 520], ["S:bless", 850]] };
 const only = process.argv[2] ? process.argv[2].split(",") : Object.keys(SETS);

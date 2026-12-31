@@ -241,7 +241,7 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, tr: b.tremor || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.b.attack?.windup, dir: b.lunge?.dir || null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;
@@ -249,7 +249,7 @@ export const hostMethods = {
       if (rosterChanged) this.net.send(peer, { t: "roster", list: roster });
       const ents = snaps.filter(([o]) => o !== ga).map(([, s]) => s);
       this.net.send(peer, { t: "snap", ents, brs, you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
-        st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp), rs: ga._cs?.res || 0, sh: ga._cs?.shield || 0, bl: ga.bleed || 0, sk: ga.sink || 0,
+        st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp), rs: ga._cs?.res || 0, sh: ga._cs?.shield || 0, bl: ga.bleed || 0, sk: ga.sink || 0, tr: ga.tremor || 0,
         working: ga.entering ? "entering" : ga.state === "work", unit: this.units.findIndex((u) => u.user === ga), carry: !!this.carrierOf(ga) } });
     }
   },

@@ -361,7 +361,7 @@ export default class FacilityScene extends Phaser.Scene {
     if (body.enable && this.dash && time < this.dash.until) { body.setVelocity(this.dash.vx, this.dash.vy); }
     else if (body.enable) {
       this.dash = null;
-      const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e, this.suppressing()) * mul * (this.aiming ? 0.55 : 1));   // aiming down the sights: slower
+      const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(moveSpeed(e, this.suppressing()) * mul * (this.aiming ? 0.55 : 1) * (time < (this._cs?.whirlUntil || 0) ? 0.5 : 1));   // aiming down the sights: slower
       body.setVelocity(v.x, v.y);
     }
     if (!this.swing) { if (vx > 0.2) this.facing = 1; else if (vx < -0.2) this.facing = -1; }

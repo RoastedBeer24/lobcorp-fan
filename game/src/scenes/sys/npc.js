@@ -216,6 +216,8 @@ export class Npc {
     if (src.anim === "shot") { const dx = d3 ? d3.x : src.facing, dy = d3 ? d3.y : 0, tb = hitBrs.sort((a, b) => Math.hypot(a.x - src.x, a.y - src.y) - Math.hypot(b.x - src.x, b.y - src.y))[0], free = tb ? 0 : this.rayReach(src, dx, dy, reach), ex = tb ? tb.x : src.x + dx * free, ey = tb ? tb.y : src.y + dy * free, c = src.trail ?? 0xffe08a;
       this.fx3("tracer", src.x + dx * 9, src.y + dy * 9, { x2: Math.round(ex), y2: Math.round(ey), c, mine: src.who === "me" }); if (tb || free < reach - 1) this.playFx("splash", ex - dx * (tb ? 5 : 1.5), ey - dy * (tb ? 5 : 1.5), { c }); }   // on the target, or on the wall that stopped it
     if (hitBrs.length) this.onWeaponHit(src.who === "me" ? "me" : src.self, hitBrs, src.big);
+    if (hitBrs.length && src.tremorHit) { const at = src.who === "me" ? "me" : src.self; for (const b of hitBrs) this.addStatus(b, "tremor", src.tremorHit.target, src.self); this.addStatus(at, "tremor", src.tremorHit.self, null); }
+    if (hitBrs.length && src.burst) this.tremorBurst(src.who === "me" ? "me" : src.self, hitBrs);
     // employees: a sane attacker only affects panicking colleagues (WHITE/BLACK restore SP, RED/PALE hurt); a murderer hurts anyone
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;

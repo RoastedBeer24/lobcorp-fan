@@ -48,7 +48,12 @@ export const MOVESETS = {
   redeyes:   { combo: [{ anim: "sweepR", ms: 380, gap: 0.9, side: 14 }, { anim: "sweepL", ms: 380, gap: 0.9, side: 14 }, { anim: "diagR", ms: 380, gap: 0.9 }, { anim: "spin", ms: 520, gap: 1.3, around: true, mul: 1.3, fin: true }],
                heavy: { anim: "cross", wind: 400, mul: 1.3, hits: 2, reach: 1.5, side: 12, cd: 3400 }, skill: { id: "devour", name: "포식", sp: 5, cd: 20000, res: true }, trail: 0xe8302a },
   regret:    { combo: [{ anim: "sweepR", ms: 520, gap: 1.1, side: 12 }, { anim: "sweepL", ms: 480, gap: 1 }, { anim: "slam", ms: 620, gap: 1.3, mul: 1.3, fin: true }],
-               heavy: { anim: "quake", wind: 750, mul: 1.8, around: true, reach: 1.4, cd: 4200, shake: 1 }, skill: { id: "guard", name: "자책", sp: 5, cd: 14000 }, trail: 0xb0acc0 },
+               // 후회 (remade after its reference clips): blows set the target and the wielder shaking (진동); the heavy blow — the
+               // hammer brought over the head onto the floor — lets every shake go at once (진동폭발); the skill turns with
+               // the hammer out, three blows around, each one a sure shake on whatever it hits and on the wielder
+               heavy: { anim: "quake", wind: 750, mul: 1.8, around: true, reach: 1.4, cd: 4200, shake: 1, tremorBurst: true },
+               skill: { id: "whirl", name: "회전 타격", sp: 5, cd: 12000, hits: 3, gap: 260, lead: 140, mul: 0.8, reach: 1.25, slow: 0.5, tremor: { target: 2, self: 1 } },
+               trail: 0xb0acc0, onHit: { tremor: { chance: 0.3, n: 2, self: 1 } } },
   daredevil: { combo: [{ anim: "sweepR", ms: 280, gap: 0.75, mul: 0.6, side: 12 }, { anim: "sweepL", ms: 280, gap: 0.75, mul: 0.6, side: 12 }, { anim: "rise", ms: 300, gap: 0.8, mul: 0.65 }, { anim: "thrust", ms: 300, gap: 0.9, mul: 0.7, reach: 1.3, side: 5 }, { anim: "overhead", ms: 420, gap: 1.5, mul: 1.05, fin: true }],
     desperate: { below: 0.3, max: 1.6 },   /* 필사즉생: all damage grows as HP falls — ×1 at full, ×max at `below` of max HP and under */
                // 거합 베기: sheathe, then a hard downward cut. A melee blow landing within `parry` ms of sheathing is turned aside and
@@ -79,6 +84,10 @@ export const resStage = (def, n) => (def ? def.stages.filter((st) => n >= st.at)
 export const BLEED = { max: 30, tick: 1000, per: 4 };
 // 침잠: on an abnormality, every blow it takes (from anyone) adds WHITE damage of one per `per` stacks (at least 1) and
 // uses one stack up. On an employee it is bleeding's counterpart for the mind: SP lost every tick.
+// 진동: no harm while it lasts. It fades (a stack per `decay`) once nothing has added to it for `idle`. 진동폭발 spends
+// it all: the target's and the striker's together × per as damage, a stagger when the target's own was `stagger` or
+// more — and the striker's own share comes back on them as SP damage.
+export const TREMOR = { max: 20, idle: 8000, decay: 1000, per: 2, stagger: 8, freeze: 1.2 };
 export const SINK = { max: 20, tick: 1000, per: 4 };
 export const SUITS = {
   standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },

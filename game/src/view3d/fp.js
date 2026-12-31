@@ -11,7 +11,7 @@ import { MOVESETS } from "../game/rules.js";
 
 /* A hammer's head is carried and brought down edge-on to the swing — its long side in the plane of the blow, as a
    hammer is held — not laid flat on its side; across-cuts turn it level. (The models are built broad side to the front.) */
-const HAMMER = { rest: Math.PI / 2, sweepR: 0, sweepL: 0, spin: 0, cross: 0.5, diagR: Math.PI / 2 - 0.55, diagL: Math.PI / 2 + 0.55, shove: 0, guard: 0 };
+const HAMMER = { rest: Math.PI / 2, sweepR: 0, sweepL: 0, spin: 0, cross: 0.5, diagR: Math.PI / 2 - 0.55, diagL: Math.PI / 2 + 0.55, shove: 0, guard: 0, whirl: 0 };
 const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = {},
   // a blade is turned on its grip so that the edge leads every cut (the model's edge is on its +z side: left alone it
   // faced the wielder, and the sword looked held backwards). Angles about the grip: π = edge away / down.
@@ -74,6 +74,7 @@ const MOVES = {
   devour: [S(0.3, [0.5, -0.3, 9.6], [0.42, 0.88]), S(0.44, [0.34, -0.5, 11.6], [0.03, 0.12], "in"), S(0.56, [0.3, -0.85, 11.6], [0.03, -0.45], "lin"), S(0.8, [0.3, -0.83, 11.6], [0.03, -0.42])],   // the head brought down on it like a bite
   confess: [S(0.35, [0.2, -0.9, 9.6], [0.12, 0.6]), S(0.8, [0.2, -0.86, 9.6], [0.12, 0.64], "lin")],   // the cross held upright before the face, its head inside the view
   web: [S(0.3, [1, -0.65, 8.6], [0.5, -0.2]), S(0.46, [0.3, -0.45, 13.5], [-0.1, -0.05], "in"), S(0.7, [0.32, -0.46, 13], [-0.1, -0.05], "lin")],
+  whirl: [S(0.14, [0.95, -0.5, 10.4], [-0.75, -0.02]), S(0.86, [0.95, -0.5, 10.4], [-0.75, -0.06], "lin")],   // the hammer held out level across the view while the body turns (the view turns with it: off.spin)
   guard: [S(0.3, [0.75, -0.75, 9], [-0.75, 0.1]), S(0.78, [0.75, -0.73, 9], [-0.75, 0.12], "lin")],   // the haft held across the body
   bless: [S(0.4, [0.5, -0.65, 9.5], [0.4, 0.72]), S(0.8, [0.5, -0.6, 9.5], [0.42, 0.78], "lin")],
 };
@@ -88,7 +89,7 @@ function solve(k0, L, xs = 1, ext = 0) {
 }
 function compile(L, aspect = 1.6, ext = 0, idleS = IDLE_S) { const xs = Math.min(1, Math.max(0.55, aspect / 1.62)), T = {}; for (const [name, ks] of Object.entries(MOVES)) T[name] = ks.map((k) => { const [p, r] = solve(k, L, xs, ext); return K(k.t, p, r, k.e); }); T.can = RAW_CAN; return { T, idle: solve(idleS, L, Math.max(xs, 0.8)) }; }
 const RAW_CAN = [K(0.4, [1.2, -3.2, -8.6], [0.9, PI, 0]), K(0.78, [1.2, -3, -8.6], [1.1, PI, 0], "lin")];
-const SKILL_MS = { chiburi: 520, devour: 620, confess: 900, shove: 380, atone: 900, web: 460, guard: 650, bless: 850, can: 1500 };
+const SKILL_MS = { chiburi: 520, devour: 620, confess: 900, shove: 380, atone: 900, web: 460, guard: 650, bless: 850, can: 1500, whirl: 920 };
 const EASE = { out: (u) => 1 - (1 - u) ** 3, in: (u) => u * u, lin: (u) => u, io: (u) => u * u * (3 - 2 * u) };
 const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);   // Catmull-Rom: the hand moves through the keys on a curve
 
@@ -214,6 +215,7 @@ export class FpRig {
     const tgt = { yaw: -(this.P[0] - idle[0][0]) * 0.0075, pitch: (this.P[1] - idle[0][1]) * 0.0045 - recoil * 0.012, roll: (this.R[2] - idle[1][2]) * 0.022, y: -1.3 * heavyK, fov: -5 * heavyK - 13 * (this.gun ? this.aimK : 0) + (s.hitAt && time >= s.hitAt && time - s.hitAt < 140 ? (cur?.fin || cur?.heavy ? 7 : 4) * (1 - (time - s.hitAt) / 140) : 0) };
     if (this.punch) { const a = (time - this.punch.at) / 190; if (a >= 1 || a < 0) this.punch = null; else { const w = Math.cos(a * Math.PI * 1.5) * (1 - a) ** 2; tgt.yaw += this.punch.yaw * w * 3; tgt.pitch += this.punch.pitch * w * 3; tgt.roll += this.punch.roll * w * 3; } }
     for (const k2 of Object.keys(o)) o[k2] += (tgt[k2] - o[k2]) * Math.min(1, dt * (this.punch ? 40 : 18));
+    { const u = sk?.id === "whirl" ? Math.max(0, Math.min(1, (time - sk.start - 100) / 780)) : 0; o.spin = u > 0 && u < 1 ? -Math.PI * 2 * 3 * (u * u * (3 - 2 * u)) : 0; if (o.spin) striking = true; }   // three turns, one for each blow
     this.ribbon(time, striking && !this.gun);
   }
   // the tip's path as a fading ribbon (camera space)

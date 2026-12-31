@@ -106,7 +106,7 @@ export class View3D {
       if (o.op != null) m.material.opacity = o.op;
       // on a body's surface and not lost inside the model — but never through a wall or a pane: drawn with depth, a
       // little nearer the eye than where it happened
-      if (!o.a && /^(hit|devour|sink|bleed|parry|slash|finisher|splash|stage)$/.test(name)) { const to = this.cam.position.clone().sub(m.position), d = to.length(); if (d > 1) m.position.addScaledVector(to, Math.min(7, d * 0.45) / d); } }
+      if (!o.a && /^(hit|devour|sink|bleed|tremor|tremorburst|parry|slash|finisher|splash|stage)$/.test(name)) { const to = this.cam.position.clone().sub(m.position), d = to.length(); if (d > 1) m.position.addScaledVector(to, Math.min(7, d * 0.45) / d); } }
     // my own blow's effects go on the camera's layer, in front of my weapon (the weapon is always drawn over the world)
     if (o.a && !flat) { this.cam.updateMatrixWorld(); this.cam.worldToLocal(m.position); m.material.depthTest = false; m.renderOrder = 12; this.cam.add(m); }
     else { m.renderOrder = 5; this.dyn.add(m); }
@@ -182,7 +182,7 @@ export class View3D {
     { const fd = s.fpDir(), p = s.player, hot = !!fd && (s.breachers || []).some((b) => { if (!b.alive) return false; const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy); return d < 44 && (dx * fd.x + dy * fd.y) / (d || 1) > 0.8; });
       this.aim.className = "aim" + (hot ? " hot" : ""); this.aim.style.display = s.started && !s.state.dead && !s.ui.modalOpen && !document.body.classList.contains("mobile") ? "" : "none"; }
     const shake = (s.state.panic ? Math.sin(t * 23) * 0.03 : 0) + Math.sin(t * 60) * 0.05 * this.kick;
-    this.cam.rotation.set(this.pitch * (1 - this.deadK) - this.deadK * 0.9 + shake + O.pitch, this.yaw + shake + O.yaw, this.deadK * 0.5 + O.roll, "YXZ");
+    this.cam.rotation.set(this.pitch * (1 - this.deadK) - this.deadK * 0.9 + shake + O.pitch, this.yaw + shake + O.yaw + (O.spin || 0), this.deadK * 0.5 + O.roll, "YXZ");
     this.cam.fov += ((s.dash && time < s.dash.until ? 84 : 72) + O.fov - this.cam.fov) * Math.min(1, dt * 14); this.cam.updateProjectionMatrix();
     if (e) { if (this.hp != null && e.hp < this.hp - 0.01) this.hurt = 1; this.hp = e.hp; } this.hurt = Math.max(0, this.hurt - dt * 2);
     // lights: the nearest lamps of this floor take the light pool
@@ -368,7 +368,7 @@ export class View3D {
       r.flash = Math.max(0, (r.flash || 0) - 0.09); r.flinch = Math.max(0, (r.flinch || 0) - dt * 4.5); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
       // struck: it rocks away from the blow and is shoved a little (the picture only), then comes back
       { const f = Math.sin(r.flinch * Math.PI) * (0.6 + r.flinch * 0.4), sx = Math.sin(r.fa || 0), sz = Math.cos(r.fa || 0); r.o.position.set(b.x + sx * f * 2.2, 0, b.y + sz * f * 2.2); r.o.rotation.set(-f * 0.22 * Math.cos((r.fa || 0) - r.h), r.h, f * 0.22 * Math.sin((r.fa || 0) - r.h), "YXZ"); }
-      { const bl = (b.bleed || 0) * 100 + (b.sink || 0); if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 30, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(30, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set([b.bleed > 0 ? `출혈 ${b.bleed}` : "", b.sink > 0 ? `침잠 ${b.sink}` : ""].filter(Boolean).join(" · "), b.bleed > 0 ? "#ff5a50" : "#a890f0"); r.bleedTag.visible = bl > 0; } }
+      { const bl = (b.bleed || 0) * 10000 + (b.sink || 0) * 100 + (b.tremor || 0); if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 30, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(30, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set([b.bleed > 0 ? `출혈 ${b.bleed}` : "", b.sink > 0 ? `침잠 ${b.sink}` : "", b.tremor > 0 ? `진동 ${b.tremor}` : ""].filter(Boolean).join(" · "), b.bleed > 0 ? "#ff5a50" : b.sink > 0 ? "#a890f0" : "#d0cce8"); r.bleedTag.visible = bl > 0; } }
       const warn = (ph === "windup" || ph === "lwind") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
       const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis"); r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);

@@ -1,12 +1,12 @@
 // Combat moves (fan design): a combo of basic attacks per weapon, a heavy attack (Alt + attack), a weapon skill
 // (Alt + right button; E.G.O skills cost SP), magazines and reloading for guns (R). The numbers live in
 // rules.MOVESETS; every hit is looked up there by its move key, so a guest only ever names a move.
-import { WEAPONS, MOVESETS, RESOURCES, BLEED, SINK, resStage, weaponDmg, maxHp, maxSp, attackCd } from "../../game/rules.js";
+import { WEAPONS, MOVESETS, RESOURCES, BLEED, SINK, TREMOR, resStage, weaponDmg, maxHp, maxSp, attackCd } from "../../game/rules.js";
 import { areaOf } from "../layout.js";
 
 const HUD_KO = { heavy: "강공격", skill: "스킬" };
 // cue → [sfx key, volume]; null until the sound exists
-const CUES = { bleed: null, sink: null, parry: null, chiburi: null, drink: null, hit: null, finisher: null, stage: null, devour: null, confess: null, shieldBreak: null, draw: null, holster: null };
+const CUES = { tremor: null, tremorBurst: null, bleed: null, sink: null, parry: null, chiburi: null, drink: null, hit: null, finisher: null, stage: null, devour: null, confess: null, shieldBreak: null, draw: null, holster: null };
 export class Moves {
   moveset(m) { return MOVESETS[m?.weapon || "baton"] || MOVESETS.baton; }
   // one fighter's combat state (combo step, cooldowns, ammunition, effects): the player's on the scene, an agent's on itself
@@ -19,10 +19,11 @@ export class Moves {
   // ---- 출혈 · 침잠 on anything that can be hit: an escaped abnormality carries them itself, an agent too, the player on the scene
   stHolder(o) { return !o || o === "me" || o.isPlayer ? (this._pst ||= {}) : o; }
   addStatus(o, kind, n, by) {
-    if (this.isClient || !(n > 0)) return; const h = this.stHolder(o), R = kind === "bleed" ? BLEED : SINK, p = !o || o === "me" || o.isPlayer ? this.player : o;
+    if (this.isClient || !(n > 0)) return; const h = this.stHolder(o), R = { bleed: BLEED, sink: SINK, tremor: TREMOR }[kind], p = !o || o === "me" || o.isPlayer ? this.player : o;
     if (!(h[kind] > 0)) h[kind + "T"] = this.time.now;   // the first tick a full interval after it starts
     h[kind] = Math.min(R.max, (h[kind] || 0) + n); if (by) h[kind + "By"] = by;
-    this.playFx(kind === "bleed" ? "bleed" : "sink", p.x, p.y, { h: 15 }); this.cue(kind);
+    if (kind === "tremor") h.tremorAt = this.time.now;
+    this.playFx(kind, p.x, p.y, kind === "tremor" ? { h: 15, c: 0xd0cce8 } : { h: 15 }); this.cue(kind);
   }
   // what a weapon puts on whatever it just hit (MOVESETS.onHit, and 적안's stage table), each by its own chance
   statusOnHit(a, targets, stage = 0) {
@@ -30,6 +31,16 @@ export class Moves {
     const roll = (kind, chance, n) => { for (const t of targets) if (Math.random() < chance) this.addStatus(t, kind, n, by); };
     if (def?.bleed) roll("bleed", def.bleed.chance[stage], def.bleed.n[stage]);
     if (oh.bleed) roll("bleed", oh.bleed.chance, oh.bleed.n); if (oh.sink) roll("sink", oh.sink.chance, oh.sink.n);
+    if (oh.tremor) { let got = false; for (const t of targets) if (Math.random() < oh.tremor.chance) { this.addStatus(t, "tremor", oh.tremor.n, by); got = true; } if (got) this.addStatus(a, "tremor", oh.tremor.self, null); }   // the shake runs back up the haft
+  }
+  // 진동폭발: every shake let go at once (rules.TREMOR)
+  tremorBurst(a, brs) {
+    if (this.isClient) return; const me = !a || a === "me" || a.isPlayer, h = this.stHolder(a), own = h.tremor || 0, m = this.fighterOf(me ? "me" : a), self = me ? this.playerTarget() : a, p = me ? this.player : a; let any = false;
+    for (const br of brs) { const t = br.tremor || 0; if (t + own <= 0 || !br.alive) continue; any = true; br.tremor = 0;
+      const ip = this.impactPoint(p, br, me); this.playFx("tremorburst", ip.x, ip.y, { h: ip.h, a: me ? 0.5 : 0, k: 1.3 }); this.floatTextAt(br.x, br.y - 40, "진동폭발", "#d0cce8", 1.2);
+      br.hit((t + own) * TREMOR.per, WEAPONS[m.weapon].type, self, { big: true, dot: true }); if (t >= TREMOR.stagger && br.alive) { if (br.startStagger && br.phase !== "stagger" && br.b?.stagger) br.startStagger(); else br.freeze = Math.max(br.freeze || 0, TREMOR.freeze); } }
+    if (any && own > 0) { h.tremor = 0; if (me) this.hurt("sp", own, "WHITE", "진동", true); else a.applyRaw?.("sp", own, "WHITE", "진동"); }
+    if (any) { this.cue("tremorBurst"); if (me) { this.shake(1); this.view3d?.flash("#d0cce8", 0.4); } }
   }
   // a swing of `a` landed on these escaped abnormalities
   onWeaponHit(a, brs, big) {
@@ -71,7 +82,7 @@ export class Moves {
   moveSrc(a, key, dir) {
     const me = !a || a === "me", m = this.fighterOf(a), ms = this.moveset(m), mv = key === "heavy" && ms.heavy ? ms.heavy : ms.combo[+String(key).slice(1)] || ms.combo[0], base = weaponDmg(m), c0 = this.cs(a), k = (mv.mul || 1) * (key === "heavy" && c0.heavyBonus ? c0.heavyBonus : 1) * this.desperateMul(a), p = me ? this.player : a;
     return { x: p.x, y: p.y, facing: me ? this.facing : a.facing, wp: WEAPONS[m.weapon || "baton"], dmg: [Math.max(1, Math.round(base[0] * k)), Math.max(1, Math.round(base[1] * k))], murder: me ? this.state.panic?.type === "fortitude" : false,
-      self: me ? this.playerTarget() : a, name: m.name, who: me ? "me" : undefined, dir: dir || (me ? this.fpDir?.() : null), reachMul: (mv.reach || 1) * (me && this.aiming && ms.ammo ? 1.35 : 1), side: me && this.aiming && ms.ammo ? 5 : mv.side,   // aimed shots reach further, in a tighter line
+      burst: key === "heavy" && !!ms.heavy?.tremorBurst, self: me ? this.playerTarget() : a, name: m.name, who: me ? "me" : undefined, dir: dir || (me ? this.fpDir?.() : null), reachMul: (mv.reach || 1) * (me && this.aiming && ms.ammo ? 1.35 : 1), side: me && this.aiming && ms.ammo ? 5 : mv.side,   // aimed shots reach further, in a tighter line
        around: !!mv.around, anim: mv.anim, trail: ms.trail, big: !!mv.fin || key === "heavy" };
   }
   doMove(key) { if (this.isClient) return this.net?.send("host", { t: "swing", x: this.player.x + this.facing * 10, d: this.fpDir?.() || undefined, k: key }); this.hitsFrom(this.moveSrc("me", key)); }
@@ -141,6 +152,12 @@ export class Moves {
       if (tgt) { tgt.bleed = 0; tgt.hit(Math.round(raw), WEAPONS[m.weapon].type, self, { big: true }); const ip = this.impactPoint(p, tgt, me); this.playFx("slash", ip.x, ip.y, { c: 0xe8302a, r: -0.5, k: 1.6, h: ip.h, a: me ? 0.36 : 0 }); this.playFx("finisher", ip.x, ip.y, { c: 0xe8302a, k: 1.4, h: ip.h, a: me ? 0.46 : 0 }); } this.playFx("bleed", p.x, p.y, {}); this.cue("chiburi");
       if (me && tgt) { this.hitAt = now; this.hitBig = true; this.shake(0.8); } if (me) this.view3d?.flash("#e8302a", tgt ? 0.45 : 0.25);
     }
+    else if (sk.id === "whirl") {   // 회전 타격: turning with the hammer out — blows all around, each a sure shake on what it hits and on the wielder
+      const total = sk.lead + sk.hits * sk.gap; c.whirlUntil = now + total; if (me) this.lastSwing = now + total - 200; else { a.swingT = now; a.swingAnim = "spin"; a.swingDur = total; a.lastSwing = now + total; }
+      for (let i = 0; i < sk.hits; i++) this.time.delayedCall(sk.lead + i * sk.gap, () => { if (me ? this.state.dead || !!this.state.panic : !a.alive || a.panic) return;
+        const src = this.moveSrc(me ? "me" : a, "c0"), k = sk.mul * this.desperateMul(me ? "me" : a); this.sfx("swing", "sfx", 0.8);
+        this.hitsFrom({ ...src, dmg: [Math.max(1, Math.round(base[0] * k)), Math.max(1, Math.round(base[1] * k))], around: true, anim: "spin", reachMul: sk.reach, big: i === sk.hits - 1, burst: false, tremorHit: sk.tremor }); });
+    }
     else if (sk.id === "bless") { c.blessUntil = now + 6000; c.blessT = now; this.playFx("stage", p.x, p.y, { c: 0x8af8c8 }); }
     this.sfx("swing", "sfx", 0.6); if (me) { this.skillAnim = { id: sk.id, start: now }; this.ui.log(`스킬 — ${sk.name}`, "dim"); } else if (this.visibleToMe?.(a)) this.floatTextAt(a.x, a.y - 22, sk.name, "#f0b429");
     return true;
@@ -166,6 +183,7 @@ export class Moves {
       for (const o of [this, ...this.agents]) { const c = o._cs; if (!c) continue; if (c.shield && time > c.shieldUntil) c.shield = 0;
         if (c.res > 0) { const def = RESOURCES[c.resWp]; if (!def) { c.res = 0; continue; } if (time - c.resAt > def.idle && time - (c.resTick || 0) > def.decay) { c.res--; c.resTick = time; } } }
       for (const br of this.breachers) if (br.alive && br.bleed > 0 && time - (br.bleedT || 0) >= BLEED.tick) { br.bleedT = time; const d = Math.max(1, Math.floor(br.bleed / BLEED.per)); br.bleed--; br.hit(d, "RED", null, { dot: true }); }
+      for (const o of [...this.breachers, this.stHolder("me"), ...this.agents]) if (o.tremor > 0 && time - (o.tremorAt || 0) > TREMOR.idle && time - (o.tremorTick || 0) > TREMOR.decay) { o.tremor--; o.tremorTick = time; }
       // on employees: bleeding takes HP, 침잠 takes SP, each tick one stack less
       for (const o of [this.playerTarget(), ...this.agents]) { const h = this.stHolder(o), me = !!o.isPlayer; if (me ? this.state.dead || !this.started : !o.alive) { h.bleed = h.sink = 0; continue; }
         for (const [kind, R, stat] of [["bleed", BLEED, "hp"], ["sink", SINK, "sp"]]) { if (!(h[kind] > 0) || time - (h[kind + "T"] || 0) < R.tick) continue; h[kind + "T"] = time; const d = Math.max(1, Math.floor(h[kind] / R.per)); h[kind]--;
@@ -180,7 +198,7 @@ export class Moves {
     el.innerHTML = (def ? `<span class="rs s${st}" style="--rc:${def.color}"><b>${def.name} ${rc.res || 0}${st ? ` · ${def.stages[st - 1].name}` : ""}</b><u><i style="width:${Math.round(((rc.res || 0) / def.max) * 100)}%"></i>${def.stages.map((x) => `<em style="left:${(x.at / def.max) * 100}%"></em>`).join("")}</u></span>` : "")
       + (c.shield > 0 ? `<span class="st" style="color:#ffd060;border-color:#ffd060">보호막 ${Math.round(c.shield)}</span>` : "") + (ac ? `<span class="am">${ac.reloadUntil ? "장전 중…" : `탄 ${ac.ammo}/${ms.ammo.mag}`}</span>` : "")
       + (ms.heavy ? `<span><b>${HUD_KO.heavy}</b><u>${cd(c.heavyAt, ms.heavy.cd)}</u></span>` : "") + (ms.skill ? `<span><b>${ms.skill.name}${ms.skill.sp ? ` · SP ${ms.skill.sp}` : ""}</b><u>${cd(c.skillAt, ms.skill.cd)}</u></span>` : "")
-      + (this._pst?.bleed > 0 ? `<span class="st" style="color:#ff5a50;border-color:#ff5a50">출혈 ${this._pst.bleed}</span>` : "") + (this._pst?.sink > 0 ? `<span class="st" style="color:#a890f0;border-color:#a890f0">침잠 ${this._pst.sink}</span>` : "")
+      + (this._pst?.tremor > 0 ? `<span class="st" style="color:#d0cce8;border-color:#d0cce8">진동 ${this._pst.tremor}</span>` : "") + (this._pst?.bleed > 0 ? `<span class="st" style="color:#ff5a50;border-color:#ff5a50">출혈 ${this._pst.bleed}</span>` : "") + (this._pst?.sink > 0 ? `<span class="st" style="color:#a890f0;border-color:#a890f0">침잠 ${this._pst.sink}</span>` : "")
       + (this.desperateMul("me") > 1.04 ? `<span class="st">필사 ×${this.desperateMul("me").toFixed(2)}</span>` : "")
       + (time < (c.parryUntil || 0) ? '<span class="st">거합 — 받아친다</span>' : time < (c.openUntil || 0) ? '<span class="st bad">거합 — 빈틈</span>' : time < c.guardUntil ? '<span class="st">자책 — 피해 감소</span>' : time < c.blessUntil ? '<span class="st">요정의 가호</span>' : "");
   }
@@ -190,7 +208,7 @@ export class Moves {
     if (sk && time > c.skillAt && ag.sp > maxSp(ag.m) * 0.5 && Math.random() < 0.3) {
       const hurt = ag.hp < maxHp(ag.m) * 0.7, wind = br.phase === "windup" || br.phase === "lwind";
       const n = this.resOf(ag).res || 0;
-      if ({ shove: wind, devour: n >= 16 || (n >= 8 && hurt), confess: n >= 8 && (hurt || wind || n >= 16), guard: hurt, chiburi: (br.bleed || 0) >= 8 && ag.hp > maxHp(ag.m) * 0.5, bless: hurt, can: hurt }[sk.id] && this.useSkill(ag, { x: Math.sign(br.x - ag.x) || 1, y: 0 })) { c.skillAt = time + sk.cd * 1.5; return; }
+      if ({ whirl: Math.hypot(br.x - ag.x, br.y - ag.y) < 30, shove: wind, devour: n >= 16 || (n >= 8 && hurt), confess: n >= 8 && (hurt || wind || n >= 16), guard: hurt, chiburi: (br.bleed || 0) >= 8 && ag.hp > maxHp(ag.m) * 0.5, bless: hurt, can: hurt }[sk.id] && this.useSkill(ag, { x: Math.sign(br.x - ag.x) || 1, y: 0 })) { c.skillAt = time + sk.cd * 1.5; return; }
     }
     if (!ag.canSwing(time) || time < c.stanceUntil) return;
     // 거합: sheathe as the blow is about to land (now and then: a colleague is no master of it)
