@@ -33,11 +33,17 @@ import bird from "./bird.js";
 import ppodae from "./ppodae.js";
 import dream from "./dream.js";
 import lantern from "./lantern.js";
+import woodsman from "./woodsman.js";
+import helper from "./helper.js";
+import rudolta from "./rudolta.js";
+import scarecrow from "./scarecrow.js";
+import butterfly from "./butterfly.js";
+import porccubus from "./porccubus.js";
 import bracelet from "./bracelet.js";
 import adjust from "./adjust.js";
 import prophecy from "./prophecy.js";
 import theresia from "./theresia.js";
 
-export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith, shy, beast, bath, wall, oldlady, cherry, scorched, fragment, bird, ppodae, dream, lantern, bracelet, adjust, prophecy, theresia };
+export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith, shy, beast, bath, wall, oldlady, cherry, scorched, fragment, bird, ppodae, dream, lantern, woodsman, helper, rudolta, scarecrow, butterfly, porccubus, bracelet, adjust, prophecy, theresia };
 export const behaviorOf = (D) => (D?.special ? BEHAVIORS[D.special] : null);
 export const allBehaviors = () => Object.values(BEHAVIORS);

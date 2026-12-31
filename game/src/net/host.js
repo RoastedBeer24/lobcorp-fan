@@ -242,7 +242,7 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, an: b.data.id, ag: b.angry ? 1 : 0, hd: b.hidden ? 1 : 0, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, tr: b.tremor || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : b.phase === "fuse" || b.phase === "snap" ? b.threat().box : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.phase === "fuse" ? b.fuseT : b.phase === "snap" ? b.b.trap.wind : b.b.attack?.windup, dir: b.lunge?.dir || null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, an: b.data.id, ag: b.angry ? 1 : 0, hd: b.hidden ? 1 : 0, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, tr: b.tremor || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : b.phase === "fuse" || b.phase === "snap" || b.phase === "flurry" || b.phase === "aim" || b.phase === "swarm" ? b.threat()?.box || null : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.phase === "fuse" ? b.fuseT : b.phase === "snap" ? b.b.trap.wind : b.b.attack?.windup, dir: b.lunge?.dir || null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;

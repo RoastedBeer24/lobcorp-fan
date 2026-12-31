@@ -8,6 +8,14 @@
 //                 near them, and after the fuse blows up the whole room and is back in its unit (불타버린 소녀)  — phase "fuse"
 //   breach.song  { cd, ticks, gap, dmg: [min, max], type } now and then it stops and sings: every tick hurts everyone
 //                 in the room it is in (우주 속의 조각)                                                      — phase "sing"
+//   breach.flurry { cd, wind, hits, gap, dmg, final }  a run of quick blows ending in a heavy one (나무꾼)         — phase "flurry"
+//   breach.ranged { range, windup, cd, dmg, type, width }  a shot down a line fixed when it takes aim (나비 장례)  — phase "aim"
+//   breach.swarm  { cd, first, time, gap, dmg, type, len, width, slow }  a stream down a line for a while         — phase "swarm"
+//   breach.aura   { every, dmg, type }  everyone in its room, again and again, whatever else it does (루돌타)
+//   breach.feed   { ticks, gap, heal }  after a kill it stands and feeds, healing (허수아비)                      — phase "feed"
+//   breach.eatCorpse  HP healed by a body it walks over (나무꾼) · breach.spDeath  SP emptied by it kills (no panic)
+//   breach.meleeOnly  nothing hurts it from beyond `near` · lunge.toWall  the lunge runs to the end of the room (도와드립니다)
+//   breach.kind "roam" wanders, never attacks (루돌타) · "plant" rooted in a corridor, strikes one in reach (포큐버스)
 //   breach.returnOnKill  it goes home by itself once it has killed someone (뽀대)
 //   breach.ignored / hidden  employees do not go after it on their own / nothing announces it and it has no bar
 //   breach.kind "bird"  (징벌 새: peck) it flits from one employee to the next pecking lightly and leaves; struck, it
@@ -26,6 +34,8 @@ export class Breacher {
     this.lungeCd = 3; this.staggerCd = 0; this.freeze = 0; this.dmgLog = []; this.lastHurt = 0; this.attackN = 0;
     if (this.b.kind === "bird") { const pk = this.b.peck; this.quota = pk.total[0] + Math.floor(Math.random() * (pk.total[1] - pk.total[0] + 1)); this.done = 0; this.leaveAt = scene.time.now + pk.stay * 1000; }
     if (this.b.kind === "dream") { const dr = this.b.dream; this.leaveAt = scene.time.now + (dr.stay[0] + Math.random() * (dr.stay[1] - dr.stay[0])) * 1000; this.orbCd = 2.5; this.crowCd = 3; }
+    this.auraT = this.b.aura?.every || 0; this.swarmCd = this.b.swarm?.first || 0; this.flurryCd = (this.b.flurry?.cd || 0) * 0.5; this._eatT = 0;
+    if (this.b.kind === "plant") { const p = scene.randomPointIn(`corridor@${unit.slot.floor}`); this.x = p.x; this.y = p.y; }
     if (this.b.kind === "trap") { const p = scene.randomPointIn(`corridor@${unit.slot.floor}`); this.x = p.x; this.y = p.y; }
     this.name = data.name_ko; this.songCd = (this.b.song?.cd || 0) * 0.5; this.mark = null;
   }
@@ -36,14 +46,21 @@ export class Breacher {
   strikeBox() { const r = this.b.attack.range; return { x: this.x + this.facing * (r * 0.6), y: this.y - 4, w: r * 1.3, h: 14 }; }
   // the lunge's path as a box (telegraph, guests, NPC dodging)
   lungeBox() {
-    const L = this.b.lunge, d = this.lunge?.dir || { x: this.facing, y: 0 }, len = L?.dist || 0;
+    const L = this.b.lunge, d = this.lunge?.dir || { x: this.facing, y: 0 }, len = L?.toWall ? this.s.rayReach(this, d.x, d.y, L.dist) : L?.dist || 0;
     const cx = this.x + d.x * len / 2, cy = this.y - 4 + d.y * len / 2;
     return { x: cx, y: cy, w: Math.abs(d.x) * len + 12, h: Math.abs(d.y) * len + 12 };
   }
+  // a straight lane from it along `dir` (shots, streams): the box that holds it
+  laneBox(dir, len, width) { const L = this.s.rayReach(this, dir.x, dir.y, len); return { x: this.x + dir.x * L / 2, y: this.y - 4 + dir.y * L / 2, w: Math.abs(dir.x) * L + width, h: Math.abs(dir.y) * L + width }; }
+  aimDir(tg) { const dx = tg.x - this.x, dy = tg.y - this.y, d = Math.hypot(dx, dy) || 1, ax = dx / d, ay = Math.max(-0.6, Math.min(0.6, dy / d)), n = Math.hypot(ax, ay) || 1; return { x: ax / n, y: ay / n }; }
   // what is about to hit, for dodging: { box, id } while a strike or a lunge is being telegraphed
   threat() {
+    if (this.phase === "flurry") return { box: this.strikeBox(), id: `${this.unit.i}:${this.attackN}:${this.hitsLeft}`, left: this.t };
+    if (this.phase === "aim") return { box: this.laneBox(this.dirv, this.b.ranged.range, this.b.ranged.width || 10), id: `${this.unit.i}:${this.attackN}`, left: this.t, lunge: this.dirv };
+    if (this.phase === "swarm") return { box: this.laneBox(this.dirv, this.b.swarm.len, this.b.swarm.width || 14), id: `${this.unit.i}:${this.attackN}`, left: 0.3, lunge: this.dirv };
     if (this.phase === "snap") return { box: { x: this.x, y: this.y, w: this.b.trap.r * 2, h: this.b.trap.r * 2 }, id: `${this.unit.i}:${this.attackN}`, left: this.t };
     if (this.phase === "crow") return null;
+    if (this.phase === "windup" && this.b.kind === "plant") return this.target ? { box: { x: this.target.x, y: this.target.y, w: 14, h: 14 }, id: `${this.unit.i}:${this.attackN}`, left: this.t } : null;
     if (this.phase === "windup") return { box: this.strikeBox(), id: `${this.unit.i}:${this.attackN}`, left: this.t };
     if (this.phase === "fuse") return { box: this.s.areaBox(areaOf(this)), id: `${this.unit.i}:${this.attackN}`, left: this.t, room: true };
     if (this.phase === "lwind") return { box: this.lungeBox(), id: `${this.unit.i}:${this.attackN}`, left: this.t, lunge: this.lunge.dir };
@@ -52,6 +69,7 @@ export class Breacher {
 
   hit(amount, type, by, o = {}) {
     if (!this.alive) return 0;
+    if (this.b.meleeOnly && by && Math.hypot(by.x - this.x, by.y - this.y) > this.b.meleeOnly) { if (this.s.time.now > (this._immT || 0)) { this._immT = this.s.time.now + 600; this.s.floatTextAt(this.x, this.y - 30, "닿지 않는다", "#c8c4b8"); } return 0; }
     const dmg = Math.max(1, Math.round(amount * (this.b.resist[type] ?? 1) * (this.s.time.now < (this.vulnUntil || 0) ? 1.3 : 1)));
     this.hp -= dmg;
     if (this.sink > 0 && !o.dot) {   // 침잠: one stack spent, WHITE damage on top of the blow (rules.SINK)
@@ -151,6 +169,18 @@ export class Breacher {
     if (!this.path.length && time > (this._wanderT || 0)) { this._wanderT = time + 2500; this.path = pathTo(this, s.randomSpotAnywhere(this)); }
     this.stepPath(dt);
   }
+  startFeed() { const fd = this.b.feed; this.phase = "feed"; this.hitsLeft = fd.ticks; this.t = fd.gap; this.path = []; }
+  // 포큐버스: rooted; one employee in reach at a time, the less temperate first
+  plantMind(time, dt) {
+    const s = this.s, pl = this.b.plant, near = (o) => Math.hypot(o.x - this.x, o.y - this.y);
+    this.cd = Math.max(0, this.cd - dt);
+    if (this.phase === "windup") { this.t -= dt; if (this.t <= 0) { const tg = this.target; if (tg?.alive && near(tg) < pl.r + 6 && !s.dodged(tg)) s.plantStrike(this, tg); this.phase = "recover"; this.t = 0.5; this.cd = pl.cd; } return; }
+    if (this.phase === "recover") { this.t -= dt; if (this.t <= 0) this.phase = "move"; return; }
+    if (this.cd > 0) return;
+    const pool = s.everyone().filter((o) => o.alive && near(o) < pl.r && s.sameArea(o, this)); if (!pool.length) return;
+    pool.sort((a, b) => (s.tempLv(a) >= 5) - (s.tempLv(b) >= 5) || near(b) - near(a));
+    this.target = pool[0]; this.phase = "windup"; this.t = pl.wind; this.attackN++; this.facing = this.target.x >= this.x ? 1 : -1;
+  }
   // 고기 초롱
   trapMind(time, dt) {
     const s = this.s, tr = this.b.trap;
@@ -167,6 +197,15 @@ export class Breacher {
     const rg = this.b.regen;
     if (rg && this.hp < this.hpMax && s.time.now - this.lastHurt > rg.after * 1000) this.hp = Math.min(this.hpMax, this.hp + this.hpMax * rg.pct * dt);
     this.songCd = Math.max(0, this.songCd - dt);
+    if (this.b.aura) { this.auraT -= dt; if (this.auraT <= 0) { this.auraT += this.b.aura.every; s.breacherAura(this); } }
+    if (this.b.eatCorpse && time > this._eatT) { this._eatT = time + 300; s.breacherEat(this); }
+    this.swarmCd = Math.max(0, this.swarmCd - dt); this.flurryCd = Math.max(0, this.flurryCd - dt);
+    if (this.b.kind === "roam") { if (!this.path.length && time > (this._wanderT || 0)) { this._wanderT = time + 2000; this.path = pathTo(this, s.randomSpotAnywhere(this)); } return this.stepPath(dt); }
+    if (this.b.kind === "plant") return this.plantMind(time, dt);
+    if (this.phase === "flurry") { const fl = this.b.flurry; this.t -= dt; if (this.t <= 0) { const last = this.hitsLeft === 1; s.breacherStrike(this, this.strikeBox(), last ? fl.final : fl.dmg); if (last) s.shake(0.8); this.hitsLeft--; this.t = this.hitsLeft === 1 ? fl.gap * 2.4 : fl.gap; if (this.hitsLeft <= 0) { this.phase = "recover"; this.t = 0.7; this.flurryCd = fl.cd; this.cd = atk.cd; } } return; }
+    if (this.phase === "aim") { this.t -= dt; if (this.t <= 0) { s.breacherLane(this, this.laneBox(this.dirv, this.b.ranged.range, this.b.ranged.width || 10), this.b.ranged, true); this.phase = "recover"; this.t = 0.5; this.cd = this.b.ranged.cd; } return; }
+    if (this.phase === "swarm") { const sw = this.b.swarm; this.t -= dt; this.tick -= dt; if (this.tick <= 0) { this.tick += sw.gap; s.breacherLane(this, this.laneBox(this.dirv, sw.len, sw.width || 14), sw, false); } if (this.t <= 0) { this.phase = "recover"; this.t = 0.6; this.swarmCd = sw.cd; this.cd = Math.max(this.cd, 1); } return; }
+    if (this.phase === "feed") { const fd = this.b.feed; this.t -= dt; if (this.t <= 0) { this.hp = Math.min(this.hpMax, this.hp + fd.heal); s.floatTextAt(this.x, this.y - 30, `+${fd.heal}`, "#7be08a"); if (--this.hitsLeft <= 0) this.phase = "move"; else this.t = fd.gap; } return; }
     if (this.b.kind === "bird") return this.birdMind(time, dt);
     if (this.b.kind === "dream") return this.dreamMind(time, dt);
     if (this.b.kind === "trap") return this.trapMind(time, dt);
@@ -214,7 +253,11 @@ export class Breacher {
         this.phase = "sing"; this.t = so.gap * so.ticks; this.tick = so.gap * 0.6; this.path = []; this.attackN++; s.floatTextAt(this.x, this.y - 34, "♪", "#e84a9a", 1.4);
       } else if (tg && tg.alive) {
         const dx = tg.x - this.x, dy = tg.y - this.y, d = Math.hypot(dx, dy), same = areaOf(tg) === areaOf(this);
-        if (same && d < atk.range + 4 && this.cd <= 0) {
+        const fl = this.b.flurry, rg = this.b.ranged, sw = this.b.swarm;
+        if (sw && same && this.swarmCd <= 0 && this.cd <= 0) { this.phase = "swarm"; this.t = sw.time; this.tick = 0.5; this.dirv = this.aimDir(tg); this.hitAt = new Map(); this.facing = dx >= 0 ? 1 : -1; this.path = []; this.attackN++; }
+        else if (fl && same && d < atk.range + 4 && this.flurryCd <= 0 && this.cd <= 0) { this.phase = "flurry"; this.hitsLeft = fl.hits; this.t = fl.wind; this.facing = dx >= 0 ? 1 : -1; this.path = []; this.attackN++; s.floatTextAt(this.x, this.y - 36, "!!", "#ff5040", 1.3); }
+        else if (rg && same && d <= rg.range && this.cd <= 0 && s.sees(this, tg)) { this.phase = "aim"; this.t = rg.windup; this.dirv = this.aimDir(tg); this.facing = dx >= 0 ? 1 : -1; this.path = []; this.attackN++; }
+        else if (same && d < atk.range + 4 && this.cd <= 0) {
           this.facing = tg.x >= this.x ? 1 : -1; this.phase = "windup"; this.t = atk.windup; this.path = []; this.attackN++;
           const bx = this.strikeBox(); s.playFx("telegraph", bx.x, bx.y + 2, { depth: bx.y - 4 });   // on the floor, under the bodies standing in it
         } else if (L && same && d >= L.min && d <= L.max && this.lungeCd <= 0 && this.cd <= 0) {

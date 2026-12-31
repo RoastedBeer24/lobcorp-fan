@@ -49,7 +49,8 @@ export class Work {
   // repeated works, original), a department wipe (×0.5, original)
   workRate(e, u, workId) {
     const { rate, pref } = successRate(e, u.st, u.data, workId);
-    const mod = behaviorOf(u.data)?.rateMod?.(this, u, e, workId) || 0;   // the abnormality's own say (수줍은 오늘의 표정's face)
+    const gifts = Object.values(e.gifts || {}).reduce((a, id) => a + (GIFT_DEFS[id]?.workRate?.[workId] || 0), 0) / 100;   // gifts that favour one kind of work (분쇄기 Mk4: 통찰)
+    const mod = (behaviorOf(u.data)?.rateMod?.(this, u, e, workId) || 0) + gifts;   // the abnormality's own say (수줍은 오늘의 표정's face)
     return { rate: Math.max(0, Math.min(0.95, (rate + mod - overloadPenalty(u.data.risk, u.overload || 0) - (u.penalty || 0)) * (u.wiped ? 0.5 : 1))), pref };
   }
   // one NE-box: the abnormality's work damage (RED → HP, WHITE → SP, BLACK → both)

@@ -16,7 +16,7 @@ import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
   STATS, rankIndex, workDifficulty, overloadPenalty, NPC_BOX_TICKS, lobBase, dayGrade,
-  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg,
+  HIRE_COST, CUSTOM_COST, DEPT_MAX, LEVEL_MIN, levelUpCost, eff, lvOf, ranksOf, RANKS, BREACH_PENALTY, giftDef, perksOf, egoUnlockLevel, weaponDmg, MOVESETS,
 } from "../../game/rules.js";
 import { REGEN_MS, REGEN_AMOUNT, MELTDOWN_MS, LOCKDOWN_MS, AUTO_DELAY, HEART_MIN_MS, SFX, inRect, ROMAN, FXDEF, HIT_TYPES, AURAS } from "../consts.js";
 
@@ -151,15 +151,49 @@ export class Abnormalities {
   }
   playerFighting(br) { return !this.state.dead && !this.state.panic && this.sameArea(this.player, br) && Math.hypot(this.player.x - br.x, this.player.y - br.y) < 40; }
   breacherFor(ag) { return this.breachers.find((b) => b.alive && !b.ignored && (!ag || (floorOf(b) === floorOf(ag) && this.sees(ag, b)))) || null; }
-  breacherStrike(br, box) {
+  // one blow of an escaped abnormality on one employee: SP emptied by a `spDeath` one kills instead of breaking the mind
+  breacherHit(br, o, type, amt) {
+    const was = o.isPanicking?.();
+    this.hitEmployee(o, type, amt, br.data.risk, false);
+    if (br.b.spDeath && !was && o.alive && o.isPanicking?.()) { this.ui.log(`<b>${o.isPlayer ? "" : `${o.name} `}— ${br.b.spDeath}</b>`, "bad"); if (o.isPlayer) this.die(`${br.name}에게 정신이 무너져`); else o.die(); }
+  }
+  tempLv(o) { return rankIndex(eff(this.personM(o)).temperance) + 1; }
+  // everyone inside a lane (a shot: once; a stream: each victim at most once per `again` s, and slowed)
+  breacherLane(br, box, cfg, once) {
+    this.playFx(cfg.fx || "hit", box.x, box.y, { v: cfg.type }); if (once) this.sfx("swing", "sfx", 0.6);
+    for (const o of this.everyone()) {
+      if (!o.alive || Math.abs(o.x - box.x) > box.w / 2 + 3 || Math.abs(o.y - box.y) > box.h / 2 + 5 || !this.sameArea(o, br)) continue;
+      if (o.isPlayer && this.state.working === "entering") continue;
+      if (!once) { const last = br.hitAt.get(o) || 0; if (this.time.now - last < (cfg.again || 1) * 1000) continue; br.hitAt.set(o, this.time.now); if (cfg.slow) { if (o.isPlayer) this.slowUntil = this.time.now + cfg.slow * 1000; else o.slowUntil = this.time.now + cfg.slow * 1000; } }
+      if (this.dodged(o)) continue;
+      this.breacherHit(br, o, cfg.type, Phaser.Math.Between(...cfg.dmg));
+    }
+  }
+  breacherAura(br) {
+    const a = br.b.aura; this.playFx(a.fx || "splash", br.x, br.y - 8, { k: 1.6 });
+    for (const o of this.everyone()) { if (!o.alive || !this.sameArea(o, br)) continue; if (o.isPlayer && this.state.working === "entering") continue; this.breacherHit(br, o, a.type, Phaser.Math.Between(...a.dmg)); }
+  }
+  // 나무꾼: a body underfoot goes into its chest
+  breacherEat(br) {
+    const c = (this.corpses || []).find((x) => !x.carrier && Math.hypot(x.x - br.x, x.y - br.y) < 12); if (!c || br.hp >= br.hpMax) return;
+    c.who.disposed = true; if (c.claimed?.task?.kind === "corpse") c.claimed.task = null; this.corpses = this.corpses.filter((x) => x !== c);
+    br.hp = Math.min(br.hpMax, br.hp + br.b.eatCorpse); this.playFx("devour", br.x, br.y - 8); this.floatTextAt(br.x, br.y - 32, `+${br.b.eatCorpse}`, "#7be08a", 1.2);
+    this.ui.log(`${br.name}이(가) ${c.name}의 시신을 가슴에 밀어 넣었다.`, "bad");
+  }
+  plantStrike(br, o) {
+    const pl = br.b.plant, lv = this.tempLv(o), d = lv >= 5 ? pl.dmg5 : lv === 4 ? pl.dmg4 : pl.dmg;
+    this.playFx("hit", o.x, o.y - 10, { v: pl.type }); this.breacherHit(br, o, pl.type, Phaser.Math.Between(...d));
+  }
+  breacherStrike(br, box, dmg) {
     const a = br.b.attack;
     this.playFx("slam", box.x, box.y + 2);
     for (const o of this.everyone()) {
       if (!o.alive || Math.abs(o.x - box.x) > box.w / 2 + 4 || Math.abs(o.y - box.y) > box.h / 2 + 6) continue;
-      const amt = Phaser.Math.Between(a.min, a.max);
+      const amt = dmg ? Phaser.Math.Between(...dmg) : Phaser.Math.Between(a.min, a.max);
       if (o.isPlayer && this.state.working === "entering") continue;
       if (this.dodged(o)) continue;
-      this.hitEmployee(o, a.type, amt, br.data.risk, false);
+      this.breacherHit(br, o, a.type, amt);
+      if (br.b.feed && br.alive && (o.isPlayer ? this.state.dead : !o.alive)) { br.startFeed(); this.ui.log(`${br.name}이(가) 쓰러진 직원의 머리에 빨대를 꽂았다.`, "bad"); }
       if (br.b.returnOnKill && (o.isPlayer ? this.state.dead : !o.alive)) return this.breacherGone(br, `<b>${br.name}가 ${o.isPlayer ? "당신" : `${o.name} 직원`}의 한 조각을 물고 격리실로 돌아갔다.</b>`);
     }
   }
@@ -297,7 +331,8 @@ export class Abnormalities {
     }
     return null;
   }
-  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); { const ip = this.impactPoint(ag, br, false); this.playFx("hit", ip.x, ip.y, { v: w.type, flip: br.x < ag.x, h: ip.h }); } br.hit(Phaser.Math.Between(...weaponDmg(ag.m)), w.type, ag); this.attackPerks(ag); }
+  npcHitBreacher(ag, br) { const w = WEAPONS[ag.m.weapon || "baton"]; this.sfx("swing", "sfx", 0.35); { const ip = this.impactPoint(ag, br, false); this.playFx("hit", ip.x, ip.y, { v: w.type, flip: br.x < ag.x, h: ip.h }); } { const ms = MOVESETS[ag.m.weapon || "baton"], n = ms?.combo?.[0]?.hits || 1, alt = ms?.altType && ((ag._altN = (ag._altN || 0) + 1) % 2 === 0);   /* (a weapon that lands several times, or changes type, does so in an NPC's hands too) */
+      for (let i = 0; i < n && br.alive; i++) br.hit(Phaser.Math.Between(...weaponDmg(ag.m)), alt ? ms.altType : w.type, ag); } this.attackPerks(ag); }
   onBreacherDown(br, by) {
     const u = br.unit;
     this.playFx("suppress", br.x, br.y);

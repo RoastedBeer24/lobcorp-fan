@@ -81,11 +81,16 @@ export class Moves {
   desperateMul(a) { const me = !a || a === "me" || a.isPlayer, m = this.fighterOf(me ? "me" : a), D = this.moveset(m).desperate; if (!D) return 1; const f = (me ? this.G.employee.hp : a.hp) / maxHp(m); return 1 + (D.max - 1) * Math.min(1, Math.max(0, (1 - f) / (1 - D.below))); }
   moveSrc(a, key, dir) {
     const me = !a || a === "me", m = this.fighterOf(a), ms = this.moveset(m), mv = key === "heavy" && ms.heavy ? ms.heavy : ms.combo[+String(key).slice(1)] || ms.combo[0], base = weaponDmg(m), c0 = this.cs(a), k = (mv.mul || 1) * (key === "heavy" && c0.heavyBonus ? c0.heavyBonus : 1) * this.desperateMul(a), p = me ? this.player : a;
-    return { x: p.x, y: p.y, facing: me ? this.facing : a.facing, wp: WEAPONS[m.weapon || "baton"], dmg: [Math.max(1, Math.round(base[0] * k)), Math.max(1, Math.round(base[1] * k))], murder: me ? this.state.panic?.type === "fortitude" : false,
+    const alt = ms.altType && ((c0.altN = (c0.altN || 0) + 1) % 2 === 0);   // 엄숙한 애도: every other shot is the other pistol's
+    return { x: p.x, y: p.y, facing: me ? this.facing : a.facing, wp: alt ? { ...WEAPONS[m.weapon], type: ms.altType } : WEAPONS[m.weapon || "baton"], dmg: [Math.max(1, Math.round(base[0] * k)), Math.max(1, Math.round(base[1] * k))], murder: me ? this.state.panic?.type === "fortitude" : false,
       burst: key === "heavy" && !!ms.heavy?.tremorBurst, self: me ? this.playerTarget() : a, name: m.name, who: me ? "me" : undefined, dir: dir || (me ? this.fpDir?.() : null), reachMul: (mv.reach || 1) * (me && this.aiming && ms.ammo ? 1.35 : 1), side: me && this.aiming && ms.ammo ? 5 : mv.side,   // aimed shots reach further, in a tighter line
-       around: !!mv.around, anim: mv.anim, trail: ms.trail, big: !!mv.fin || key === "heavy" };
+       around: !!mv.around, anim: mv.anim, trail: alt ? ms.altTrail ?? ms.trail : ms.trail, big: !!mv.fin || key === "heavy" };
   }
-  doMove(key) { if (this.isClient) return this.net?.send("host", { t: "swing", x: this.player.x + this.facing * 10, d: this.fpDir?.() || undefined, k: key }); this.hitsFrom(this.moveSrc("me", key)); }
+  doMove(key) { if (this.isClient) return this.net?.send("host", { t: "swing", x: this.player.x + this.facing * 10, d: this.fpDir?.() || undefined, k: key }); this.hitsFrom(this.moveSrc("me", key));
+    // a move that lands more than once (분쇄기 Mk4): the rest follow at `hitGap`
+    const mv = key !== "heavy" ? this.moveset(this.G.employee).combo[+String(key).slice(1)] : null;
+    for (let i = 1; i < (mv?.hits || 1); i++) this.time.delayedCall(i * (mv.hitGap || 110), () => { if (this.canAct()) this.hitsFrom({ ...this.moveSrc("me", key), trail: null }); });
+  }
   // ---- heavy attack: a wind-up, then the weapon's big move ----
   startHeavy() {
     const ms = this.moveset(this.G?.employee), h = ms.heavy, c = this.cs("me"), now = this.time.now;

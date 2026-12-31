@@ -28,7 +28,7 @@ export class Agent {
   get alive() { return this.state !== "dead"; }
   get busy() { return this.state === "work" || this.state === "panic" || this.state === "dead" || this.task; }
   area() { return areaOf(this); }
-  speed() { return (this.captive ? 0.45 : 1) * moveSpeed(this.m, !!this.s.suppressing?.()) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
+  speed() { return (this.captive ? 0.45 : 1) * (this.s.time.now < (this.slowUntil || 0) ? 0.6 : 1) * moveSpeed(this.m, !!this.s.suppressing?.()) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
 
   go(target, onArrive, direct = false) {
     this.wandering = false; this.chat = null;
@@ -237,7 +237,7 @@ export class Agent {
       if (d < 60 && s.sameArea(this, br) && time > this.task.repath) { this.task.repath = time + 600; this.path = [{ x: this.x + Math.sign(this.x - br.x || 1) * 24, y: this.y }].filter((p) => areaOf(p) === this.area()); }
       return;
     }
-    const w = WEAPONS[this.m.weapon || "baton"], reach = Math.max(11, (w.reach || 16) - 3);
+    const w = WEAPONS[this.m.weapon || "baton"], reach = Math.min(br.b.meleeOnly ? br.b.meleeOnly - 6 : Infinity, Math.max(11, (w.reach || 16) - 3));
     const dx = br.x - this.x, dy = br.y - this.y;
     if (s.sameArea(this, br) && Math.abs(dx) <= reach && Math.abs(dy) <= 7 && br.phase !== "lunge") {
       this.path = [];

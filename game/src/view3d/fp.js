@@ -15,7 +15,7 @@ const HAMMER = { rest: Math.PI / 2, sweepR: 0, sweepL: 0, spin: 0, cross: 0.5, d
 const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = {},
   // a blade is turned on its grip so that the edge leads every cut (the model's edge is on its +z side: left alone it
   // faced the wielder, and the sword looked held backwards). Angles about the grip: π = edge away / down.
-  EDGE = { daredevil: { rest: PI, sweepR: PI * 1.5, sweepL: PI * 0.5, spin: PI * 1.5, cross: PI * 1.5, diagR: PI + 0.8, diagL: PI - 0.8, rise: PI * 2, overhead: PI, slam: PI, iaiDown: PI, iai: PI * 0.5, thrust: PI, chiburi: PI * 0.5 }, wrist: { rest: PI, diagR: PI + 0.8, diagL: PI - 0.8, thrust: PI }, lantern: HAMMER, redeyes: HAMMER, regret: HAMMER, wingbeat: HAMMER, penitence: HAMMER }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
+  EDGE = { daredevil: { rest: PI, sweepR: PI * 1.5, sweepL: PI * 0.5, spin: PI * 1.5, cross: PI * 1.5, diagR: PI + 0.8, diagL: PI - 0.8, rise: PI * 2, overhead: PI, slam: PI, iaiDown: PI, iai: PI * 0.5, thrust: PI, chiburi: PI * 0.5 }, wrist: { rest: PI, diagR: PI + 0.8, diagL: PI - 0.8, thrust: PI }, lantern: HAMMER, logging: HAMMER, christmas: HAMMER, redeyes: HAMMER, regret: HAMMER, wingbeat: HAMMER, penitence: HAMMER }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
 // guns: carried low at the right hip pointing a little inward; the right button brings the sights up to the eye (AIM).
 // Reloading and 소다's can are acted out by the left hand (LH: where it is, in view space) with a prop in it.
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], sm = (u, a, b) => { const k = Math.max(0, Math.min(1, (u - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -40,7 +40,7 @@ const S = (t, g, tip, e = "out") => ({ t, g, tip, e }), TAN = Math.tan((72 / 2) 
    along its length instead of end-on); scale — a gun's size in the hand */
 const UPRIGHT = { g: [1.02, -0.96, 9.2], tip: [0.66, 0.28] };   // a hammer at the ready: haft in the fist low on the right, head up beside the view — not laid out flat ahead
 // (후회 is carried low, haft level and head ahead near the floor, as in its reference clips — too heavy to hold up)
-const HOLD = { horn: { ext: 0.3 }, fragment: { ext: 0.3 }, wrist: { ext: 0.55 }, daredevil: { ext: 0.55 }, baton: { ext: 0.6 }, penitence: { ext: 0.25 }, redeyes: { idle: UPRIGHT, ext: 0.25 }, regret: { ext: 0.2 }, lantern: { ext: 0.2 }, dream: { scale: 0.62 }, cherry: { scale: 0.8 }, cute: { ext: 0.6 }, wingbeat: { idle: UPRIGHT, ext: 0.3 } };   // (the pistol is the clerks' sidearm: never in a player's hand)
+const HOLD = { horn: { ext: 0.3 }, fragment: { ext: 0.3 }, wrist: { ext: 0.55 }, daredevil: { ext: 0.55 }, baton: { ext: 0.6 }, penitence: { ext: 0.25 }, redeyes: { idle: UPRIGHT, ext: 0.25 }, regret: { ext: 0.2 }, lantern: { ext: 0.2 }, logging: { ext: 0.2 }, christmas: { ext: 0.25 }, grinder: { ext: 0.3 }, harvest: { ext: 0.3 }, pleasure: { ext: 0.3 }, dream: { scale: 0.62 }, cherry: { scale: 0.8 }, cute: { ext: 0.6 }, wingbeat: { idle: UPRIGHT, ext: 0.3 } };   // (the pistol is the clerks' sidearm: never in a player's hand)
 const IDLE_S = { g: [0.95, -0.9, 8.8], tip: [-0.5, -0.32] };
 const down = (t0, t1, t2, t3) => [S(t0, [0.5, -0.3, 9.4], [0.38, 0.9]), S(t1, [0.32, -0.52, 10.6], [0.02, 0.14], "in"), S(t2, [0.25, -0.86, 10.8], [0.02, -0.5], "lin"), S(t3, [0.25, -0.84, 10.8], [0.02, -0.46])];
 const MOVES = {
@@ -128,7 +128,7 @@ export class FpRig {
     if (this.weapon) this.rig.remove(this.weapon);
     this.ms = MOVESETS[id] || MOVESETS.baton; this.gun = !!this.ms.ammo; const sc = HOLD[id]?.scale || (this.gun ? GUN_SCALE : SCALE);
     const wm = (this.wm = weaponModel(id)), w = (this.weapon = new THREE.Group()); w.add(wm); this.roll = 0; w.scale.setScalar(sc); this.rig.add(w); this.wid = id; this.roll = EDGE[id]?.rest || 0; wm.rotation.y = this.roll;
-    w.updateMatrixWorld(true); this.tipLen = new THREE.Box3().setFromObject(w).max.y / sc; this.fit(); this.two = id === "regret" || id === "lantern" || id === "daredevil";
+    w.updateMatrixWorld(true); this.tipLen = new THREE.Box3().setFromObject(w).max.y / sc; this.fit(); this.two = id === "regret" || id === "lantern" || id === "logging" || id === "daredevil";
     if (this.gun) { w.add(this.flash); this.flash.position.set(MUZZLE[0], MUZZLE[1] + 0.3, MUZZLE[2] + 0.6); } else this.flash.removeFromParent();
     const S = suitOf(e || {}); this.armR.material.color.set(S.coat); this.armL.material.color.set(S.coat); const skin = e?.look?.skin || "#f2ccb0"; this.handR.material.color.set(skin); this.handL.material.color.set(skin);
     this.sig = id + (e?.suit || "") + skin;
