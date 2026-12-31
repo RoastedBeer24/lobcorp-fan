@@ -23,7 +23,7 @@ function end() { if (!G) return; G.view.dispose(); G = null; input.active = fals
 async function deploy(seed = +q.get("seed") || (Math.random() * 1e9) | 0) {
   if (!deploy.ok) { show("<h2>장비 점검 중…</h2>", true); await ready; deploy.ok = true; }
   end(); const ev = [], sim = new Sim({ seed, humans: [{ id: "me" }], emit: (t, d) => ev.push([t, d]) }), me = sim.people[0]; window.__evs = ev;
-  G = { sim, me, ev, view: new View($("#c"), sim, me, opt), hud: new Hud(hudEl, sim, me), paused: false, acc: 0, creak: 12 }; window.__game = G; input.yaw = me.yaw = 0; input.pitch = 0; input.once = []; input.active = true; hudEl.hidden = false; menu.hidden = true; snd.ambience(1); if (!q.has("nolock")) input.lock();
+  const T0 = performance.now(); G = { sim, me, ev, view: new View($("#c"), sim, me, opt), hud: new Hud(hudEl, sim, me), paused: false, acc: 0, creak: 12 }; G.builtMs = performance.now() - T0; window.__game = G; input.yaw = me.yaw = 0; input.pitch = 0; input.once = []; input.active = true; hudEl.hidden = false; menu.hidden = true; snd.ambience(1); if (!q.has("nolock")) input.lock();
   G.hud.toast("물자를 찾아 승강기 옆 회수함에 싣는다", "", 7); G.hud.toast(`할당량 ₡${PAY.quota} · 침수까지 ${clock(FLOOD.from)}`, "", 7);
 }
 input.onLock = (on) => { if (!G || q.has("nolock")) return; G.paused = !on && !G.sim.over; if (on) menu.hidden = true; else if (!G.sim.over) pause(); };

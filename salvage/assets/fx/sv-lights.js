@@ -1,0 +1,5 @@
+import { ease, rgb } from "../../core/index.js";
+// Still pictures of light, one per frame: 0 the torch's pattern on a wall, 1 a soft glow, 2 a mote of dust.
+export const meta = { name: "Salvage lights", desc: "What the head torch throws, a soft glow, and a mote.", tags: ["salvage", "still"], size: [160, 160], origin: [80, 80], duration: 0.3, loop: false, fps: 10, bg: "none", options: { palette: ["#ffffff"], seed: 1 } };
+const g = (v) => { const h = Math.max(0, Math.min(255, Math.round(v * 255))); return rgb(h, h, h); };
+export function draw(p, t) { const f = Math.min(2, Math.floor(t * 10 + 0.01)); for (let y = -80; y < 80; y++) for (let x = -80; x < 80; x++) { const r = Math.hypot(x + 0.5, y + 0.5) / 79; if (f === 0) { const ring = 0.035 * Math.sin(r * 46) + 0.02 * Math.sin(Math.atan2(y, x) * 5 + r * 9), v = r < 0.3 ? 1 : r < 0.38 ? 1 - ((r - 0.3) / 0.08) * 0.24 : r < 0.8 ? 0.76 - (r - 0.38) * 0.55 : r < 1 ? 0.53 * (1 - (r - 0.8) / 0.2) : 0; p.px(x, y, g(v ? v + ring * (r > 0.1 ? 1 : 0) : 0)); } else if (r < 1) { const v = f === 1 ? Math.pow(1 - r, 2.2) : r < 0.55 ? 1 : ease.outQuad(1 - r); p.disc(x, y, 0.4, rgb(255, 255, 255), v); } } }

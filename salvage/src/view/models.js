@@ -1,12 +1,10 @@
 // How the crew and the things down here move: which Blockbench moves play, how strongly, and the few turns that depend on
 // the moment (where someone looks, a reel that spins). The shapes and the moves themselves are in models/*.bbmodel.
-import * as THREE from "three";
 import { Actor } from "./bb.js";
-import { label } from "./tex.js";
 const PI = Math.PI, lerp = (a, b, k) => a + (b - a) * k, near = (K, n, v, dt, s = 10) => (K[n] = lerp(K[n] ?? v, v, Math.min(1, dt * s)));
 
 export function agent(p) {
-  const A = new Actor("agent", { tint: p.color }), tg = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(p.name, { w: 256, h: 64, fg: p.color, font: 40 }), transparent: true, depthWrite: false, fog: false })); tg.position.y = 2.02; tg.scale.set(0.62, 0.155, 1); A.root.add(tg); A.tag = tg; A.k = {}; A.ph = p.n * 0.2; return A;
+  const A = new Actor("agent", { tint: p.color }); A.k = {}; A.ph = p.n * 0.2; return A;
 }
 export function poseAgent(A, p, t, dt, a) {   // a: { sp: ground speed, dir: forward 1 / back −1, lie: heading to lie along }
   const K = A.k, P = A.P, e = (n, v, s) => near(K, n, v, dt, s), down = p.state === "down" || p.state === "dead"; if (down && !K.fell) K.fell = t; if (!down) K.fell = 0;

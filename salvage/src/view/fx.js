@@ -2,6 +2,7 @@
 // assets/fx/sv-*.js; `node tools/fx.mjs` renders them.
 import * as THREE from "three";
 import DEF from "./fx.json";
+export const FXDEF = DEF;
 const base = {}, tex = (n) => (base[n] ||= Object.assign(new THREE.TextureLoader().load(`./assets/fx/${n}.png`), { magFilter: THREE.NearestFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.SRGBColorSpace }));
 export const FX_NAMES = Object.keys(DEF); FX_NAMES.forEach(tex);
 export class Fx {
