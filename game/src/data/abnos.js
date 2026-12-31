@@ -140,7 +140,7 @@ export const ABNOS = {
     art: "a swarm of glowing tiny fairies around one larger fairy queen: aquamarine skin, round belly, four thin arms, two pairs of insect wings, a tail; soft cyan glow",
     ego: {
       weapon: { id: "wingbeat", name: "날갯짓", risk: "ZAYIN", type: "RED", damage: [5, 7], speed: "보통", range: "짧음", kind: "둔기", cost: 15, stock: 5, req: {} },
-      suit: { id: "wingbeat", name: "날갯짓", risk: "ZAYIN", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.0, PALE: 2.0 }, cost: 20, stock: 5, req: {} },
+      suit: { id: "wingbeat", name: "날갯짓", risk: "ZAYIN", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.0, PALE: 2.0 }, cost: 10, stock: 5, req: {} },
       gift: { id: "wingbeat", name: "날갯짓", slot: "손", chance: 0.05, bonus: { rate: 2, work: 2 } },
     },
     flavor: { 0: ["작은 날갯짓 소리가 귓가를 간질인다."], 2: ["요정들이 알 수 없는 말로 킥킥거린다."], 4: ["요정 하나가 직원의 어깨에 내려앉았다."], 6: ["요정들이 당신을 유심히 바라본다."], 8: ["요정 여왕이 미소 짓는다."] },
@@ -242,8 +242,8 @@ export const ABNOS = {
       { obs: 2, text: "야수가 숨을 거둔 자리에서, 억압하던 직원이 네 발로 일어섰다." },
       { obs: 3, text: "저주를 풀어 줄 이는 오지 않는다. 다음 차례가 있을 뿐이다." }],
     ego: {
-      weapon: { id: "horn", name: "뿔", risk: "TETH", type: "RED", damage: [5, 9], speed: "보통", range: "보통", kind: "창", cost: 30, stock: 3, req: {} },
-      suit: { id: "horn", name: "뿔", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.5, PALE: 2.0 }, cost: 30, stock: 3, req: {} },
+      weapon: { id: "horn", name: "뿔", risk: "TETH", type: "RED", damage: [5, 9], speed: "빠름", range: "보통", kind: "창", cost: 20, stock: 3, req: {} },
+      suit: { id: "horn", name: "뿔", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.5, PALE: 2.0 }, cost: 20, stock: 3, req: {} },
       gift: { id: "horn", name: "뿔", slot: "모자", chance: 0.05, bonus: { fortitude: 2, prudence: 2 } },
     },
     flavor: { 0: ["수많은 눈이 한꺼번에 이쪽을 본다."], 2: ["야수가 낮게 운다."], 4: ["꽃잎 하나가 떨어진다."], 6: ["상처에서 김이 오른다."], 8: ["야수가 고개를 더 깊이 숙인다."] },
@@ -266,7 +266,7 @@ export const ABNOS = {
       { obs: 2, text: "작업을 마친 직원이 무심코 뒤를 돌아보았다. 목이 늘어나 있었다." },
       { obs: 3, text: "비명은 격리실 밖까지, 부서 전체에 닿았다." }],
     ego: {
-      weapon: { id: "wedge", name: "비명쐐기", risk: "HE", type: "WHITE", damage: [7, 14], speed: "느림", range: "김", kind: "석궁", cost: 35, stock: 2, req: { prudence: 2 }, special: "용기와 지혜가 모두 III 미만이면 공격할 때마다 50% 확률로 정신력 5를 잃는다. 화살은 대상을 꿰뚫는다." },
+      weapon: { id: "wedge", name: "비명쐐기", risk: "HE", type: "WHITE", damage: [7, 14], speed: "보통", range: "매우 김", kind: "석궁", cost: 35, stock: 2, req: { prudence: 2 }, special: "용기와 지혜가 모두 III 미만이면 공격할 때마다 50% 확률로 정신력 5를 잃는다. 화살은 대상을 꿰뚫는다." },
       suit: { id: "wedge", name: "비명쐐기", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 1.0, PALE: 2.0 }, cost: 25, stock: 2, req: {} },
     },
     flavor: { 0: ["…"], 2: ["머리카락 사이로 무언가 움직였다."], 4: ["벽을 긁는 소리가 난다."], 6: ["등 뒤가 서늘하다."], 8: ["돌아보지 마라."] },

@@ -30,8 +30,8 @@ export const WEAPONS = {
   // (the first TETH batch: original numbers, plain movesets — to be remade one by one as the user gives each its own kit)
   solitude:  { name: "외로움", risk: "TETH", type: "WHITE", dmg: [2, 3], speed: "매우 빠름", range: "김", kind: "권총", baseCd: 500, reach: 80, req: {} },
   expression: { name: "오늘의 표정", risk: "TETH", type: "BLACK", dmg: [2, 3], speed: "매우 빠름", range: "김", kind: "권총", baseCd: 500, reach: 80, req: {} },
-  wedge:     { name: "비명쐐기", risk: "HE", type: "WHITE", dmg: [7, 14], speed: "느림", range: "김", kind: "석궁", baseCd: 1500, reach: 130, req: { prudence: 2 } },
-  horn:      { name: "뿔", risk: "TETH", type: "RED", dmg: [5, 9], speed: "보통", range: "보통", kind: "창", baseCd: 1100, reach: 22, req: {} },
+  wedge:     { name: "비명쐐기", risk: "HE", type: "WHITE", dmg: [7, 14], speed: "보통", range: "매우 김", kind: "석궁", baseCd: 1100, reach: 150, req: { prudence: 2 } },
+  horn:      { name: "뿔", risk: "TETH", type: "RED", dmg: [5, 9], speed: "빠름", range: "보통", kind: "창", baseCd: 750, reach: 22, req: {} },
   wrist:     { name: "손목긋개", risk: "TETH", type: "WHITE", dmg: [2, 3], speed: "매우 빠름", range: "매우 짧음", kind: "단검", baseCd: 500, reach: 13, req: {} },
   daredevil: { name: "필사즉생", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };

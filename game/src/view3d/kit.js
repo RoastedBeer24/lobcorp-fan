@@ -270,6 +270,25 @@ export function employeeModel(m) {
     M.box("body", ap, -2.6, 8.6, F, 5.2, 4.6, 0.35).box("body", ap, -3.3, 8.6, F + 0.1, 6.6, 1.4, 0.3).box("body", colorMat("#3a9a86"), -2.2, 10.4, F + 0.35, 4.4, 0.5, 0.15).box("body", ap, -4.75, 14.2, -2.25, 9.5, 0.8, 4.5);
     M.box("armL", yl, -6.05, 11.4, -1.5, 2.6, 1.6, 3).box("armR", colorMat("#eeeef2"), 3.5, 9.4, -1.45, 2.5, 0.7, 2.9).box("armL", colorMat("#eeeef2"), -6, 9.4, -1.45, 2.5, 0.7, 2.9)
       .box("body", w, 2.4, 13.6, -2.6, 4.6, 3.6, 0.3, { r: [0, -20, 25] }).box("body", w, 3, 11.4, -2.6, 3.4, 2.6, 0.3, { r: [0, -20, -10] });
+  } else if (sid === "solitude") {   // a pale lavender jacket under an olive breastplate, blue trousers
+    const ol = colorMat("#7a8468", "plate", 0.06), od = colorMat("#5c644e", "flat", 0.05); collar();
+    M.box("body", ol, -3, 9.4, F, 6, 5.6, 0.45).box("body", od, -2.4, 12.6, F + 0.45, 4.8, 0.5, 0.15).box("body", od, -1.6, 10.2, F + 0.45, 3.2, 1.6, 0.15).box("body", ol, -3.9, 7.4, -2.25, 7.8, 2.2, 4.5).box("body", ol, 2.9, 13.6, -2.2, 1.9, 1.5, 4.4).box("body", ol, -4.8, 13.6, -2.2, 1.9, 1.5, 4.4);
+  } else if (sid === "horn") {   // black, a brown leather apron, the magenta flower at the breast
+    const lt = colorMat("#4a3424", "plate", 0.07), fl = mat("b_flower", { base: "#c8287c", emissive: true, amt: 0.05 }); collar(); tie();
+    M.box("body", lt, -3.2, 6.6, F, 6.4, 4.4, 0.4).box("body", lt, -3.9, 6.4, -2.25, 7.8, 1.6, 4.5).box("body", fl, -3, 11.6, F + 0.1, 2.2, 2.2, 0.5).box("body", fl, -2.6, 12, F + 0.6, 1.4, 1.4, 0.3).box("body", colorMat("#2a2a30"), 2.9, 13.4, -2.2, 2, 1.7, 4.4);
+  } else if (sid === "wedge") {   // dun cloth under a black vest, the arms bound in bandage
+    const bk = colorMat("#1c1c22", "plate", 0.06), bd = colorMat("#a89878", "wrap", 0.08); collar();
+    M.box("body", bk, -2.9, 8.6, F, 5.8, 6.4, 0.4).box("body", colorMat("#34343c"), -2.2, 11.4, F + 0.4, 4.4, 0.5, 0.15).box("body", bk, -3.8, 8.4, -2.3, 7.6, 1.4, 0.4);
+    for (const [g, x] of [["armL", -6.05], ["armR", 3.45]]) for (const y of [9.6, 11.2, 12.8]) M.box(g, bd, x, y, -1.5, 2.6, 0.7, 3);
+  } else if (sid === "expression") {   // dark red cloth patched with faces of skin: at the chest, the belly, the knees
+    const sk = colorMat("#eeb8a8", "flat", 0.04), dk = colorMat("#2a1014"), lip = colorMat("#b84a40"); collar();
+    const face = (g, x, y, w, h, z, sad) => { M.box(g, sk, x, y, z, w, h, 0.35).box(g, dk, x + w * 0.2, y + h * 0.6, z + 0.35, w * 0.16, h * 0.16, 0.1).box(g, dk, x + w * 0.64, y + h * 0.6, z + 0.35, w * 0.16, h * 0.16, 0.1).box(g, sad ? dk : lip, x + w * 0.28, y + h * 0.22, z + 0.35, w * 0.44, h * 0.14, 0.1); };
+    face("body", -2.8, 11.2, 3.6, 3.4, F, false); face("body", -0.6, 7.6, 3.4, 3, F, true); face("body", 1.2, 11.6, 2.2, 2.2, F, true);
+    face("legL", -3.3, 3.4, 2.6, 2.4, 1.55, true); face("legR", 0.7, 3.4, 2.6, 2.4, 1.55, false);
+  } else if (sid === "wrist") {   // an ochre coat scored with cuts, a red breastplate and red knees
+    const rd = colorMat("#c01818", "plate", 0.06), rdD = colorMat("#8a1010", "flat", 0.05), cut = colorMat("#a03020"); collar();
+    M.box("body", rd, -2.8, 9.6, F, 5.6, 5.4, 0.45).box("body", rdD, -2.2, 12.4, F + 0.45, 4.4, 0.5, 0.15).box("body", rd, -3.4, 7.4, F - 0.1, 6.8, 2.2, 0.5).box("body", rd, 2.9, 13.5, -2.2, 1.9, 1.6, 4.4).box("body", rd, -4.8, 13.5, -2.2, 1.9, 1.6, 4.4);
+    M.box("armR", cut, 5.95, 10.4, -0.9, 0.12, 0.3, 2.2, { r: [30, 0, 0] }).box("armR", cut, 5.95, 11.6, -0.6, 0.12, 0.3, 1.8, { r: [-30, 0, 0] }).box("legR", cut, 1.4, 1.6, 1.56, 1.6, 0.25, 0.1, { r: [0, 0, 30] });
   } else if (sid === "soda") {   // an orange jacket over a purple shirt, yellow boots
     const pu = colorMat("#6a2ac8", "cloth", 0.05), pk = mat("v_pink", { base: "#f0c8f0", emissive: true }); collar(); tie();
     M.box("body", pu, -2.4, 8, F, 4.8, 6.6, 0.3).box("body", pk, -1.6, 11.6, F + 0.3, 3.2, 0.6, 0.12).box("body", pk, -1.2, 10.4, F + 0.3, 2.4, 0.5, 0.12).box("body", pu, -3.8, 6.6, -2.2, 7.6, 1.6, 4.4).box("body", colorMat("#c8721c"), -4.7, 8, -2.25, 2.1, 6.6, 4.5).box("body", colorMat("#c8721c"), 2.6, 8, -2.25, 2.1, 6.6, 4.5);
@@ -329,6 +348,10 @@ export function employeeModel(m) {
   if (g.hat === "penitence") for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; M.box("head", mat(i % 2 ? "w_thorn" : "w_penwrap", { base: i % 2 ? "#541c18" : "#7c2a28" }), Math.cos(a) * 5.2 - 0.7, 22.7, Math.sin(a) * 4.8 - 0.7, 1.4, i % 2 ? 2.6 : 1.6, 1.4); }
   if (g.hat === "armor") M.box("head", mat(`flame${m.armorStage || 0}`, { base: ["#3a6ae8", "#7ac8f0", "#f09a29", "#e8574a"][Math.min(3, m.armorStage || 0)], emissive: true }), -1.2, 22.8, -1.2, 2.4, 3.4, 2.4);
   if (g.eye === "redeyes") M.box("head", dark, -4.6, 14.6, 5.2, 4, 3.2, 0.25).box("head", dark, 0.6, 14.6, 5.2, 4, 3.2, 0.25).box("head", colorMat("#8a8c9c", "flat", 0.02), -4.1, 15.1, 5.4, 3, 2.2, 0.15).box("head", colorMat("#8a8c9c", "flat", 0.02), 1.1, 15.1, 5.4, 3, 2.2, 0.15).box("head", dark, -0.8, 16.2, 5.2, 1.6, 0.6, 0.25).box("head", dark, -5.6, 16.4, -2, 0.3, 0.6, 7.4).box("head", dark, 5.3, 16.4, -2, 0.3, 0.6, 7.4);
+  if (g.eye === "solitude") { const st = mat("steel"), gl = colorMat("#d8dcec", "flat", 0.02); M.box("head", st, -4.6, 14.5, 5.2, 4, 3.2, 0.2).box("head", st, 0.6, 14.5, 5.2, 4, 3.2, 0.2).box("head", gl, -4.1, 15, 5.35, 3, 2.2, 0.15).box("head", gl, 1.1, 15, 5.35, 3, 2.2, 0.15).box("head", st, -0.6, 16.2, 5.2, 1.2, 0.5, 0.2); }
+  if (g.eye === "expression") { const sk = colorMat("#e8c8a8", "flat", 0.04); M.box("head", sk, -5.2, 12.2, 5.2, 10.4, 9.6, 0.5).box("head", dark, -3.6, 17, 5.7, 2, 1.8, 0.15).box("head", dark, 1.6, 17, 5.7, 2, 1.8, 0.15).box("head", dark, -2, 14, 5.7, 4, 0.7, 0.15); }
+  if (g.hat === "horn") { const hn = mat("b_horn", { base: "#8a8c70", amt: 0.06 }), fl = mat("b_flower", { base: "#c8287c", emissive: true, amt: 0.05 }); for (const sx of [-1, 1]) M.box("head", hn, sx * 3.6 - 0.7, 22, -0.7, 1.4, 2.8, 1.4, { r: [0, 0, sx * -24] }).box("head", hn, sx * 5.2 - 0.6, 24, -0.6, 1.2, 2.4, 1.2, { r: [0, 0, sx * -56] }).box("head", fl, sx * 6.4 - 0.8, 25.2, -0.8, 1.6, 1.6, 1.6); }
+  if (g.hand === "wrist") { const bd = colorMat("#d8a070", "wrap", 0.07); M.box("armL", bd, -6.15, 7.4, -1.55, 2.8, 2, 3.1).box("armL", mat("lampRed"), -6.2, 8.2, 0.4, 0.1, 0.4, 1); }
   if (g.mouth === "regret") M.box("head", dark, -5.65, 12.4, -5.15, 11.3, 2, 10.3).box("head", mat("steel"), -1.2, 12.5, 5.2, 2.4, 1.8, 0.3);
   if (g.mouth2 === "soda") for (const [x, y] of [[-2.4, 13.6], [-1.2, 13], [0, 13.6], [1.2, 13], [2.4, 13.6], [-1.8, 12.4], [0.6, 12.4]]) M.box("head", dark, x, y, 5, 0.5, 0.4, 0.2);
   if (g.hand === "wingbeat") M.box("armL", mat("w_wb_c", { base: "#5ce8e0", emissive: true }), -6.3, 7.9, -0.9, 0.5, 1.6, 1.6);
