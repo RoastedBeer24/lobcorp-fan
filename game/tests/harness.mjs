@@ -8,7 +8,7 @@ export async function openGame(browser, { url, viewport = { width: 1280, height:
   const ctx = await browser.newContext(device || { viewport });
   const page = await ctx.newPage();
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (e) => errors.push(e.message + " @ " + String(e.stack || "").split("\n").slice(1, 4).join(" | ").slice(0, 400)));
   // wait for the title screen instead of fixed sleeps
   const ready = () => page.waitForFunction(() => document.querySelector("#tNew") && window.__game?.scene?.keys?.facility?.ui, null, { timeout: 20000 });
   await page.goto(url); await ready();

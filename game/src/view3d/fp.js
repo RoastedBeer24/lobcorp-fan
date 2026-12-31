@@ -39,7 +39,8 @@ const S = (t, g, tip, e = "out") => ({ t, g, tip, e }), TAN = Math.tan((72 / 2) 
 /* per weapon: ext — the tip is carried this much further along hand→mark (a blade lands with its middle, and is seen
    along its length instead of end-on); scale — a gun's size in the hand */
 const UPRIGHT = { g: [1.02, -0.96, 9.2], tip: [0.66, 0.28] };   // a hammer at the ready: haft in the fist low on the right, head up beside the view — not laid out flat ahead
-const HOLD = { daredevil: { ext: 0.55 }, redeyes: { idle: UPRIGHT }, regret: { idle: UPRIGHT }, wingbeat: { idle: UPRIGHT } };   // (the pistol is the clerks' sidearm: never in a player's hand)
+// (후회 is carried low, haft level and head ahead near the floor, as in its reference clips — too heavy to hold up)
+const HOLD = { daredevil: { ext: 0.55 }, baton: { ext: 0.6 }, penitence: { ext: 0.25 }, redeyes: { idle: UPRIGHT, ext: 0.25 }, regret: { ext: 0.2 }, wingbeat: { idle: UPRIGHT, ext: 0.3 } };   // (the pistol is the clerks' sidearm: never in a player's hand)
 const IDLE_S = { g: [0.95, -0.9, 8.8], tip: [-0.5, -0.32] };
 const down = (t0, t1, t2, t3) => [S(t0, [0.5, -0.3, 9.4], [0.38, 0.9]), S(t1, [0.32, -0.52, 10.6], [0.02, 0.14], "in"), S(t2, [0.25, -0.86, 10.8], [0.02, -0.5], "lin"), S(t3, [0.25, -0.84, 10.8], [0.02, -0.46])];
 const MOVES = {
