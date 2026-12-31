@@ -82,6 +82,7 @@ export class Combat {
 
   die(reason) {
     if (this.state.dead) return;
+    this.state.captive = null; this.state.asleep = false;
     if (this.heartHeld?.who === "me") this.returnHeart("me", true);
     this.addCorpse(this.playerTarget()); this.tally("death", this.G.employee);
     if (this.guestMap?.size) { this.loseEgoOnDeath(this.G.employee); this.time.delayedCall(0, () => this.checkDeptWipe(this.G.employee.dept)); }   // solo: the day restarts anyway (retry restores it)

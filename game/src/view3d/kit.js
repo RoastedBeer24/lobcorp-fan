@@ -198,10 +198,10 @@ const W = {
   cherry(b, P) {
     const rib = mat("w_ch_rib", { base: "#3a1020", amt: 0.06 }), leaf = mat("w_ch_leaf", { base: "#c8204a", pat: "cloth", amt: 0.06 }), leafD = mat("w_ch_leafD", { base: "#8a1434", amt: 0.05 }), pk = mat("w_ch_pk", { base: "#f8a8c8", amt: 0.03 }), gem = mat("w_ch_gem", { base: "#3ad890", emissive: true });
     b.box(P, rib, -0.45, -2.4, -0.6, 0.9, 3, 1.2).box(P, gem, -0.6, -0.3, -0.5, 1.2, 1, 1);
-    for (let i = 0; i < 7; i++) { const a = 8 + i * 15, r = (a * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
-      b.box(P, rib, -0.2, c * 3.4 - 3.4, s * 3.4 - 0.25, 0.4, 6.8, 0.5, { r: [a, 0, 0] })
-        .box(P, i % 2 ? leafD : leaf, -0.14, c * 7.2 - 2.6, s * 7.2 - 1.15, 0.28, 5.2, 2.3, { r: [a, 0, 0] })
-        .box(P, pk, -0.2, c * 7.6 - 0.5, s * 7.6 - 0.5, 0.4, 1, 1, { r: [a + 45, 0, 0] }); }
+    for (let i = 0; i < 7; i++) { const a = -51 + i * 17, r = (a * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);   // spread flat toward the one who holds it
+      b.box(P, rib, s * 3.4 - 0.25, c * 3.4 - 3.4, -0.2, 0.5, 6.8, 0.4, { r: [0, 0, -a] })
+        .box(P, i % 2 ? leafD : leaf, s * 7.2 - 1.15, c * 7.2 - 2.6, -0.14, 2.3, 5.2, 0.28, { r: [0, 0, -a] })
+        .box(P, pk, s * 7.6 - 0.5, c * 7.6 - 0.5, -0.2, 1, 1, 0.4, { r: [0, 0, -a + 45] }); }
   },
   // 4번째 성냥불: a grey cannon casing clamped round a great matchstick, the burnt head forward, a red dial on the breech
   match(b, P) {

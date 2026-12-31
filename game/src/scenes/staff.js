@@ -76,6 +76,14 @@ export class Agent {
   }
   heal(hp, sp) { if (!this.alive) return; this.hp = Math.min(maxHp(this.m), this.hp + hp); if (!this.panic) this.sp = Math.min(maxSp(this.m), this.sp + sp); }
 
+  // whatever they were on their way to do is given up and released: a work ordered (the unit is free again), a body
+  // claimed or carried
+  dropErrand() {
+    const s = this.s;
+    if (this.state !== "work") for (const u of s.units || []) if (u.user === this) { u.user = null; u.workInfo = null; }
+    if (this.task?.kind === "corpse") { this.task.c.claimed = null; if (s.carrierOf?.(this)) s.dropCorpse(this); }
+    this.task = null; this.onArrive = null; this.wandering = false; this.chat = null;
+  }
   startPanic(forceType) {
     if (this.captive) { this.captive = null; this.task = null; }
     if (this.s.toolsOnPanic?.(this)) return;
@@ -144,7 +152,7 @@ export class Agent {
     }
     if (this.state === "work" && !this.isGuest && !this.panic) { this.actWork(time, dt); return; }
     const bomb = !this.panic && !this.captive && this.alive && !this.isGuest ? this.s.blastIn?.(this) : null;
-    if (bomb) { if (time > (this._bombT || 0)) { this._bombT = time + 600; this.wandering = false; this.runFrom(bomb); } }   /* the match is lit in this room: out, whatever I was doing */
+    if (bomb) { if (time > (this._bombT || 0)) { this._bombT = time + 600; if (this.state !== "work") { this.dropErrand(); this.state = "idle"; } this.runFrom(bomb); } }   /* the match is lit in this room: out, whatever I was doing */
     else if (this.panic) this.updatePanic(time, dt);
     else if (this.captive) { if (!this.path.length && time > (this._capT || 0)) { this._capT = time + 500; this.go(cherrySpot(this.captive)); } }   /* drawn to 벚꽃의 무덤: nothing else on their mind */
     else if (this.state === "idle" || (this.state === "move" && this.wandering)) this.think(time);

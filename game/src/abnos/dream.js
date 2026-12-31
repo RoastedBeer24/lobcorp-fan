@@ -5,7 +5,8 @@ export default {
   workDone(s, { u, who, me, e, result }) {
     if (result === "bad") s.lowerQliphoth(u, 1, "작업 결과 나쁨");
     if (rankIndex(eff(e).temperance) !== 0) return false;
-    s.time.delayedCall(250, () => { s.ui.log(`<b>${me ? "" : `${who.name} `}— 작업을 마치고 구름 위에서 잠들었다. 다시는 깨어나지 않는다.</b>`, "bad"); if (me) s.die("공허한 꿈속에서 깨어나지 못해"); else who.die(); });
+    const day = s.dayToken;
+    s.time.delayedCall(250, () => { if (s.dayToken !== day) return; s.ui.log(`<b>${me ? "" : `${who.name} `}— 작업을 마치고 구름 위에서 잠들었다. 다시는 깨어나지 않는다.</b>`, "bad"); if (me) s.die("공허한 꿈속에서 깨어나지 못해"); else who.die(); });
     return true;
   },
 };

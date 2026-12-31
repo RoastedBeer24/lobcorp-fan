@@ -65,12 +65,12 @@ export class Abnormalities {
   // ---- 벚꽃의 무덤's captives: o.captive (NPC) / state.captive (me) = the unit that draws them ----
   captiveOf(o) { return (o?.isPlayer ? this.state.captive : o?.captive) || null; }
   canBeCaptive(o, u) {
-    if (o.isPlayer) return !this.state.dead && !this.state.panic && !this.state.working && !this.riding && floorOf(this.player) === u.slot.floor && !this.state.captive;
-    return o.alive && !o.isGuest && !o.panic && !o.captive && o.state !== "work" && o.state !== "gone" && !this.carrierOf?.(o) && !(this.time.now < (o.heldUntil || 0));
+    if (o.isPlayer) return !this.state.dead && !this.state.panic && !this.state.asleep && !this.state.working && !this.riding && floorOf(this.player) === u.slot.floor && !this.state.captive;
+    return o.alive && !o.isGuest && !o.panic && !o.captive && !o.asleep && o.state !== "work" && o.state !== "gone" && !this.carrierOf?.(o) && !(this.time.now < (o.heldUntil || 0));
   }
   setCaptive(o, u) {
     if (o.isPlayer) { this.state.captive = u; this.state.capHits = 0; this.ui.closeModal?.(); this.ui.log(`<b>꽃이 보인다. 발이 저절로 움직인다 — 공격을 연타해 정신을 차려라.</b>`, "bad"); this.cue?.("charm"); }
-    else { o.captive = u; o.task = { kind: "captive" }; o.path = []; o.onArrive = null; o.wandering = false; o.chat = null; if (o.state !== "panic") o.state = "idle"; }
+    else { o.dropErrand?.(); o.captive = u; o.task = { kind: "captive" }; o.path = []; o.onArrive = null; o.wandering = false; o.chat = null; if (o.state !== "panic") o.state = "idle"; }
   }
   // wakes a captive: by a colleague's blow (by = their name), on their own (me: by = "self"), or let go by the tree (hurt = [min, max] WHITE)
   freeCaptive(o, by, hurt) {
@@ -132,7 +132,7 @@ export class Abnormalities {
     if (u.user && u.user !== "me") { if (u.user.state === "work") this.npcWorkInterrupted?.(u.user); }
     const br = new Breacher(this, u, u.data);
     u.breach = br; this.breachers.push(br); this.tally("breaches");
-    if (o.panicker) { br.forPanic = true; br.mark = o.panicker; }
+    if (o.panicker && floorOf(o.panicker) === u.slot.floor) { br.forPanic = true; br.mark = o.panicker; }   /* (on another floor: it is simply out, pecking whoever is here) */
     if (br.hidden) { this.ui.log(`${u.data.name_ko} 격리실이 비어 있다.`, "dim"); if (u.melt) this.clearMeltdown(u, false); this.ui.renderHud(); return; }   /* nothing announces it */
     this.hint("breach");
     for (const o of this.everyone()) if (floorOf(o) === u.slot.floor) this.remember(o, "breach", { abno: u.data.name_ko });
@@ -184,7 +184,7 @@ export class Abnormalities {
     return from[Math.floor(Math.random() * from.length)] || null;
   }
   onBombMark(br, o) { this.ui.log(o.isPlayer ? `<b>${br.name}이(가) 당신을 표적으로 삼았다.</b> 다가와 멈추면 5초 뒤 방 전체가 폭발한다.` : `${br.name}이(가) ${o.name} 직원을 표적으로 삼았다.`, "bad"); if (o.isPlayer) this.floatText("성냥의 표적", "#ff9a40"); }
-  bombMarkOn(o) { return this.breachers.some((b) => b.alive && b.mark === o); }
+  bombMarkOn(o) { return this.breachers.some((b) => b.alive && b.b?.bomb && b.mark === o); }
   onFuse(br) { this.ui.log(`<b>${br.name}이(가) 멈춰 섰다 — 곧 이 방 전체가 폭발한다. 방에서 나가거나 지금 쓰러뜨려라.</b>`, "bad"); this.sfx("panic", "sfx", 0.6); this.cue?.("fuse"); }
   // the bomber about to go off in the room this person is in
   blastIn(o) { return this.breachers.find((b) => b.alive && b.phase === "fuse" && this.sameArea(b, o)) || null; }
@@ -240,7 +240,7 @@ export class Abnormalities {
       for (let n = Math.max(1, Math.ceil((Math.hypot(b.vx, b.vy) * dt) / 4)), i = 0; i < n && b.left > 0; i++) {
         b.x += (b.vx * dt) / n; b.y += (b.vy * dt) / n;
         if (areaOf(b) !== b.area) { b.left = 0; break; }
-        const o = this.everyone().find((p) => p.alive && Math.hypot(p.x - b.x, p.y - b.y) < 8 && !this.asleep(p)); if (o) { b.left = 0; this.putToSleep(o); }
+        const o = this.everyone().find((p) => p.alive && !p.isGuest && Math.hypot(p.x - b.x, p.y - b.y) < 8 && !this.asleep(p)); if (o) { b.left = 0; this.putToSleep(o); }
       }
     }
     this.orbs = this.orbs.filter((b) => b.left > 0);
@@ -255,7 +255,7 @@ export class Abnormalities {
   putToSleep(o) {
     if (this.asleep(o) || this.captiveOf(o) || o.isPanicking?.()) return false;
     if (o.isPlayer) { if (this.state.dead || this.state.working) return false; this.state.asleep = true; this.state.capHits = 0; this.ui.closeModal?.(); this.ui.log("<b>빛을 삼켰다. 구름 위에서 잠이 든다 — 공격을 연타해 깨어나라.</b>", "bad"); }
-    else { if (o.state === "work" || o.isGuest) return false; o.asleep = true; o.path = []; o.onArrive = null; o.task = null; o.wandering = false; o.state = "idle"; if (this.visibleToMe(o)) this.ui.log(`${o.name} 직원이 잠들었다.`, "dim"); }
+    else { if (o.state === "work" || o.isGuest) return false; o.dropErrand?.(); o.asleep = true; o.path = []; o.onArrive = null; o.task = null; o.wandering = false; o.state = "idle"; if (this.visibleToMe(o)) this.ui.log(`${o.name} 직원이 잠들었다.`, "dim"); }
     this.playFx("calm", o.x, o.y); return true;
   }
   wake(o, by, panic = false) {
@@ -376,13 +376,13 @@ export class Abnormalities {
     const T = this.toolOf(u), h = u.tool; if (!T || !h || h.who !== who) return;
     u.tool = null; if (u.vis) u.vis.out = false; this.caseCycle(u, true);
     const dead = T.take?.(this, u, who, this.toolE(who), h, why);
-    this.statsChanged(who); this.toolClampSp(who);
+    this.statsChanged(who); this.toolClampSp(who); { const e = this.toolE(who), mx = maxHp(e); if (who === "me") e.hp = Math.min(e.hp, mx); else who.hp = Math.min(who.hp, mx); }
     if (!dead && why !== "death") this.ui.log(`${who === "me" ? "" : `${who.name} `}${u.data.name_ko}을(를) ${T.kind === "equip" ? "반납했다" : "멈췄다"}.`, "dim");
     this.ui.renderHud(); return !!dead;
   }
   toolsTick(time, delta) {
     for (const u of this.units) { const h = u.tool; if (!h) continue; const T = this.toolOf(u);
-      if (h.who === "me" ? this.state.dead : !h.who.alive) { this.toolReturn(u, h.who, "death"); continue; }
+      if (h.who === "me" ? this.state.dead : !h.who.alive || h.who.state === "gone") { this.toolReturn(u, h.who, "death"); continue; }
       T.tick?.(this, u, h, time, delta); }
   }
   // someone lost their mind: a tool may have something to say about it (true: it killed them — no panic follows)

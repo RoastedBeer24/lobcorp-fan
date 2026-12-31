@@ -90,6 +90,8 @@ export default class FacilityScene extends Phaser.Scene {
     const e = this.G.employee;
     this.dayBegunAt = this.time.now;
     e.effects = (e.effects || []).filter((fx) => !fx.day);   // day-long effects end
+    for (const m of Object.values(this.G.guests || {})) if (m?.effects) m.effects = m.effects.filter((fx) => !fx.day);   // (a guest's too: 살갗 예언)
+    this.orbs = [];
     this.clearDayBoosts();   // 오래전의 믿음과 약속 boosts last one day
     e.hp = maxHp(e); e.sp = maxSp(e);
     this.G.pendingGains = {};

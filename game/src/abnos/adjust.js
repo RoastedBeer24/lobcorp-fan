@@ -1,4 +1,4 @@
-// 행동교정 (O-09-96, worn): 정의 +15, 지혜 −10 while worn. Taken off within 30 s: panic, then death. A panic while
+// 행동교정 (O-09-96, worn): 정의 +15, 지혜 −10 while worn. Taken off within 30 s: death (the original: a panic, then death — one step here). A panic while
 // it is worn: death at once.
 import { maxSp } from "../game/rules.js";
 const clean = (e) => (e.effects || []).filter((f) => f.src !== "adjust");

@@ -140,6 +140,7 @@ export const clientMethods = {
     }
     // breaching abnormalities
     const seen = new Set();
+    this.orbs = (d.orbs || []).map(([x, y]) => ({ x, y }));
     for (const b of d.brs || []) {
       seen.add(b.i);
       let p = this.brPuppets.get(b.i);

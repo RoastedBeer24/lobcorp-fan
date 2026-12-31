@@ -26,7 +26,7 @@ export class ClerkAgent extends Agent {
   get busy() { return this.state === "panic" || this.state === "dead"; }
   gun() { return this.m.gunUp ? CLERK_GUN.up : CLERK_GUN.base; }
   update(time, dt) {
-    if (this.alive && !this.panic && !this.captive && this.state !== "gone" && !this.sidestep) this.combat(time);
+    if (this.alive && !this.panic && !this.captive && !this.asleep && this.state !== "gone" && !this.sidestep) this.combat(time);
     super.update(time, dt);
   }
   // a breaching abnormality in sight on this floor: keep 40~85 px away, shoot, reload when empty

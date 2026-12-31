@@ -389,7 +389,7 @@ export default class UI {
         <span class="small9 dim">보유 ${have}/${cfg.stock}</span>
         <button class="btn small" data-act="extract" data-kind="${kind}" ${can ? "" : "disabled"}>${locked ? `관찰 레벨 ${["", "I", "II", "III", "IV"][need]} 필요` : full ? "최대 보유" : `추출 (PE ${cfg.cost})`}</button></div>`;
     };
-    const g = e.gift, gd = GIFT_DEFS[g.id];
+    const g = e.gift || null, gd = g ? GIFT_DEFS[g.id] : null;   /* (some have no gift: 벽을 보는 여인) */
     const giftDesc = gd ? (gd.stages ? gd.stages.map((x) => x.name).join(" → ") : [...Object.entries(gd.stats || {}).map(([k, v]) => `${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}`), ...Object.entries(gd.sub || {}).map(([k, v]) => `${{ rate: "성공률", work: "작업 속도", atk: "공격 속도", move: "이동 속도" }[k]} +${v}`), ...(gd.set ? [`같은 환상체 방어구와 함께: ${[...Object.entries(gd.set.stats || {}).map(([k, v]) => `${STATS.find((x) => x.id === k).ko} ${v > 0 ? "+" : ""}${v}`), ...Object.entries(gd.set.sub || {}).map(([k, v]) => `${{ rate: "성공률", work: "작업 속도", atk: "공격 속도", move: "이동 속도" }[k]} +${v}`)].join(", ")}`] : [])].join(", ")) : "";
     const wImg = e.weapon ? weaponImg(e.weapon.id) : "";
     this.open(`<h2>E.G.O 추출</h2>${this.abnoHead(u)}
@@ -397,7 +397,7 @@ export default class UI {
       <div class="egoGrid">
         ${e.weapon ? card("weapon", wImg, `E.G.O Weapon · ${e.weapon.name}`, `${dmg(e.weapon.type)} ${e.weapon.damage.join("~")} · ${e.weapon.speed} · ${e.weapon.range}${e.weapon.special ? `<br>${e.weapon.special}` : ""}`, e.weapon) : '<div class="egoCard"><b>E.G.O Weapon</b><span class="small9 dim">이 환상체에게서는 무기를 추출할 수 없습니다.</span></div>'}
         ${card("suit", this.s.lookURL(e.suit.id), `E.G.O Suit · ${e.suit.name}`, `${Object.entries(e.suit.resist).map(([k, v]) => `${dmg(k)} ${v}`).join(" ")}${e.suit.special ? `<br>${e.suit.special}` : ""}`, e.suit)}
-        <div class="egoCard">${GIFT_ICON[g.id] || globalThis.__icon ? `<img src="${giftImg(g.id)}" alt="" style="image-rendering:pixelated">` : ""}<b>E.G.O GIFT · ${g.name}</b><span class="small9">${SLOT_KO[gd?.slot] || g.slot} · ${giftDesc}</span><span class="small9 dim">${g.chance ? `추출 불가 — 관찰 레벨 ${["", "I", "II", "III", "IV"][D.gift_unlock ?? 1]} 이상에서 작업을 마칠 때 ${g.chance * 100}% 확률로 획득` : g.note || ""}</span></div>
+        ${!g ? "" : `<div class="egoCard">${GIFT_ICON[g.id] || globalThis.__icon ? `<img src="${giftImg(g.id)}" alt="" style="image-rendering:pixelated">` : ""}<b>E.G.O GIFT · ${g.name}</b><span class="small9">${SLOT_KO[gd?.slot] || g.slot} · ${giftDesc}</span><span class="small9 dim">${g.chance ? `추출 불가 — 관찰 레벨 ${["", "I", "II", "III", "IV"][D.gift_unlock ?? 1]} 이상에서 작업을 마칠 때 ${g.chance * 100}% 확률로 획득` : g.note || ""}</span></div>`}
       </div>
       <div class="row" style="margin-top:8px"><button class="btn small" data-act="equipOpen">장비 관리</button><span class="sp"></span><button class="btn small" data-act="console">뒤로</button></div>`, { wide: true });
   }

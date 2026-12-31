@@ -107,6 +107,7 @@ export const hostMethods = {
     (this.awayGuests ||= new Map()).set(ga.m.id, { day: this.G.day, started: this.dayToken, x: ga.x, y: ga.y, hp: ga.hp, sp: ga.sp, dead: !ga.alive, panic: ga.panic?.type || null });
     for (const u of this.units) if (u.user === ga && !ga.gjob) { u.user = null; u.workInfo = null; }   // left while walking in
     if (this.heartHeld?.who === ga) this.returnHeart(ga, true);
+    for (const u of this.units) if (u.tool?.who === ga) this.toolReturn(u, ga, "death");   // a tool they wore or ran goes back (nothing is charged for leaving)
     ga.destroy();
     if (!silent) this.ui.log(`${ga.name} 직원이 나갔다.`, "dim");
     this._rosterSig = null;
@@ -232,7 +233,7 @@ export const hostMethods = {
       const e = this.G.employee, b = this.player.body;
       return { i: "h", x: r1(this.player.x), y: r1(this.player.y), f: this.facing, st: this.state.dead ? "dead" : this.state.panic ? "panic" : "normal",
         mv: this.state.working === "entering" || Math.abs(b.velocity.x) + Math.abs(b.velocity.y) > 1, sw: this.swingN || 0,
-        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, cp: this.state.captive ? 1 : 0, sl: this.state.asleep ? 1 : 0, wk: this.state.working === true, rn: !!this._running, rs: this._cs?.res || 0 };
+        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, bm: this.bombMarkOn(this.playerTarget()) ? 1 : 0, cp: this.state.captive ? 1 : 0, sl: this.state.asleep ? 1 : 0, wk: this.state.working === true, rn: !!this._running, rs: this._cs?.res || 0 };
     }
     return { i: o.isGuest ? `g${o.m.id}` : `n${o.id}`, x: r1(o.x), y: r1(o.y), f: o.facing, st: o.state === "dead" ? "dead" : o.panic ? "panic" : "normal",
       mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null, cp: o.captive ? 1 : 0, sl: o.asleep ? 1 : 0, bm: this.bombMarkOn(o) ? 1 : 0, rs: o._cs?.res || 0, dr: o.drawn ? 1 : 0,
@@ -241,14 +242,14 @@ export const hostMethods = {
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, an: b.data.id, ag: b.angry ? 1 : 0, hd: b.hidden ? 1 : 0, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, tr: b.tremor || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : b.phase === "fuse" ? b.threat().box : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.phase === "fuse" ? b.fuseT : b.b.attack?.windup, dir: b.lunge?.dir || null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, an: b.data.id, ag: b.angry ? 1 : 0, hd: b.hidden ? 1 : 0, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, tr: b.tremor || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : b.phase === "fuse" || b.phase === "snap" ? b.threat().box : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.phase === "fuse" ? b.fuseT : b.phase === "snap" ? b.b.trap.wind : b.b.attack?.windup, dir: b.lunge?.dir || null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;
     for (const [peer, ga] of this.guestMap) {
       if (rosterChanged) this.net.send(peer, { t: "roster", list: roster });
       const ents = snaps.filter(([o]) => o !== ga).map(([, s]) => s);
-      this.net.send(peer, { t: "snap", ents, brs, you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
+      this.net.send(peer, { t: "snap", ents, brs, orbs: (this.orbs || []).map((o) => [r1(o.x), r1(o.y)]), you: { x: r1(ga.x), y: r1(ga.y), ctl: ga.hostDriven() ? "host" : "me", mv: ga.path.length > 0,
         st: ga.state === "dead" ? "dead" : ga.panic ? "panic" : "normal", pn: ga.panic?.type || null, hp: r1(ga.hp), sp: r1(ga.sp), rs: ga._cs?.res || 0, sh: ga._cs?.shield || 0, bl: ga.bleed || 0, sk: ga.sink || 0, tr: ga.tremor || 0,
         working: ga.entering ? "entering" : ga.state === "work", unit: this.units.findIndex((u) => u.user === ga), carry: !!this.carrierOf(ga) } });
     }

@@ -481,11 +481,15 @@ function fragment(loose = false) {
   ball(M, "body", bk, 0, 22, 0, 8.2);
   const heart = (p, m, x, y, z, s) => M.box(p, m, x - 1.7 * s, y + 0.5 * s, z, 1.6 * s, 1.6 * s, 0.5).box(p, m, x + 0.1 * s, y + 0.5 * s, z, 1.6 * s, 1.6 * s, 0.5).box(p, m, x - 1.7 * s, y - 0.6 * s, z, 3.4 * s, 1.3 * s, 0.5).box(p, m, x - 1 * s, y - 1.6 * s, z, 2 * s, 1.1 * s, 0.5).box(p, m, x - 0.4 * s, y - 2.3 * s, z, 0.8 * s, 0.8 * s, 0.5);
   heart("body", H[0], -3.6, 25.6, 8.3, 1); heart("body", H[1], 2.6, 22.2, 8.3, 1.6); heart("body", H[2], -2.6, 18.8, 8.3, 1.2);
+  // (the same marks on its flanks and back, so that it reads as what it is from any side)
+  const side = (m, sx, y, z, s) => M.box("body", m, sx * 8.3 - 0.25, y + 0.5 * s, z - 1.7 * s, 0.5, 1.6 * s, 1.6 * s).box("body", m, sx * 8.3 - 0.25, y + 0.5 * s, z + 0.1 * s, 0.5, 1.6 * s, 1.6 * s).box("body", m, sx * 8.3 - 0.25, y - 0.6 * s, z - 1.7 * s, 0.5, 1.3 * s, 3.4 * s).box("body", m, sx * 8.3 - 0.25, y - 1.6 * s, z - 1 * s, 0.5, 1.1 * s, 2 * s).box("body", m, sx * 8.3 - 0.25, y - 2.3 * s, z - 0.4 * s, 0.5, 0.8 * s, 0.8 * s);
+  side(H[2], -1, 23.6, 1, 1.4); side(H[0], -1, 19, -3, 0.9); side(H[0], 1, 23, -1, 1.3); side(H[1], 1, 18.6, 2.6, 1); heart("body", H[2], 1.4, 22.6, -8.8, 1.4);
   M.box("top", bkD, -0.4, 29.6, -0.4, 0.8, 4.4, 0.8);
   if (!loose) heart("top", H[1], 0.2, 37, -0.25, 1.5);
   else {   // the mouth: a ragged star of red with pale eyes crowded in it
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, L = i % 2 ? 4.4 : 6.6; M.box("top", i % 3 ? H[1] : hot, Math.cos(a) * L * 0.5 - 1.2, 36.4 + Math.sin(a) * L * 0.42 - 1, -0.5, 2.4, 2, 1, { r: [0, 0, (a * 180) / Math.PI] }).box("top", hot, Math.cos(a) * L - 0.6, 36.4 + Math.sin(a) * L * 0.7 - 0.6, -0.4, 1.2, 1.2, 0.8, { r: [0, 0, 45] }); }
-    M.box("top", H[0], -3.6, 34.4, -0.6, 7.2, 4, 1.2);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, L = i % 2 ? 4.4 : 6.6; M.box("top", i % 3 ? H[1] : hot, Math.cos(a) * L * 0.5 - 1.2, 36.4 + Math.sin(a) * L * 0.42 - 1, -0.5, 2.4, 2, 1, { r: [0, 0, (a * 180) / Math.PI] }).box("top", hot, Math.cos(a) * L - 0.6, 36.4 + Math.sin(a) * L * 0.7 - 0.6, -0.4, 1.2, 1.2, 0.8, { r: [0, 0, 45] });
+      M.box("top", i % 3 ? H[1] : hot, -0.5, 36.4 + Math.sin(a) * L * 0.42 - 1, Math.cos(a) * L * 0.5 - 1.2, 1, 2, 2.4, { r: [-(a * 180) / Math.PI, 0, 0] }).box("top", hot, -0.4, 36.4 + Math.sin(a) * L * 0.7 - 0.6, Math.cos(a) * L - 0.6, 0.8, 1.2, 1.2, { r: [45, 0, 0] }); }   /* the star again, crossed: a mouth from every side */
+    M.box("top", H[0], -3.6, 34.4, -0.6, 7.2, 4, 1.2); M.box("top", H[0], -0.6, 34.4, -3.6, 1.2, 4, 7.2);
     for (const [x, y] of [[-2.6, 36.6], [-0.6, 35.2], [1.4, 36.8], [2.8, 35.4], [-1.4, 37.6]]) M.box("top", wh, x, y, 0.6, 1.3, 1.1, 0.2).box("top", dk, x + 0.45, y + 0.3, 0.75, 0.45, 0.5, 0.1);
   }
   return M.build();
