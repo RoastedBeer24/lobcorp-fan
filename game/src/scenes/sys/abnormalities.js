@@ -36,7 +36,15 @@ export class Abnormalities {
       if (u.user === who) u.user = null;
       return true;
     };
-    const ctx = { u, who, e, me, workId, kill };
+    // put out of the unit without dying (늙은 여인's solitude): the work does not happen, the unit rests
+    const abort = (why) => {
+      u.cd = this.time.now + (u.data.work_cooldown_ms || 10000); this.ui.log(`<b>${name}${why}</b>`, "bad");
+      if (me) { this.state.working = false; this.state.unit = null; this.player.body.enable = true; this.player.body.reset(u.slot.out.x, u.slot.out.y); this.workAct?.hide?.(); }
+      else { who.state = "idle"; who.task = null; who.x = u.slot.out.x; who.y = u.slot.out.y; }
+      if (u.user === who) u.user = null; u.workInfo = null;
+      return true;
+    };
+    const ctx = { u, who, e, me, workId, kill, abort };
     for (const b of allBehaviors()) if (b.anyEnter?.(this, ctx)) return true;
     return !!behaviorOf(u.data)?.enter?.(this, ctx);
   }
@@ -45,6 +53,13 @@ export class Abnormalities {
     const me = who === "me", ctx = { u, who, me, e: me ? this.G.employee : who.m, workId, result, lines, pe };
     for (const b of allBehaviors()) if (b.anyWorkDone?.(this, ctx)) return true;
     return !!behaviorOf(u.data)?.workDone?.(this, ctx);
+  }
+  // every frame, for each contained abnormality that has something to do between works
+  tickAbnos(time, delta) { for (const u of this.units) { const b = u.data && !u.breach ? behaviorOf(u.data) : null; if (b?.tick) b.tick(this, u, time, delta); } }
+  // 늙은 여인's solitude on an employee: 30 s unable to act, 4–6 WHITE every 6 s
+  seizeWithSolitude(who, me) {
+    const until = this.time.now + 30000; if (me) this.state.heldUntil = until; else who.heldUntil = until;
+    for (let i = 1; i <= 5; i++) this.time.delayedCall(i * 6000, () => { const o = me ? this.playerTarget() : who; if (me ? this.state.dead : !who.alive) return; this.hitEmployee(o, "WHITE", 4 + Math.floor(Math.random() * 3), "TETH", false); });
   }
   addCocoon() { /* counted on the unit (u.cocoons); the 3D model shows the cocoons */ }
   lowerQliphoth(u, n, why) {

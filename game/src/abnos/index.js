@@ -7,7 +7,10 @@
 //   workerPanic(s, u)        the worker panicked mid-work
 //   npcRules(s, e, u, banned) add works an NPC must never pick to `banned`; return false to keep NPCs out entirely
 //   anyNpcRules(s, e, u, banned, ag) same, for every unit (ag: the NPC, when known)
-// ctx: { u, who, e (employee data), me, workId, result, pe, lines, kill }
+//   rateMod(s, u, e, workId) added to this unit's success rate (a fraction) · hurtMul(s, u) × the hurt of a failed box
+//   peBox(s, u, who)         a PE-box was made on this unit · tick(s, u, time, delta) every frame (host / single)
+// ctx: { u, who, e (employee data), me, workId, result, pe, lines, kill, abort }  (abort(why): put out without dying)
+// What the view needs of a unit's state lives in u.vis (sent to guests as it is).
 import spider from "./spider.js";
 import murderer from "./murderer.js";
 import armor from "./armor.js";
@@ -15,7 +18,12 @@ import radio from "./radio.js";
 import fairy from "./fairy.js";
 import soda from "./soda.js";
 import faith from "./faith.js";
+import shy from "./shy.js";
+import beast from "./beast.js";
+import bath from "./bath.js";
+import wall from "./wall.js";
+import oldlady from "./oldlady.js";
 
-export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith };
+export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith, shy, beast, bath, wall, oldlady };
 export const behaviorOf = (D) => (D?.special ? BEHAVIORS[D.special] : null);
 export const allBehaviors = () => Object.values(BEHAVIORS);

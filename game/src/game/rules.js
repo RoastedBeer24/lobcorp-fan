@@ -27,6 +27,12 @@ export const WEAPONS = {
   wingbeat:  { name: "날갯짓", risk: "ZAYIN", type: "RED", dmg: [5, 7], speed: "보통", range: "짧음", kind: "둔기", baseCd: 900, reach: 16, req: {} },
   soda:      { name: "소다", risk: "ZAYIN", type: "RED", dmg: [1, 2], speed: "빠름", range: "김", kind: "권총", baseCd: 600, reach: 80, req: {} },
   pistol:    { name: "권총", risk: "ZAYIN", type: "RED", dmg: [2, 3], speed: "보통", range: "김", kind: "권총", baseCd: 900, reach: 90, req: {}, clerkOnly: true },
+  // (the first TETH batch: original numbers, plain movesets — to be remade one by one as the user gives each its own kit)
+  solitude:  { name: "외로움", risk: "TETH", type: "WHITE", dmg: [2, 3], speed: "매우 빠름", range: "김", kind: "권총", baseCd: 500, reach: 80, req: {} },
+  expression: { name: "오늘의 표정", risk: "TETH", type: "BLACK", dmg: [2, 3], speed: "매우 빠름", range: "김", kind: "권총", baseCd: 500, reach: 80, req: {} },
+  wedge:     { name: "비명쐐기", risk: "HE", type: "WHITE", dmg: [7, 14], speed: "느림", range: "김", kind: "석궁", baseCd: 1500, reach: 130, req: { prudence: 2 } },
+  horn:      { name: "뿔", risk: "TETH", type: "RED", dmg: [5, 9], speed: "보통", range: "보통", kind: "창", baseCd: 1100, reach: 22, req: {} },
+  wrist:     { name: "손목긋개", risk: "TETH", type: "WHITE", dmg: [2, 3], speed: "매우 빠름", range: "매우 짧음", kind: "단검", baseCd: 500, reach: 13, req: {} },
   daredevil: { name: "필사즉생", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 // combat moves (fan design): a combo of basic attacks, a heavy attack (Alt + attack), a skill (Alt + right button).
@@ -66,6 +72,13 @@ export const MOVESETS = {
   soda:      { combo: [{ anim: "shot" }], skill: { id: "can", name: "뚜껑 따인 음료수", sp: 0, cd: 12000, heal: [6, 6], share: { n: 2, range: 48, sp: 3 } }, ammo: { mag: 8, reload: 1400, casing: false }, trail: 0xe090ff,
                onHit: { sink: { chance: 0.25, n: 2 } } },   // 뚜껑 따인 음료수: a full magazine becomes the drink (HP, SP; half the SP to the two nearest colleagues)
   pistol:    { combo: [{ anim: "shot" }], ammo: { mag: 6, reload: 2500 }, trail: 0xffe08a },
+  solitude:  { combo: [{ anim: "shot" }], ammo: { mag: 10, reload: 1500 }, trail: 0xe8e6f0 },
+  expression: { combo: [{ anim: "shot" }], ammo: { mag: 10, reload: 1500 }, trail: 0xa070d0 },
+  wedge:     { combo: [{ anim: "shot" }], ammo: { mag: 1, reload: 1100, casing: false }, trail: 0xf4f1e8, pierce: true, selfSp: { below: 2, chance: 0.5, sp: 5 } },   // a bolt at a time; it goes through what it hits
+  horn:      { combo: [{ anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "sweepR", ms: 460, gap: 1.3, mul: 1.3, side: 14, fin: true }],
+               heavy: { anim: "thrust", wind: 550, mul: 2, reach: 1.5, side: 6, cd: 3200 }, trail: 0xd8c0a0 },
+  wrist:     { combo: [{ anim: "diagR", ms: 240, gap: 0.8 }, { anim: "diagL", ms: 240, gap: 0.8 }, { anim: "thrust", ms: 260, gap: 1.2, mul: 1.3, side: 5, fin: true }],
+               heavy: { anim: "diagR", wind: 300, mul: 2, reach: 1.1, cd: 2400 }, trail: 0xf0d8d8 },
 };
 // A weapon's own resource (fan design, after the user's brief): gained on landed hits (+1, finisher / heavy +2), it
 // strengthens the weapon in stages and is spent whole by the weapon's skill. Built for long fights: about 8 s of
@@ -91,6 +104,11 @@ export const TREMOR = { max: 20, idle: 8000, decay: 1000, per: 2, stagger: 8, fr
 export const SINK = { max: 20, tick: 1000, per: 4 };
 export const SUITS = {
   standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
+  solitude:  { name: "외로움", risk: "TETH", resist: { RED: 1.5, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, req: {} },
+  horn:      { name: "뿔", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.5, PALE: 2.0 }, req: {} },
+  wedge:     { name: "비명쐐기", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 1.0, PALE: 2.0 }, req: {} },
+  expression: { name: "오늘의 표정", risk: "TETH", resist: { RED: 0.7, WHITE: 0.6, BLACK: 1.5, PALE: 2.0 }, req: { fortitude: 2 } },
+  wrist:     { name: "손목긋개", risk: "TETH", resist: { RED: 1.0, WHITE: 0.6, BLACK: 1.2, PALE: 2.0 }, req: {} },
   penitence: { name: "참회", risk: "ZAYIN", resist: { RED: 0.9, WHITE: 0.8, BLACK: 0.9, PALE: 2.0 }, req: {},
                special: "RED·BLACK 피해를 받을 때 5% 확률로 정신력 10 회복", perk: { onHurt: { types: ["RED", "BLACK"], chance: 0.05, sp: 10 } } },
   redeyes:   { name: "적안", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, req: { fortitude: 2 },

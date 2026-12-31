@@ -159,6 +159,41 @@ const W = {
       .box(P, pk, 0.75, 2.8, 0.2, 0.1, 0.6, 2.4).box(P, pk, -0.85, 2.8, 0.8, 0.1, 0.6, 2).box(P, pk, 0.75, 3.3, 3, 0.1, 0.35, 1.6).box(P, pk, -0.85, 3.3, 3.2, 0.1, 0.35, 1.4).box(P, bk, -0.3, 4.4, 4.6, 0.6, 0.4, 0.6).box(P, mat("lampRed"), -0.15, 4.4, -1.2, 0.3, 0.12, 0.5);
     for (const y of [-1, -0.2, 0.6]) b.box(P, mg, 0.6, y, -0.5, 0.06, 0.28, 1.2).box(P, mg, -0.66, y, -0.5, 0.06, 0.28, 1.2);
   },
+  // 외로움: a long-barrelled grey revolver, its grip wrapped in dark blue fur
+  solitude(b, P) {
+    const g = mat("w_sol_g", { base: "#6c6a70", amt: 0.06 }), gd = mat("w_sol_d", { base: "#4a484e", amt: 0.06 }), fur = mat("w_sol_f", { base: "#28303e", pat: "wrap", amt: 0.1 });
+    b.box(P, fur, -0.65, -2.2, -1.3, 1.3, 4.4, 2.2, { r: [14, 0, 0] }).box(P, g, -0.7, 2, -1.6, 1.4, 2.2, 3.4).box(P, gd, -0.85, 2.2, -0.4, 1.7, 1.8, 1.8).box(P, g, -0.4, 3, 1.6, 0.8, 0.9, 7.6).box(P, gd, -0.3, 2.4, 1.6, 0.6, 0.5, 5).box(P, gd, -0.2, 3.9, 8.4, 0.4, 0.4, 0.5).box(P, gd, -0.3, 4.1, -1.9, 0.6, 0.7, 0.9).box(P, gd, -0.25, 0.9, 0.7, 0.5, 1.2, 1.3);
+    for (const y of [2.5, 3.1, 3.7]) b.box(P, gd, 0.85, y - 0.1, -0.2, 0.06, 0.2, 1.4).box(P, gd, -0.91, y - 0.1, -0.2, 0.06, 0.2, 1.4);
+  },
+  // 오늘의 표정: a pistol sewn from patches of skin — a mouth on its side — on a brown grip with a dark foot
+  expression(b, P) {
+    const sk = mat("w_exp_s", { base: "#eeb0a8", amt: 0.06 }), skD = mat("w_exp_d", { base: "#c88080", amt: 0.06 }), br = mat("w_exp_b", { base: "#7a3a30", pat: "wrap", amt: 0.08 }), ft = mat("w_exp_f", { base: "#3a3a42", amt: 0.05 }), dk = mat("dark"), lip = mat("w_exp_l", { base: "#b84a40" });
+    b.box(P, br, -0.6, -1.2, -1, 1.2, 3.6, 2, { r: [12, 0, 0] }).box(P, ft, -0.8, -2.6, -1.5, 1.6, 1.5, 2.6).box(P, sk, -0.8, 2.2, -1.4, 1.6, 2.4, 3.2).box(P, skD, -0.75, 2.4, 1.8, 1.5, 2.2, 2.2).box(P, sk, -0.8, 2.2, 4, 1.6, 2.4, 2.4).box(P, dk, -0.3, 3, 6.3, 0.6, 0.8, 0.2).box(P, br, -0.25, 0.9, 0.9, 0.5, 1.2, 1.3);
+    for (const sd of [0.81, -0.87]) { b.box(P, lip, sd, 2.7, 1.6, 0.06, 0.5, 1.6).box(P, dk, sd, 2.9, 1.9, 0.07, 0.12, 1).box(P, dk, sd, 3.7, -0.6, 0.06, 0.3, 0.3).box(P, dk, sd, 3.7, 4.8, 0.06, 0.3, 0.3).box(P, mat("lampRed"), sd, 3.9, 3.4, 0.06, 0.2, 0.3); }
+  },
+  // 비명쐐기: a crossbow bound in black hair — banded wooden limbs swept back, a long black bolt on the stock
+  wedge(b, P) {
+    const wd = mat("w_wdg_w", { base: "#8a785a", pat: "wood", amt: 0.08 }), bk = mat("w_wdg_k", { base: "#15131a", pat: "wrap", amt: 0.08 }), dk = mat("dark"), st = mat("steel");
+    b.box(P, bk, -0.6, -1.8, -1, 1.2, 3.8, 1.8, { r: [10, 0, 0] }).box(P, wd, -0.7, 2, -3.4, 1.4, 1.6, 9).box(P, bk, -0.8, 1.9, -1.6, 1.6, 1.8, 4.4).box(P, wd, -0.6, 2.2, 5.4, 1.2, 1.2, 2).box(P, dk, -0.18, 3.5, -1, 0.36, 0.36, 9.6).box(P, dk, -0.3, 3.4, 8.4, 0.6, 0.6, 1.6).box(P, bk, -0.25, 0.9, 0.9, 0.5, 1.2, 1.3);
+    for (const sx of [-1, 1]) { b.box(P, wd, sx * 2.2 - 1.9, 2.3, 5, 3.8, 0.9, 1.2, { r: [0, sx * -24, 0] }).box(P, wd, sx * 5.2 - 1.6, 2.3, 3.2, 3.2, 0.8, 1, { r: [0, sx * -48, 0] }).box(P, dk, sx * 3.4 - 0.1, 2.7, -0.4, 0.2, 0.15, 4.6, { r: [0, sx * 34, 0] }); for (let i = 0; i < 3; i++) b.box(P, bk, sx * (1.6 + i * 1.7) - 0.25, 2.1, 4.6 - i * 0.8, 0.5, 1.3, 1.5, { r: [0, sx * -30, 0] }); }
+    for (let i = 0; i < 4; i++) b.box(P, bk, -0.85 + (i % 2) * 1.5, 0.6 - i * 0.2, -2.6 + i * 1.6, 0.2, 1.4, 0.2);
+  },
+  // 뿔: a black spear whose head is a ball of small eyes between two curved horns hung with magenta flowers
+  horn(b, P) {
+    const sh = mat("w_bat", { base: "#1e1e26", amt: 0.07 }), hn = mat("b_horn", { base: "#8a8c70", amt: 0.06 }), fl = mat("b_flower", { base: "#c8287c", emissive: true, amt: 0.05 }), ew = mat("a_eyeW", { base: "#eeeae4", amt: 0.03 }), gr = mat("b_iris", { base: "#3a8a4a" }), red = mat("lampRed"), dk = mat("dark");
+    b.box(P, sh, -0.4, -6, -0.4, 0.8, 18, 0.8).box(P, dk, -0.55, -6.6, -0.55, 1.1, 0.8, 1.1).box(P, red, -0.5, 9, -0.5, 1, 0.3, 1).box(P, red, -0.5, 9.8, -0.5, 1, 0.3, 1).box(P, sh, -0.9, 10.4, -0.9, 1.8, 1.4, 1.8)
+      .box(P, ew, -1.7, 11.6, -1.5, 3.4, 3.2, 3).box(P, ew, -1.3, 11.2, -1.2, 2.6, 4, 2.4).box(P, sh, -0.7, 15, -0.7, 1.4, 1.4, 1.4).box(P, dk, -0.45, 16.2, -0.45, 0.9, 2.6, 0.9).box(P, dk, -0.25, 18.6, -0.25, 0.5, 1.6, 0.5);
+    for (let i = 0; i < 9; i++) b.box(P, gr, -1.3 + (i % 3) * 0.95, 11.9 + Math.floor(i / 3) * 0.95, 1.5, 0.6, 0.6, 0.1).box(P, gr, -1.3 + (i % 3) * 0.95, 11.9 + Math.floor(i / 3) * 0.95, -1.6, 0.6, 0.6, 0.1);
+    for (const sx of [-1, 1]) { b.box(P, hn, sx * 2.6 - 0.6, 12.6, -0.6, 1.2, 2.6, 1.2, { r: [0, 0, sx * -50] }).box(P, hn, sx * 4.2 - 0.5, 14.2, -0.5, 1, 2.6, 1, { r: [0, 0, sx * -14] }).box(P, hn, sx * 4 - 0.4, 16.4, -0.4, 0.8, 2, 0.8, { r: [0, 0, sx * 30] });
+      for (const [x, y, sz] of [[3.2, 12.4, 0.9], [4.9, 14.6, 0.8], [4.4, 17, 0.7], [2.9, 18, 0.6]]) b.box(P, fl, sx * x - sz / 2, y, -sz / 2, sz, sz, sz); }
+  },
+  // 손목긋개: a broad red blade with a notched back, a wooden guard, a bandaged hilt stained with blood (edge on +z)
+  wrist(b, P) {
+    const rd = mat("w_wr_r", { base: "#c01818", amt: 0.05 }), rdD = mat("w_wr_d", { base: "#3a1014", amt: 0.05 }), wd = mat("w_wr_w", { base: "#c89858", pat: "wood", amt: 0.07 }), bd = mat("w_wr_b", { base: "#d8a070", pat: "wrap", amt: 0.07 }), bl = mat("lampRed");
+    b.box(P, bd, -0.55, -2.4, -0.7, 1.1, 4.8, 1.4).box(P, wd, -0.7, -3.2, -0.9, 1.4, 0.9, 1.8).box(P, wd, -0.8, 2.4, -1.7, 1.6, 0.8, 3.4).box(P, bl, 0.56, -1, -0.3, 0.05, 0.9, 0.5).box(P, bl, -0.61, 0.6, 0, 0.05, 0.7, 0.5)
+      .box(P, rd, -0.3, 3.2, -1.2, 0.6, 8.4, 2.3).box(P, rdD, -0.32, 3.2, 0.9, 0.64, 8.2, 0.5).box(P, rd, -0.3, 11.6, -1, 0.6, 1.2, 1.7).box(P, rd, -0.3, 12.8, -0.6, 0.6, 1, 1.1);
+    for (let i = 0; i < 6; i++) b.box(P, rdD, -0.32, 4 + i * 1.3, -1.55, 0.64, 0.7, 0.4);
+  },
   pistol(b, P) { const m = mat("w_pistol", { base: "#1e1c28", amt: 0.06 }); b.box(P, m, -0.5, -1.8, -0.7, 1, 3.9, 1.5).box(P, m, -0.6, 2, -0.9, 1.2, 1.6, 5.4).box(P, mat("steel"), -0.3, 2.4, 4.5, 0.6, 0.7, 0.5).box(P, m, -0.25, 3.6, 3.6, 0.5, 0.4, 0.5).box(P, m, -0.25, 0.8, 0.6, 0.5, 1.2, 1.2); },
 };
 // E.G.O gifts as small objects (UI pictures)
@@ -168,6 +203,10 @@ const G = {
   regret(b, P) { const k = mat("w_reg_k", { base: "#1e1e26", amt: 0.06 }), st = mat("steel"); b.box(P, k, -8, 2, -0.6, 16, 3.2, 1.2).box(P, st, -1.8, 1.6, 0.4, 3.6, 4, 0.5).box(P, k, -1, 2.4, 0.8, 2, 2.4, 0.3).box(P, st, 4, 2.6, 0.5, 2, 2, 0.4); },
   wingbeat(b, P) { const c = mat("w_wb_c", { base: "#5ce8e0", emissive: true, amt: 0.04 }), hi = mat("o_orbHi", { base: "#e8f6ff", emissive: true }); b.box(P, c, -3, 1, -2, 6, 6, 4).box(P, c, -2, 0, -1.4, 4, 8, 2.8).box(P, c, -4, 2, -1.4, 8, 4, 2.8).box(P, hi, -1.8, 5, 2, 1.4, 1.4, 0.3); },
   soda(b, P) { const sk = mat("g_skin", { base: "#f2ccb0", amt: 0.02 }), dk = mat("dark"); b.box(P, sk, -6, 0, 0, 12, 6, 0.6); for (const [x, y] of [[-4, 4], [-2.4, 3], [-0.8, 4.2], [0.8, 3], [2.4, 4.2], [4, 3.2], [-3.2, 1.6], [-1.2, 1.2], [1, 1.6], [3, 1.2], [-4.6, 2.4], [4.8, 1.8]]) b.box(P, dk, x, y, 0.6, 0.7, 0.9, 0.2); },
+  solitude(b, P) { const dk = mat("dark"), gl = mat("g_lensW", { base: "#d8dcec", amt: 0.03 }), st = mat("steel"); b.box(P, st, -6, 2, 0, 5, 4, 0.5).box(P, st, 1, 2, 0, 5, 4, 0.5).box(P, gl, -5.4, 2.6, 0.3, 3.8, 2.8, 0.4).box(P, gl, 1.6, 2.6, 0.3, 3.8, 2.8, 0.4).box(P, st, -1, 4, 0, 2, 0.6, 0.5).box(P, st, -6.2, 4.4, -5, 0.5, 0.6, 5).box(P, st, 5.7, 4.4, -5, 0.5, 0.6, 5).box(P, dk, -5, 1.2, 0.3, 0.3, 1, 0.2); },
+  horn(b, P) { const hn = mat("b_horn", { base: "#8a8c70", amt: 0.06 }), fl = mat("b_flower", { base: "#c8287c", emissive: true, amt: 0.05 }); for (const sx of [-1, 1]) { b.box(P, hn, sx * 3 - 0.9, 0, -0.9, 1.8, 3.4, 1.8, { r: [0, 0, sx * -20] }).box(P, hn, sx * 4.6 - 0.7, 3, -0.7, 1.4, 3, 1.4, { r: [0, 0, sx * -44] }).box(P, hn, sx * 6.6 - 0.5, 4.6, -0.5, 1, 2.4, 1, { r: [0, 0, sx * -80] }); b.box(P, fl, sx * 5 - 1, 5.4, -1, 2, 2, 2).box(P, fl, sx * 7.4 - 0.8, 3.6, -0.8, 1.6, 1.6, 1.6); } },
+  expression(b, P) { const sk = mat("s_mask", { base: "#e8c8a8", amt: 0.04 }), dk = mat("dark"); b.box(P, sk, -4.6, 0, 0, 9.2, 10, 0.8).box(P, dk, -3.2, 5.6, 0.8, 2, 1.8, 0.2).box(P, dk, 1.2, 5.6, 0.8, 2, 1.8, 0.2).box(P, dk, -2, 2.2, 0.8, 4, 0.8, 0.2).box(P, dk, -2.6, 2.8, 0.8, 0.8, 0.7, 0.2).box(P, dk, 1.8, 2.8, 0.8, 0.8, 0.7, 0.2); },
+  wrist(b, P) { const bd = mat("w_wr_b", { base: "#d8a070", pat: "wrap", amt: 0.07 }), bl = mat("lampRed"); b.box(P, bd, -3, 0, -2, 6, 5, 4).box(P, bd, -3.3, 1.2, -2.3, 6.6, 0.8, 4.6).box(P, bd, -3.3, 3.2, -2.3, 6.6, 0.8, 4.6).box(P, bl, -1.4, 2.1, 2.3, 2.8, 0.5, 0.1); },
   noise(b, P) { const dk = mat("dark"), cols = ["#e84a9a", "#3ad84a", "#7a3ac8", "#e8e8f0", "#4fc8d0"]; b.box(P, dk, -4, 0, 0, 8, 8, 1); for (let i = 0; i < 9; i++) b.box(P, mat(`n_g${i % 5}b`, { base: cols[i % 5], emissive: true }), -3.2 + (i % 3) * 2.2, 0.8 + Math.floor(i / 3) * 2.2, 1, 1.8, 1.8, 0.3); },
 };
 export function giftModel(id) { const m = new Model(); (G[id] || G.noise)(m, "root"); return m.build(); }
@@ -180,6 +219,8 @@ export function setWeaponStage(root, st) { const P = root?.userData.parts; if (!
 // ---------------------------------------------------------------- employees (25.5 units tall — head 8, long legs; face +z)
 const SUITS = {
   standard: { coat: "#2e2e3a", pants: "#24242e", shirt: "#eeeef2" }, clerk: { coat: "#6a6878", pants: "#3a3846", shirt: "#dcdae4", tie: "#3a3a48" },
+  solitude: { coat: "#c8c4d8", pants: "#6a86b0", knee: "#7a8468" }, horn: { coat: "#1c1c22", pants: "#2a2a30", knee: "#3a2a20" }, wedge: { coat: "#7a6a5a", pants: "#8a7a64", knee: "#1c1c22" },
+  expression: { coat: "#3a1a1c", pants: "#3a1a1c", knee: "#e8b8a8" }, wrist: { coat: "#d0a060", pants: "#c89858", knee: "#c01818" },
   penitence: { coat: "#1e2a4a", pants: "#1c2440", knee: "#6a2428" }, redeyes: { coat: "#17131c", pants: "#121016" }, regret: { coat: "#cdbd9c", pants: "#1a1a20" },
   wingbeat: { coat: "#5ccab0", pants: "#4ab89e", knee: "#3a9a86", shoe: "#1c1c24" }, soda: { coat: "#e08a2a", pants: "#2c2a78", shoe: "#d8c820", knee: "#a8a020" }, noise: { coat: "#5cb8a0", pants: "#4a8a7c" }, daredevil: { coat: "#1a1a20", pants: "#141418" },
 };

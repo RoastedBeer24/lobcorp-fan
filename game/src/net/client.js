@@ -88,7 +88,7 @@ export const clientMethods = {
       const u = this.units[i]; if (!u) return;
       u.cd = now + x.cd; u.lock = now + x.lock; u.busy = x.busy; u.melt = x.melt; u.breach = x.breach; u.qli = x.qli; u.penalty = x.penalty; u.overload = x.ov || 0; if (u.st) u.st.autoManage = !!x.am; u.takeable = x.takeable;
       u.workInfo = x.work; if (x.work) u.workEnd = now + x.work.left;
-      u.cocoons = x.cocoons || 0;
+      u.cocoons = x.cocoons || 0; u.vis = x.vs || null;
     });
     this.heartHeld = d.heart ? { who: d.heart.mine ? "me" : { name: d.heart.name }, mine: d.heart.mine, since: now - d.heart.since, attacked: d.heart.attacked, name: d.heart.name } : null;
     if (first) {

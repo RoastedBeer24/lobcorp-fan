@@ -104,7 +104,7 @@ export class Npc {
     job.ev = this.time.addEvent({ delay: tick, repeat: max - 1, callback: () => {
       if (ag.state !== "work") return;
       const ok = Math.random() < rate;
-      if (ok) { job.pe++; job.cells[job.i] = 1; this.spawnPeBox(u); }
+      if (ok) { job.pe++; job.cells[job.i] = 1; this.spawnPeBox(u); behaviorOf(D)?.peBox?.(this, u, ag); }
       else { job.cells[job.i] = -1; this.workHurt(u, ag); }
       job.i++;
       if (u.workInfo) { u.workInfo.pe = job.pe; u.workInfo.ne = job.i - job.pe; }

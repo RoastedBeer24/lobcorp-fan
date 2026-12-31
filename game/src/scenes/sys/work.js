@@ -11,6 +11,7 @@ import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLO
 import { setSpeed, getSpeed, setBackgroundKeep } from "../../game/clock.js";
 import { employeeSight, abnoSight } from "../../game/sight.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../../data/abnos.js";
+import { behaviorOf } from "../../abnos/index.js";
 import {
   WORKS, WEAPONS, SUITS, RESULT_KO, RISK_LV, maxHp, maxSp, successRate, tickMs, obsLevel, resultOf, statGain,
   damageTaken, moveSpeed, attackCd, panicType, PANIC, quotaFor, meltdownMax, rankOf, rankNum, meetsReq,
@@ -48,11 +49,12 @@ export class Work {
   // repeated works, original), a department wipe (×0.5, original)
   workRate(e, u, workId) {
     const { rate, pref } = successRate(e, u.st, u.data, workId);
-    return { rate: Math.max(0, (rate - overloadPenalty(u.data.risk, u.overload || 0) - (u.penalty || 0)) * (u.wiped ? 0.5 : 1)), pref };
+    const mod = behaviorOf(u.data)?.rateMod?.(this, u, e, workId) || 0;   // the abnormality's own say (수줍은 오늘의 표정's face)
+    return { rate: Math.max(0, Math.min(0.95, (rate + mod - overloadPenalty(u.data.risk, u.overload || 0) - (u.penalty || 0)) * (u.wiped ? 0.5 : 1))), pref };
   }
   // one NE-box: the abnormality's work damage (RED → HP, WHITE → SP, BLACK → both)
   workHurt(u, who) {
-    const D = u.data, { type, min, max } = D.work_damage, raw = Phaser.Math.Between(min, max);
+    const D = u.data, { type, min, max } = D.work_damage, raw = Math.max(1, Math.round(Phaser.Math.Between(min, max) * (behaviorOf(D)?.hurtMul?.(this, u) ?? 1)));
     const kinds = type === "WHITE" ? ["sp"] : type === "BLACK" ? ["hp", "sp"] : ["hp"];
     for (const k of kinds) { if (who === "me") this.hurt(k, damageTaken(this.G.employee, type, raw), type); else who.takeDamage(k, raw, type, D.risk); }
   }
@@ -78,7 +80,7 @@ export class Work {
     if (me) await this.workAct.intro(900);
     else { this.net.send(who.peer, { t: "intro" }); await new Promise((r) => this.time.delayedCall(900, r)); }
     let lastPhrase = "";
-    const subj = `assets/${D.portrait}.png`;   
+    const subj = globalThis.__icon?.("abno", D.id, 96, 96) || `assets/${D.portrait}.png`;   // the abnormality as its model shows it   
     for (let i = 0; i < max; i++) {
       if (!live()) { interrupted = true; break; }
       let phrase = pickPhrase(workId); if (phrase === lastPhrase) phrase = pickPhrase(workId); lastPhrase = phrase;
@@ -88,7 +90,7 @@ export class Work {
         ? { cleared: await this.workAct.play(workId, diff, label, phrase, melt, null, subj) }
         : await this.guestRound(who, { workId, diff, label, phrase, melt, subj });
       if (!live()) { interrupted = true; break; }
-      if (cleared) { pe++; cells[i] = 1; this.spawnPeBox(u); }
+      if (cleared) { pe++; cells[i] = 1; this.spawnPeBox(u); behaviorOf(D)?.peBox?.(this, u, who); }
       else { cells[i] = -1; this.workHurt(u, who); }
       u.workInfo.pe = pe; u.workInfo.ne = i + 1 - pe;
       u.workEnd = this.time.now + avgBox * (max - i - 1);

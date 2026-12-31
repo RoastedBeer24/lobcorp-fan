@@ -126,6 +126,7 @@ export class Agent {
   update(time, dt) {
     const s = this.s;
     if (this.state === "gone") return;
+    if (time < (this.heldUntil || 0) && this.alive && !this.panic) { this.moving = false; return; }   // seized (늙은 여인's solitude): stands where they are
     if (this.state !== "work") this.wk = this.wkA = null;
     if (this.state === "dead") { return; }
     let moving = false;

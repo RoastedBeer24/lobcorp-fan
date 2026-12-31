@@ -261,7 +261,7 @@ export default class FacilityScene extends Phaser.Scene {
 
 
   // ================= interaction =================
-  canAct() { return this.started && !this.ui.modalOpen && !this.ui.consoleOpen && !this.state.panic && !this.state.dead; }
+  canAct() { return this.started && !this.ui.modalOpen && !this.ui.consoleOpen && !(this.time.now < (this.state.heldUntil || 0)) && !this.state.panic && !this.state.dead; }
   near(o) { return Phaser.Math.Distance.Between(this.player.x, this.player.y, o.x, o.y) < o.r; }
   nearest() {
     const cs = (this.isClient ? this.netCorpses || [] : (this.corpses || []).filter((c) => this.canCarry(c))).filter((c) => !c.carrier && !c.carried)
@@ -377,7 +377,7 @@ export default class FacilityScene extends Phaser.Scene {
     this.placeBubbles(); this.tickMoves(time);
     const sim = this.started && !this.isClient;   // guests only draw what the host simulates
     const dt = Math.min(0.05, delta / 1000);
-    if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); this.updateRadio(time); this.updateFairies(time); }
+    if (sim) { this.agents.forEach((ag) => ag.update(time, dt)); this.breachers.forEach((b) => b.update(time, dt)); this.updateAutoWork(time); this.updateRadio(time); this.tickAbnos(time, delta); this.updateFairies(time); }
     for (const u of this.units) {   // a unit's door stands open while someone is in the doorway or being let in
       const at = (o, r) => o.alive !== false && Math.abs(o.x - u.slot.door.x) < 9 && Math.abs(o.y - u.slot.door.y) < r;
       u.doorOpen = (this.state.working === "entering" && this.state.unit === u) || !this.doorClosed(u) || this.agents.some((a) => at(a, 14)) || this.breachers.some((b) => at(b, 16));
