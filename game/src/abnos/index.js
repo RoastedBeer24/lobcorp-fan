@@ -23,7 +23,8 @@ import beast from "./beast.js";
 import bath from "./bath.js";
 import wall from "./wall.js";
 import oldlady from "./oldlady.js";
+import cherry from "./cherry.js";
 
-export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith, shy, beast, bath, wall, oldlady };
+export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith, shy, beast, bath, wall, oldlady, cherry };
 export const behaviorOf = (D) => (D?.special ? BEHAVIORS[D.special] : null);
 export const allBehaviors = () => Object.values(BEHAVIORS);

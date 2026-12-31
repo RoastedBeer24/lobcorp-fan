@@ -134,7 +134,7 @@ export const clientMethods = {
       p.tx = s.x; p.ty = s.y; p.facing = s.f; p.mv = s.mv; p.rn = s.rn; p.disposed = !!s.dp; p.hp = s.hp; p.sp = s.sp; p.task = s.tk ? { kind: s.tk } : null;
       p._st = s.st; p.resN = s.rs || 0; p.drawn = !!s.dr;
       p.state = s.st === "dead" ? "dead" : s.wk ? "work" : s.mv ? "move" : "idle";
-      p.panic = s.pn ? { type: s.pn } : null;
+      p.panic = s.pn ? { type: s.pn } : null; p.captive = !!s.cp;
       if (p._sw !== undefined && s.sw !== p._sw) p.swing(now);
       p._sw = s.sw;
     }

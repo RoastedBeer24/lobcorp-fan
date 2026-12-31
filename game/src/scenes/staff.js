@@ -4,6 +4,7 @@ import Phaser from "phaser";
 import { maxHp, maxSp, moveSpeed, attackCd, panicType, lvOf, damageTaken, WEAPONS, RISK_LV, DASH, dodgeChance } from "../game/rules.js";
 
 import { T, IDLE_SPOTS, areaOf, pathTo, floorOf, ELEVATORS, wanderPoint, ABNO_RADIUS } from "./layout.js";
+import { cherrySpot } from "../abnos/cherry.js";
 import { unitInside } from "../game/workact.js";
 export { T, IDLE_SPOTS, areaOf, pathTo };
 
@@ -27,7 +28,7 @@ export class Agent {
   get alive() { return this.state !== "dead"; }
   get busy() { return this.state === "work" || this.state === "panic" || this.state === "dead" || this.task; }
   area() { return areaOf(this); }
-  speed() { return moveSpeed(this.m, !!this.s.suppressing?.()) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
+  speed() { return (this.captive ? 0.45 : 1) * moveSpeed(this.m, !!this.s.suppressing?.()) * (this.panic?.type === "temperance" || this.panic?.type === "justice" ? 1 + lvOf(this.m) * 0.1 : 1) * (this.s.carrierOf?.(this) ? 0.6 : 1); }
 
   go(target, onArrive, direct = false) {
     this.wandering = false; this.chat = null;
@@ -75,6 +76,7 @@ export class Agent {
   heal(hp, sp) { if (!this.alive) return; this.hp = Math.min(maxHp(this.m), this.hp + hp); if (!this.panic) this.sp = Math.min(maxSp(this.m), this.sp + sp); }
 
   startPanic(forceType) {
+    if (this.captive) { this.captive = null; this.task = null; }
     const type = forceType || panicType(this.m), now = this.s.time.now;
     this.panic = { type, lv: lvOf(this.m), dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 1000 };
@@ -138,8 +140,9 @@ export class Agent {
     }
     if (this.state === "work" && !this.isGuest && !this.panic) { this.actWork(time, dt); return; }
     if (this.panic) this.updatePanic(time, dt);
+    else if (this.captive) { if (!this.path.length && time > (this._capT || 0)) { this._capT = time + 500; this.go(cherrySpot(this.captive)); } }   /* drawn to 벚꽃의 무덤: nothing else on their mind */
     else if (this.state === "idle" || (this.state === "move" && this.wandering)) this.think(time);
-    if (!this.panic && this.alive && (this.task?.kind === "fight" || this.task?.kind === "flee" || this.isClerk)) this.tryDodge(time);
+    if (!this.panic && !this.captive && this.alive && (this.task?.kind === "fight" || this.task?.kind === "flee" || this.isClerk)) this.tryDodge(time);
 
     // follow path
     if (this.path.length) {
@@ -164,13 +167,16 @@ export class Agent {
     this.nextThink = time + 400;
     // original: agents go after hostile panickers with whatever they hold; others only if their weapon restores SP (WHITE/BLACK)
     const target = this.s.panickedNear(this);
+    const cap = this.isClerk ? null : this.s.captiveNear(this);
     if (target && (this.s.healsSp(this.m) || this.s.hostilePanic(target))) this.task = { kind: "suppress", target };
+    else if (cap) this.task = { kind: "wake", target: cap };   /* a blossom over a colleague's head: go and strike them awake */
     else if (this.m.auto !== false && this.hp > maxHp(this.m) * (this.healing ? 0.75 : 0.4)) { const br = this.s.breacherFor?.(this); if (br) { this.healing = false; this.task = { kind: "fight", target: br, repath: 0, since: time }; } }
     if (!this.task && this.m.auto !== false) { const c = this.s.corpseFor?.(this); if (c) return this.takeCorpse(c); }
     // worn out: back to the main room (regenerator) to recover
     if (!this.task && (this.sp < maxSp(this.m) * 0.5 || this.hp < maxHp(this.m) * 0.5) && !this.area().startsWith("main") && !this.path.length) this.goHome();
     if (this.task && this.wandering) { this.wandering = false; this.path = []; this.onArrive = null; this.state = "idle"; }   // something to do: stop strolling
     if (this.task?.kind === "suppress") this.doSuppress(time);
+    if (this.task?.kind === "wake") this.doWake(time);
     if (!this.task && this.state === "idle") this.wander(time);
   }
   // ---------- idle life (fan): stroll around the department, stop and look around, stand and chat with a colleague ----------
@@ -269,6 +275,14 @@ export class Agent {
       const el = s.nearestElevator(this);
       this.go({ x: el.x + (el.side ? -4 : 4), y: el.y }, () => { s.disposeCorpse(this); c.claimed = null; this.task = null; this.goHome(); });
     });
+  }
+  doWake(time) {
+    const tg = this.task.target;
+    if (!this.s.captiveOf(tg) || !tg.alive) { this.task = null; this.path = []; this.state = "idle"; return; }
+    const d = Math.hypot(tg.x - this.x, tg.y - this.y);
+    if (d > 12) { if (time > (this._wakeT || 0)) { this._wakeT = time + 350; this.path = this.s.sameArea(this, tg) ? [{ x: tg.x - Math.sign(tg.x - this.x || 1) * 9, y: tg.y }] : pathTo(this, { x: tg.x, y: tg.y }); } this.state = "idle"; return; }
+    this.path = [];
+    if (this.canSwing(time)) { this.swing(time, tg.x); this.s.freeCaptive(tg, this.name); }
   }
   doSuppress(time) {
     const tg = this.task.target;

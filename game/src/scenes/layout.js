@@ -74,7 +74,7 @@ export const FURNITURE = (f) => { const o = oy(f); return [
   ...(f > 0 ? [{ kind: "table", x: 5 * T + 8, y: 4 * T + 2 + o, w: 18, d: 6 }] : []),   // department office
 ]; };
 // how much room a contained abnormality takes (nobody walks through it); default 11
-export const ABNO_RADIUS = { wellcheers: 19, mhz176: 15, spider_bud: 12, armor: 12, shy_look: 24, beauty_beast: 16, bloodbath: 14, old_lady: 13, wall_lady: 13 };
+export const ABNO_RADIUS = { wellcheers: 19, mhz176: 15, spider_bud: 12, armor: 12, shy_look: 24, beauty_beast: 16, bloodbath: 14, old_lady: 13, wall_lady: 13, cherry_grave: 16 };
 export const REGEN_POS = (f) => ({ x: 18 * T + 4, y: 1 * T + 10 + oy(f) });
 // elevators at both ends of each corridor (interaction point and where you step out)
 export const ELEVATORS = Array.from({ length: FLOORS }, (_, f) => [{ floor: f, side: 0, x: 1.4 * T, y: 11 * T + oy(f), door: P(0.5, 11, f) }, { floor: f, side: 1, x: (MAP_W - 1.4) * T, y: 11 * T + oy(f), door: P(MAP_W - 0.5, 11, f) }]).flat();

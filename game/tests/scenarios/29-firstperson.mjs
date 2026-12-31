@@ -95,8 +95,8 @@ export default async function ({ browser, url }) {
   expect(tb[0] === 0 && tb[1] === 0 && tb[2] >= 24 + 20 && tb[3] === 3 && tb[4], `진동폭발: both shakes spent — (9 + 3) × 2 on top of the blow, a stagger at 8 or more, the wielder's own 3 back as SP (${tb})`);
   const wh = await g.ev(`(() => { const s=${S}, e=s.G.employee, c=s.cs('me'); ${place2} e.sp=20; c.skillAt=0; window.__h0=br.hp; return [s.useSkill('me'), e.sp, s.skillAnim?.id, c.whirlUntil > s.time.now]; })()`);
   expect(wh[0] === true && wh[1] === 15 && wh[2] === "whirl" && wh[3], `회전 타격 is used for 5 SP (${wh})`);
-  await until(g, `${S}.breachers[0].tremor >= 6`, 2500);
+  await until(g, `${S}.breachers[0].tremor >= 6 && ${S}.time.now > ${S}.cs('me').whirlUntil + 150`, 3500);   // (the blows' own 30% shake can reach 6 a blow early: wait for the turn to end)
   const wh2 = await g.ev(`(() => { const s=${S}, br=s.breachers[0]; return [br.tremor, s._pst.tremor, window.__h0 - br.hp]; })()`);
-  expect(wh2[0] === 6 && wh2[1] === 3 && wh2[2] >= 25, `three blows around: 2 on the target and 1 on the wielder each time (${wh2})`);
+  expect(wh2[0] >= 6 && wh2[1] >= 3 && wh2[2] >= 25, `three blows around: 2 on the target and 1 on the wielder each time (${wh2})`);
   await g.ctx.close(); return g.errors;
 }

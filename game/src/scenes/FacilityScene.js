@@ -261,7 +261,7 @@ export default class FacilityScene extends Phaser.Scene {
 
 
   // ================= interaction =================
-  canAct() { return this.started && !this.ui.modalOpen && !this.ui.consoleOpen && !(this.time.now < (this.state.heldUntil || 0)) && !this.state.panic && !this.state.dead; }
+  canAct() { return this.started && !this.ui.modalOpen && !this.ui.consoleOpen && !(this.time.now < (this.state.heldUntil || 0)) && !this.state.panic && !this.state.dead && !this.state.captive; }
   near(o) { return Phaser.Math.Distance.Between(this.player.x, this.player.y, o.x, o.y) < o.r; }
   nearest() {
     const cs = (this.isClient ? this.netCorpses || [] : (this.corpses || []).filter((c) => this.canCarry(c))).filter((c) => !c.carrier && !c.carried)
@@ -337,6 +337,7 @@ export default class FacilityScene extends Phaser.Scene {
     const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "");
     if (remote) { body.setVelocity(0, 0); if (remote.mv !== undefined) { vx = remote.mv ? 0.01 : 0; } }
     else if (this.state.panic && !this.state.dead && this.state.working !== "entering") ({ vx, vy, mul } = this.updatePanic(time));
+    else if (this.state.captive && !this.state.dead) ({ vx, vy, mul } = this.captiveMove(time));
     else if (this.canAct() && this.state.working !== "entering" && !typing) {
       const ar = this.settings.arrows;
       vx = (k.right.isDown || (ar && k.arrowRIGHT.isDown) ? 1 : 0) - (k.left.isDown || (ar && k.arrowLEFT.isDown) ? 1 : 0);
@@ -344,6 +345,7 @@ export default class FacilityScene extends Phaser.Scene {
       if (this.touch && (this.touch.x || this.touch.y)) { vx = this.touch.x; vy = this.touch.y; }   // virtual joystick
       if (this.view3d?.active) [vx, vy] = this.view3d.rotateInput(vx, vy);   // first person: forward is where you look
     }
+    if (this.state.captive && !remote) { if (this.atkHeld && !this._capHeld) this.captiveStruggle(); this._capHeld = !!this.atkHeld; }   /* each fresh press pulls against the tree */
     if (this.atkHeld && this.canAct() && (!this.state.working || this.workAct?.cur?.workId === "repression")) {
       // holding the attack button keeps attacking at the weapon's pace (touch button: toward where you face)
       const fd = this.fpDir?.(), tx = fd ? this.player.x + (fd.x >= 0 ? 10 : -10) : this.player.x + this.facing * 10;

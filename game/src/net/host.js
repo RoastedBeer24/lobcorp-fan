@@ -232,10 +232,10 @@ export const hostMethods = {
       const e = this.G.employee, b = this.player.body;
       return { i: "h", x: r1(this.player.x), y: r1(this.player.y), f: this.facing, st: this.state.dead ? "dead" : this.state.panic ? "panic" : "normal",
         mv: this.state.working === "entering" || Math.abs(b.velocity.x) + Math.abs(b.velocity.y) > 1, sw: this.swingN || 0,
-        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, wk: this.state.working === true, rn: !!this._running, rs: this._cs?.res || 0 };
+        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, cp: this.state.captive ? 1 : 0, wk: this.state.working === true, rn: !!this._running, rs: this._cs?.res || 0 };
     }
     return { i: o.isGuest ? `g${o.m.id}` : `n${o.id}`, x: r1(o.x), y: r1(o.y), f: o.facing, st: o.state === "dead" ? "dead" : o.panic ? "panic" : "normal",
-      mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null, rs: o._cs?.res || 0, dr: o.drawn ? 1 : 0,
+      mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null, cp: o.captive ? 1 : 0, rs: o._cs?.res || 0, dr: o.drawn ? 1 : 0,
       wk: o.state === "work", tk: o.task?.kind || null, dp: !!o.disposed, rn: !!(o.isGuest && !o.hostDriven() && o.netPos.rn) };
   },
   sendSnapshots() {

@@ -16,10 +16,10 @@ import { zoneRect } from "../scenes/sys/radio.js";
 
 const EYE = 21, RES_H = 500;
 const POST = {
-  uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, fade: { value: 0 }, alarm: { value: 0 }, time: { value: 0 }, flash: { value: new THREE.Vector4(0, 0, 0, 0) } },
+  uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.4 }, far: { value: 700 }, hurt: { value: 0 }, charm: { value: 0 }, fade: { value: 0 }, alarm: { value: 0 }, time: { value: 0 }, flash: { value: new THREE.Vector4(0, 0, 0, 0) } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
   // ink outlines from depth edges, a vignette, a red pulse when hurt or while an alarm is on
-  fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, fade, alarm, time; uniform vec4 flash;
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, hurt, charm, fade, alarm, time; uniform vec4 flash;
     float lin(vec2 uv){ float z = max(0., (texture2D(tD, uv).x - 0.1) / 0.9) * 2. - 1.; /* the world's depth sits in 0.1..1, my hands and weapon in front of it */ return 2. * near * far / (far + near - z * (far - near)); }
     void main(){
       vec3 c = texture2D(tC, vUv).rgb; float d = lin(vUv);
@@ -30,6 +30,7 @@ const POST = {
       float r = length(vUv - .5), v = smoothstep(0.78, 0.3, r);
       c *= mix(0.62, 1., v);
       c += vec3(0.5, 0.02, 0.02) * (1. - v) * (hurt + alarm * (0.25 + 0.2 * sin(time * 6.)));
+      c += vec3(0.95, 0.4, 0.62) * (1. - v) * (1. - v) * charm * (0.42 + 0.14 * sin(time * 3.));   // drawn to the cherry tree: the rim of the world turns pink
       c += flash.rgb * flash.a * (0.35 + 0.65 * (1. - v));   // a hit of weight: the weapon's colour for a few frames, strongest at the rim
       gl_FragColor = vec4(c * (1. - fade), 1.);
       #include <colorspace_fragment>
@@ -222,7 +223,7 @@ export class View3D {
     this.syncWork(t); this.syncFx3(time);
     if (this.lite && (this._fr = (this._fr || 0) + 1) % 6) return;
     this.syncCctv(F, f, p);
-    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t; U.flash.value.w = Math.max(0, U.flash.value.w - dt * 2.6);
+    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.charm.value += ((this.s.state.captive ? 1 : 0) - U.charm.value) * Math.min(1, dt * 4); U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t; U.flash.value.w = Math.max(0, U.flash.value.w - dt * 2.6);
     // two passes into one picture: the world in the far nine tenths of the depth range, then my own hands, weapon and
     // camera effects in the near tenth — so they are never lost inside whatever I am standing against
     { const gl = this.r.getContext(), kids = this.cam.children, world = this.scene.children.filter((c) => c !== this.cam && !c.isLight), bg = this.scene.background;
@@ -291,6 +292,15 @@ export class View3D {
   }
   // a soft round glow (auras, fairies)
   glowTex() { if (!this._glow) { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 32; const gr = g.createRadialGradient(16, 16, 1, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.5, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); this._glow = new THREE.CanvasTexture(c); } return this._glow; }
+  blossomTex() {
+    if (this._blossom) return this._blossom;
+    const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 64; g.translate(32, 32);
+    for (let i = 0; i < 5; i++) { g.save(); g.rotate((i / 5) * Math.PI * 2);   /* five notched petals */
+      g.beginPath(); g.moveTo(0, -3); g.bezierCurveTo(-15, -10, -12, -27, -4, -29); g.lineTo(0, -24); g.lineTo(4, -29); g.bezierCurveTo(12, -27, 15, -10, 0, -3); g.closePath();
+      g.fillStyle = "#ffa8cc"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#7a1838"; g.stroke(); g.strokeStyle = "#e8548c"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -6); g.lineTo(0, -17); g.stroke(); g.restore(); }
+    g.beginPath(); g.arc(0, 0, 5, 0, Math.PI * 2); g.fillStyle = "#c81860"; g.fill(); g.fillStyle = "#ffe07a"; for (let i = 0; i < 5; i++) g.fillRect(Math.cos(i * 1.257 + 0.6) * 3 - 1, Math.sin(i * 1.257 + 0.6) * 3 - 1, 2, 2);
+    const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace; return (this._blossom = tx);
+  }
   glow(color, size) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(size, size, 1); return sp; }
   // what the 2D view used to draw around people: the kind of panic, the Crumbling Armor aura, the fairies' care, a flash when hit
   marks(a, r, t, dead) {
@@ -299,6 +309,9 @@ export class View3D {
       if (pt) { const [txt, col] = { fortitude: ["살인", "#e8443c"], prudence: ["자살", "#f4f1e8"], temperance: ["배회", "#b07ae8"], justice: ["격리실 개방", "#4fc8d0"] }[pt] || ["패닉", "#e8574a"], p = textPlane(`! ${txt}`, 16, 4.4, col, "#14141acc", 9);
         r.pan = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthWrite: false })); r.pan.scale.set(16, 4.4, 1); r.pan.position.y = 33; r.o.add(r.pan); } }
     if (r.pan) r.pan.position.y = 33 + Math.sin(t * 9) * 0.4;
+    const cp = !dead && !!a.captive;   // 벚꽃의 무덤: a blossom over the head of the one it draws — strike them to wake them
+    if (cp !== !!r.cap) { if (r.cap) { r.o.remove(r.cap); r.cap = null; } if (cp) { r.cap = new THREE.Group(); const g = this.glow(0xff6aa8, 20), b = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.blossomTex(), transparent: true, depthWrite: false })); b.scale.set(9, 9, 1); r.cap.add(g, b); r.cap.position.y = 37; r.o.add(r.cap); } }
+    if (r.cap) { r.cap.position.y = 37 + Math.sin(t * 3 + r.h) * 0.8; r.cap.children[1].material.rotation = Math.sin(t * 1.4 + r.h) * 0.3; r.cap.children[0].material.opacity = 0.5 + Math.sin(t * 5) * 0.2; }
     const st = !dead && a.m?.gifts?.hat === "armor" ? Math.min(3, a.m.armorStage || 0) : -1;
     if (st !== r.auraSt) { r.auraSt = st; if (r.aura) { r.o.remove(r.aura); r.aura = null; } if (st >= 0) { r.aura = this.glow([0x3a6ae8, 0x7ac8f0, 0xf09a29, 0xe8574a][st], 30); r.aura.position.set(0, 13, -1.5); r.o.add(r.aura); } }
     if (r.aura) r.aura.material.opacity = 0.45 + Math.sin(t * 4 + r.h) * 0.15;

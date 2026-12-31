@@ -222,6 +222,7 @@ export class Npc {
     for (const o of this.everyone()) {
       if (o === src.self || !o.alive || !inReach(o)) continue;
       const panicking = o.isPlayer ? !!this.state.panic : !!o.panic;
+      if (!src.murder && this.captiveOf(o)) { this.freeCaptive(o, src.who === "me" ? "me" : src.name); this.markAttack(src.who || src.self); landed = true; continue; }   /* a blow wakes a captive and does no harm */
       if (!panicking && !src.murder) continue;
       this._shieldBlocked = false; this.hitEmployee(o, src.wp.type, Phaser.Math.Between(...(src.dmg || src.wp.dmg)), src.wp.risk, !src.murder, src.name);
       this.markAttack(src.who || src.self); landed = true; if (!this._shieldBlocked) hitEmps.push(o);   // a blow the shield took whole carries no 출혈 · 침잠

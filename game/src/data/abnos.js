@@ -271,6 +271,33 @@ export const ABNOS = {
     },
     flavor: { 0: ["…"], 2: ["머리카락 사이로 무언가 움직였다."], 4: ["벽을 긁는 소리가 난다."], 6: ["등 뒤가 서늘하다."], 8: ["돌아보지 마라."] },
   },
+  cherry_grave: {
+    id: "cherry_grave", code: "O-04-100", name_ko: "벚꽃의 무덤", name_en: "Grave of Cherry Blossoms", risk: "TETH", escape: false, qliphoth_max: 3,
+    portrait: "cherry_grave_portrait", work_damage: { type: "WHITE", min: 2, max: 4 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 10000,
+    outcome: { good: [7, 12], normal: [4, 6], bad: [0, 3] },
+    work_preference: { instinct: P([C, C, C, C, C], [40, 40, 40, 40, 40]), insight: P([H, H, H, H, H], [55, 55, 55, 55, 55]),
+      attachment: P([H, H, H, H, H], [55, 55, 55, 55, 55]), repression: P([L, L, L, L, L], [20, 20, 20, 20, 20]) },
+    extract_line: "피가 많을수록 더 아름답게 핀다.",
+    special: "cherry", info_cost: { basic: 12, pref_each: 4, tips_each: 4, escape: 12 },
+    observation_bonus: [{ level: 1, work_speed: 6 }, { level: 2, success_rate: 0.04, unlock: "gift" }, { level: 3, work_speed: 6, unlock: ["suit", "weapon"] }, { level: 4, success_rate: 0.04 }],
+    gift_unlock: 2,
+    guidelines: ["작업 결과가 좋음이면 클리포트 카운터가 줄어든다. 격리실 안에서 직원이 패닉에 빠져도 줄어든다.",
+      "카운터가 줄어들수록 꽃이 핀다. 0이 되면 만개하고, 최대 5명의 직원이 꽃에 이끌려 격리실로 걸어간다.",
+      "이끌린 직원의 머리 위에는 꽃이 뜬다. 때리면 깨어난다. 이 타격은 피해를 주지 않는다.",
+      "한 명이 격리실에 닿으면 나무가 그를 삼킨다. 나머지는 풀려나며 WHITE 피해를 입는다.",
+      "직원을 삼킨 나무는 만개한 채로 남는다. 그 다음 작업이 끝나면 꽃잎이 흩날려 시설의 모든 직원이 HP와 SP를 전부 회복한다.",
+      "만개해 직원을 부르는 동안에는 작업할 수 없다."],
+    story: [{ obs: 0, text: "해가 들지 않는 격리실에서도 피는 벚나무. 밑동에 사람 하나 들어갈 만한 구멍이 있다." },
+      { obs: 1, text: "꽃이 필수록 직원들이 일손을 놓고 그쪽을 본다." },
+      { obs: 2, text: "꽃구경을 간다던 직원은 돌아오지 않았다. 다음 날 나무는 유난히 붉었다." },
+      { obs: 3, text: "꽃잎이 날리던 날, 다친 직원이 하나도 없었다. 한 명이 모자랐을 뿐이다." }],
+    ego: {
+      weapon: { id: "cherry", name: "벚꽃", risk: "TETH", type: "WHITE", damage: [1, 2], speed: "매우 빠름", range: "김", kind: "부채", cost: 25, stock: 1, req: {}, special: "부채질 한 번에 꽃잎 셋이 날아간다." },
+      suit: { id: "cherry", name: "벚꽃", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 0.7, PALE: 2.0 }, cost: 30, stock: 1, req: { temperance: 2 } },
+      gift: { id: "cherry", name: "벚꽃", slot: "모자", chance: 0.08, bonus: { prudence: 2, move: 2, atk: 2 } },
+    },
+    flavor: { 0: ["꽃잎 하나가 떨어진다."], 2: ["가지가 바람도 없이 흔들린다."], 4: ["밑동의 구멍이 조금 넓어진 것 같다."], 6: ["꽃향기가 짙다."], 8: ["아름답다고 생각했다."] },
+  },
   shy_look: {
     id: "shy_look", code: "O-01-92", name_ko: "수줍은 오늘의 표정", name_en: "Today's Shy Look", risk: "TETH", escape: false, qliphoth_max: null,
     portrait: "shy_look_portrait", work_damage: { type: "BLACK", min: 2, max: 3 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 15000,
@@ -322,7 +349,7 @@ export const ABNOS = {
   },
 };
 
-export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath"];
+export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath", "cherry_grave"];
 
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {
@@ -332,6 +359,7 @@ export const GIFT_DEFS = {
   horn: { name: "뿔", slot: "hat", abno: "beauty_beast", stats: { fortitude: 2, prudence: 2 }, sub: {} },
   expression: { name: "오늘의 표정", slot: "eye", abno: "shy_look", stats: { prudence: -2 }, sub: { rate: 4, work: 4 } },
   wrist: { name: "손목긋개", slot: "hand", abno: "bloodbath", stats: {}, sub: { rate: 2, work: 2 } },   // Korean wiki: +2 / +2
+  cherry: { name: "벚꽃", slot: "hat", abno: "cherry_grave", stats: { prudence: 2 }, sub: { move: 2, atk: 2 } },
   regret: { name: "후회", slot: "mouth", abno: "murderer", stats: { fortitude: 2, prudence: 2 }, sub: {} },
   wingbeat: { name: "날갯짓", slot: "hand", abno: "fairy_festival", stats: {}, sub: { rate: 2, work: 2 } },
   soda: { name: "소다", slot: "mouth2", abno: "wellcheers", stats: { fortitude: 2 }, sub: {} },

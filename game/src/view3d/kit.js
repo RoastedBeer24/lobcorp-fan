@@ -194,6 +194,15 @@ const W = {
       .box(P, rd, -0.3, 3.2, -1.2, 0.6, 8.4, 2.3).box(P, rdD, -0.32, 3.2, 0.9, 0.64, 8.2, 0.5).box(P, rd, -0.3, 11.6, -1, 0.6, 1.2, 1.7).box(P, rd, -0.3, 12.8, -0.6, 0.6, 1, 1.1);
     for (let i = 0; i < 6; i++) b.box(P, rdD, -0.32, 4 + i * 1.3, -1.55, 0.64, 0.7, 0.4);
   },
+  // 벚꽃: a folding fan spread upward and forward — dark ribs from a green rivet, crimson leaves, a pale blossom on each
+  cherry(b, P) {
+    const rib = mat("w_ch_rib", { base: "#3a1020", amt: 0.06 }), leaf = mat("w_ch_leaf", { base: "#c8204a", pat: "cloth", amt: 0.06 }), leafD = mat("w_ch_leafD", { base: "#8a1434", amt: 0.05 }), pk = mat("w_ch_pk", { base: "#f8a8c8", amt: 0.03 }), gem = mat("w_ch_gem", { base: "#3ad890", emissive: true });
+    b.box(P, rib, -0.45, -2.4, -0.6, 0.9, 3, 1.2).box(P, gem, -0.6, -0.3, -0.5, 1.2, 1, 1);
+    for (let i = 0; i < 7; i++) { const a = 8 + i * 15, r = (a * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+      b.box(P, rib, -0.2, c * 3.4 - 3.4, s * 3.4 - 0.25, 0.4, 6.8, 0.5, { r: [a, 0, 0] })
+        .box(P, i % 2 ? leafD : leaf, -0.14, c * 7.2 - 2.6, s * 7.2 - 1.15, 0.28, 5.2, 2.3, { r: [a, 0, 0] })
+        .box(P, pk, -0.2, c * 7.6 - 0.5, s * 7.6 - 0.5, 0.4, 1, 1, { r: [a + 45, 0, 0] }); }
+  },
   pistol(b, P) { const m = mat("w_pistol", { base: "#1e1c28", amt: 0.06 }); b.box(P, m, -0.5, -1.8, -0.7, 1, 3.9, 1.5).box(P, m, -0.6, 2, -0.9, 1.2, 1.6, 5.4).box(P, mat("steel"), -0.3, 2.4, 4.5, 0.6, 0.7, 0.5).box(P, m, -0.25, 3.6, 3.6, 0.5, 0.4, 0.5).box(P, m, -0.25, 0.8, 0.6, 0.5, 1.2, 1.2); },
 };
 // E.G.O gifts as small objects (UI pictures)
@@ -207,6 +216,10 @@ const G = {
   horn(b, P) { const hn = mat("b_horn", { base: "#8a8c70", amt: 0.06 }), fl = mat("b_flower", { base: "#c8287c", emissive: true, amt: 0.05 }); for (const sx of [-1, 1]) { b.box(P, hn, sx * 3 - 0.9, 0, -0.9, 1.8, 3.4, 1.8, { r: [0, 0, sx * -20] }).box(P, hn, sx * 4.6 - 0.7, 3, -0.7, 1.4, 3, 1.4, { r: [0, 0, sx * -44] }).box(P, hn, sx * 6.6 - 0.5, 4.6, -0.5, 1, 2.4, 1, { r: [0, 0, sx * -80] }); b.box(P, fl, sx * 5 - 1, 5.4, -1, 2, 2, 2).box(P, fl, sx * 7.4 - 0.8, 3.6, -0.8, 1.6, 1.6, 1.6); } },
   expression(b, P) { const sk = mat("s_mask", { base: "#e8c8a8", amt: 0.04 }), dk = mat("dark"); b.box(P, sk, -4.6, 0, 0, 9.2, 10, 0.8).box(P, dk, -3.2, 5.6, 0.8, 2, 1.8, 0.2).box(P, dk, 1.2, 5.6, 0.8, 2, 1.8, 0.2).box(P, dk, -2, 2.2, 0.8, 4, 0.8, 0.2).box(P, dk, -2.6, 2.8, 0.8, 0.8, 0.7, 0.2).box(P, dk, 1.8, 2.8, 0.8, 0.8, 0.7, 0.2); },
   wrist(b, P) { const bd = mat("w_wr_b", { base: "#d8a070", pat: "wrap", amt: 0.07 }), bl = mat("lampRed"); b.box(P, bd, -3, 0, -2, 6, 5, 4).box(P, bd, -3.3, 1.2, -2.3, 6.6, 0.8, 4.6).box(P, bd, -3.3, 3.2, -2.3, 6.6, 0.8, 4.6).box(P, bl, -1.4, 2.1, 2.3, 2.8, 0.5, 0.1); },
+  cherry(b, P) { const cb = mat("w_ch_leafD", { base: "#8a1434", amt: 0.05 }), pk = mat("w_ch_pk", { base: "#f8a8c8", amt: 0.03 }), ct = mat("g_ch_c", { base: "#c81860" }), gn = mat("w_ch_gem", { base: "#3ad890", emissive: true });
+    b.box(P, cb, -7, 5, 0, 9, 1.6, 0.7); for (let i = 0; i < 7; i++) b.box(P, cb, -6.8 + i * 1.3, 0.6 + i * 0.2, 0, 0.7, 4.6 - i * 0.2, 0.6);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; b.box(P, pk, 3.6 + Math.cos(a) * 2.6 - 1.5, 5.4 + Math.sin(a) * 2.6 - 1.5, 0.4, 3, 3, 0.6, { r: [0, 0, 45 + i * 72] }); }
+    b.box(P, ct, 2.8, 4.6, 0.9, 1.6, 1.6, 0.4).box(P, gn, 4.6, 0.4, 0.3, 0.9, 2.2, 0.5).box(P, pk, 4.4, -1.2, 0.3, 1.3, 1.6, 0.5); },
   noise(b, P) { const dk = mat("dark"), cols = ["#e84a9a", "#3ad84a", "#7a3ac8", "#e8e8f0", "#4fc8d0"]; b.box(P, dk, -4, 0, 0, 8, 8, 1); for (let i = 0; i < 9; i++) b.box(P, mat(`n_g${i % 5}b`, { base: cols[i % 5], emissive: true }), -3.2 + (i % 3) * 2.2, 0.8 + Math.floor(i / 3) * 2.2, 1, 1.8, 1.8, 0.3); },
 };
 export function giftModel(id) { const m = new Model(); (G[id] || G.noise)(m, "root"); return m.build(); }
@@ -220,7 +233,7 @@ export function setWeaponStage(root, st) { const P = root?.userData.parts; if (!
 const SUITS = {
   standard: { coat: "#2e2e3a", pants: "#24242e", shirt: "#eeeef2" }, clerk: { coat: "#6a6878", pants: "#3a3846", shirt: "#dcdae4", tie: "#3a3a48" },
   solitude: { coat: "#c8c4d8", pants: "#6a86b0", knee: "#7a8468" }, horn: { coat: "#1c1c22", pants: "#2a2a30", knee: "#3a2a20" }, wedge: { coat: "#7a6a5a", pants: "#8a7a64", knee: "#1c1c22" },
-  expression: { coat: "#3a1a1c", pants: "#3a1a1c", knee: "#e8b8a8" }, wrist: { coat: "#d0a060", pants: "#c89858", knee: "#c01818" },
+  expression: { coat: "#3a1a1c", pants: "#3a1a1c", knee: "#e8b8a8" }, cherry: { coat: "#5a1024", pants: "#5a1024", shoe: "#3a2018" }, wrist: { coat: "#d0a060", pants: "#c89858", knee: "#c01818" },
   penitence: { coat: "#1e2a4a", pants: "#1c2440", knee: "#6a2428" }, redeyes: { coat: "#17131c", pants: "#121016" }, regret: { coat: "#cdbd9c", pants: "#1a1a20" },
   wingbeat: { coat: "#5ccab0", pants: "#4ab89e", knee: "#3a9a86", shoe: "#1c1c24" }, soda: { coat: "#e08a2a", pants: "#2c2a78", shoe: "#d8c820", knee: "#a8a020" }, noise: { coat: "#5cb8a0", pants: "#4a8a7c" }, daredevil: { coat: "#1a1a20", pants: "#141418" },
 };
@@ -273,6 +286,12 @@ export function employeeModel(m) {
   } else if (sid === "solitude") {   // a pale lavender jacket under an olive breastplate, blue trousers
     const ol = colorMat("#7a8468", "plate", 0.06), od = colorMat("#5c644e", "flat", 0.05); collar();
     M.box("body", ol, -3, 9.4, F, 6, 5.6, 0.45).box("body", od, -2.4, 12.6, F + 0.45, 4.8, 0.5, 0.15).box("body", od, -1.6, 10.2, F + 0.45, 3.2, 1.6, 0.15).box("body", ol, -3.9, 7.4, -2.25, 7.8, 2.2, 4.5).box("body", ol, 2.9, 13.6, -2.2, 1.9, 1.5, 4.4).box("body", ol, -4.8, 13.6, -2.2, 1.9, 1.5, 4.4);
+  } else if (sid === "cherry") {   // deep crimson cloth strewn with blossoms, pale and red; white at the collar, the cuffs and the ankles
+    const pk = colorMat("#f4a0c0", "flat", 0.03), rd = colorMat("#c82848", "flat", 0.04), wh = colorMat("#f4f0ee"); collar(); tie("#f4f0ee");
+    const dot = (g, x, y, z, big, m) => { const s = big ? 1.5 : 0.9; M.box(g, m, x, y + s * 0.3, z, s, s * 0.4, 0.14).box(g, m, x + s * 0.3, y, z, s * 0.4, s, 0.14); };
+    for (const [x, y, b, c] of [[-3.6, 12.2, 1, 0], [1.6, 12.8, 0, 1], [-1.2, 10.2, 0, 1], [2, 9.2, 1, 0], [-3.4, 8, 0, 0], [0.2, 7.4, 0, 1]]) dot("body", x, y, F, b, c ? rd : pk);
+    for (const [g, x0] of [["armL", -6.05], ["armR", 3.45]]) { M.box(g, wh, x0 - 0.05, 8.2, -1.55, 2.7, 0.9, 3.1); dot(g, x0 + 0.5, 12, 1.5, 1, pk); dot(g, x0 + 1.2, 10, 1.5, 0, rd); }
+    for (const [g, x0] of [["legL", -3.4], ["legR", 0.6]]) { dot(g, x0 + 0.3, 5.4, 1.55, 1, pk); dot(g, x0 + 1.5, 3.2, 1.55, 0, rd); dot(g, x0 + 0.2, 1.6, 1.55, 0, pk); M.box(g, wh, x0 - 0.05, 0.9, -1.45, 2.9, 0.7, 3.1); }
   } else if (sid === "horn") {   // black, a brown leather apron, the magenta flower at the breast
     const lt = colorMat("#4a3424", "plate", 0.07), fl = mat("b_flower", { base: "#c8287c", emissive: true, amt: 0.05 }); collar(); tie();
     M.box("body", lt, -3.2, 6.6, F, 6.4, 4.4, 0.4).box("body", lt, -3.9, 6.4, -2.25, 7.8, 1.6, 4.5).box("body", fl, -3, 11.6, F + 0.1, 2.2, 2.2, 0.5).box("body", fl, -2.6, 12, F + 0.6, 1.4, 1.4, 0.3).box("body", colorMat("#2a2a30"), 2.9, 13.4, -2.2, 2, 1.7, 4.4);
@@ -348,6 +367,7 @@ export function employeeModel(m) {
   if (g.hat === "penitence") for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; M.box("head", mat(i % 2 ? "w_thorn" : "w_penwrap", { base: i % 2 ? "#541c18" : "#7c2a28" }), Math.cos(a) * 5.2 - 0.7, 22.7, Math.sin(a) * 4.8 - 0.7, 1.4, i % 2 ? 2.6 : 1.6, 1.4); }
   if (g.hat === "armor") M.box("head", mat(`flame${m.armorStage || 0}`, { base: ["#3a6ae8", "#7ac8f0", "#f09a29", "#e8574a"][Math.min(3, m.armorStage || 0)], emissive: true }), -1.2, 22.8, -1.2, 2.4, 3.4, 2.4);
   if (g.eye === "redeyes") M.box("head", dark, -4.6, 14.6, 5.2, 4, 3.2, 0.25).box("head", dark, 0.6, 14.6, 5.2, 4, 3.2, 0.25).box("head", colorMat("#8a8c9c", "flat", 0.02), -4.1, 15.1, 5.4, 3, 2.2, 0.15).box("head", colorMat("#8a8c9c", "flat", 0.02), 1.1, 15.1, 5.4, 3, 2.2, 0.15).box("head", dark, -0.8, 16.2, 5.2, 1.6, 0.6, 0.25).box("head", dark, -5.6, 16.4, -2, 0.3, 0.6, 7.4).box("head", dark, 5.3, 16.4, -2, 0.3, 0.6, 7.4);
+  if (g.hat === "cherry") { const pk = colorMat("#f8a8c8", "flat", 0.03), cb = colorMat("#8a1434"); M.box("head", cb, 3.2, 20.2, 0.4, 2.6, 0.7, 3.4, { r: [0, 0, -18] }); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; M.box("head", pk, 5.3, 20.6 + Math.sin(a) * 1.3 - 0.8, 2.2 + Math.cos(a) * 1.3 - 0.8, 0.5, 1.6, 1.6); } M.box("head", colorMat("#c81860"), 5.6, 20.2, 1.8, 0.4, 0.8, 0.8); }
   if (g.eye === "solitude") { const st = mat("steel"), gl = colorMat("#d8dcec", "flat", 0.02); M.box("head", st, -4.6, 14.5, 5.2, 4, 3.2, 0.2).box("head", st, 0.6, 14.5, 5.2, 4, 3.2, 0.2).box("head", gl, -4.1, 15, 5.35, 3, 2.2, 0.15).box("head", gl, 1.1, 15, 5.35, 3, 2.2, 0.15).box("head", st, -0.6, 16.2, 5.2, 1.2, 0.5, 0.2); }
   if (g.eye === "expression") { const sk = colorMat("#e8c8a8", "flat", 0.04); M.box("head", sk, -5.2, 12.2, 5.2, 10.4, 9.6, 0.5).box("head", dark, -3.6, 17, 5.7, 2, 1.8, 0.15).box("head", dark, 1.6, 17, 5.7, 2, 1.8, 0.15).box("head", dark, -2, 14, 5.7, 4, 0.7, 0.15); }
   if (g.hat === "horn") { const hn = mat("b_horn", { base: "#8a8c70", amt: 0.06 }), fl = mat("b_flower", { base: "#c8287c", emissive: true, amt: 0.05 }); for (const sx of [-1, 1]) M.box("head", hn, sx * 3.6 - 0.7, 22, -0.7, 1.4, 2.8, 1.4, { r: [0, 0, sx * -24] }).box("head", hn, sx * 5.2 - 0.6, 24, -0.6, 1.2, 2.4, 1.2, { r: [0, 0, sx * -56] }).box("head", fl, sx * 6.4 - 0.8, 25.2, -0.8, 1.6, 1.6, 1.6); }

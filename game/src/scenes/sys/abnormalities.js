@@ -61,6 +61,57 @@ export class Abnormalities {
     const until = this.time.now + 30000; if (me) this.state.heldUntil = until; else who.heldUntil = until;
     for (let i = 1; i <= 5; i++) this.time.delayedCall(i * 6000, () => { const o = me ? this.playerTarget() : who; if (me ? this.state.dead : !who.alive) return; this.hitEmployee(o, "WHITE", 4 + Math.floor(Math.random() * 3), "TETH", false); });
   }
+  // ---- 벚꽃의 무덤's captives: o.captive (NPC) / state.captive (me) = the unit that draws them ----
+  captiveOf(o) { return (o?.isPlayer ? this.state.captive : o?.captive) || null; }
+  canBeCaptive(o, u) {
+    if (o.isPlayer) return !this.state.dead && !this.state.panic && !this.state.working && !this.riding && floorOf(this.player) === u.slot.floor && !this.state.captive;
+    return o.alive && !o.isGuest && !o.panic && !o.captive && o.state !== "work" && o.state !== "gone" && !this.carrierOf?.(o) && !(this.time.now < (o.heldUntil || 0));
+  }
+  setCaptive(o, u) {
+    if (o.isPlayer) { this.state.captive = u; this.state.capHits = 0; this.ui.closeModal?.(); this.ui.log(`<b>꽃이 보인다. 발이 저절로 움직인다 — 공격을 연타해 정신을 차려라.</b>`, "bad"); this.cue?.("charm"); }
+    else { o.captive = u; o.task = { kind: "captive" }; o.path = []; o.onArrive = null; o.wandering = false; o.chat = null; if (o.state !== "panic") o.state = "idle"; }
+  }
+  // wakes a captive: by a colleague's blow (by = their name), on their own (me: by = "self"), or let go by the tree (hurt = [min, max] WHITE)
+  freeCaptive(o, by, hurt) {
+    if (!this.captiveOf(o)) return false;
+    if (o.isPlayer) { this.state.captive = null; this.ui.log(by === "self" ? "정신을 차렸다. 꽃에서 눈을 뗐다." : by ? `${by} 직원이 당신을 때려 깨웠다.` : "꽃이 당신을 놓아주었다.", "good"); }
+    else { o.captive = null; if (o.task?.kind === "captive") o.task = null; o.path = []; o.onArrive = null; o.state = o.panic ? "panic" : "idle"; if (by) this.ui.log(`${by === "me" ? "당신이" : `${by} 직원이`} ${o.name} 직원을 때려 깨웠다.`, "good"); }
+    this.playFx("petals", o.x, o.y - 8);
+    if (hurt) this.hitEmployee(o, "WHITE", Phaser.Math.Between(...hurt), "TETH", false);
+    return true;
+  }
+  takenByCherry(o, u) {
+    this.playFx("hit", o.x, o.y - 8, { v: "WHITE", flip: false });
+    if (o.isPlayer) { this.state.captive = null; this.G.employee.hp = 0; this.die(`${u.data.name_ko}에 이끌려 들어가`); }
+    else { o.captive = null; o.task = null; o.hp = 0; this.ui.log(`<b>${o.name} 직원이 ${u.data.name_ko} 격리실로 끌려 들어갔다.</b>`, "bad"); o.die(); }
+  }
+  // a captive in sight for an NPC to wake (regular employees only)
+  captiveNear(ag) {
+    let best = null, bd = Infinity;
+    for (const o of this.everyone()) { if (o === ag || !this.captiveOf(o) || !this.sees(ag, o)) continue; const d = Math.hypot(o.x - ag.x, o.y - ag.y); if (d < bd) { bd = d; best = o; } }
+    return best;
+  }
+  // me, drawn to the tree: walk the way there; every attack press pulls at it (8 of them break it)
+  captiveMove(time) {
+    const u = this.state.captive, at = { x: u.slot.door.x, y: u.slot.door.y + (u.slot.top ? 12 : -12) };
+    if (time > (this._capT || 0) || !this._capP) { this._capT = time + 300; this._capP = pathTo(this.player, at)[0] || at; }
+    const p = Math.hypot(this._capP.x - this.player.x, this._capP.y - this.player.y) < 3 ? at : this._capP, dx = p.x - this.player.x, dy = p.y - this.player.y, d = Math.hypot(dx, dy) || 1;
+    if (time > (this._capF || 0)) { this._capF = time + 1300; this.floatText(`공격 연타! ${this.state.capHits || 0}/8`, "#ff8ab8"); }
+    return { vx: dx / d, vy: dy / d, mul: 0.45 };
+  }
+  captiveStruggle() {
+    if (!this.state.captive) return false;
+    this.state.capHits = (this.state.capHits || 0) + 1; this.playFx("calm", this.player.x, this.player.y);
+    if (this.state.capHits >= 8) this.freeCaptive(this.playerTarget(), "self");
+    return true;
+  }
+  // full bloom spent: everyone alive is whole again
+  cherryBurst(u) {
+    const e = this.G.employee; if (!this.state.dead) { e.hp = maxHp(e); if (!this.state.panic) e.sp = maxSp(e); }
+    for (const a of this.agents) if (a.alive) { a.hp = maxHp(a.m); if (!a.panic) a.sp = maxSp(a.m); }
+    (u.vis ||= {}).burstAt = this.time.now; this.cue?.("bloom"); this.ui.renderHud();
+    for (const o of this.everyone()) this.playFx("petals", o.x, o.y - 6);
+  }
   addCocoon() { /* counted on the unit (u.cocoons); the 3D model shows the cocoons */ }
   lowerQliphoth(u, n, why) {
     if (u.qli == null || u.breach) return;

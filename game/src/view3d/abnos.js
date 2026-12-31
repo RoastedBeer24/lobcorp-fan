@@ -273,6 +273,37 @@ function bloodbath() {
   return M.build();
 }
 // a part's resting height (its pivot): motion is added to it, never put in its place
+// 벚꽃의 무덤: a twisted dark-red trunk on spread roots, a hollow at its foot just wide enough for a person; bare limbs
+// with a few buds (s0), then blossom along the limbs (s1), then thick clusters (s2), then one great cloud of pink (s3)
+function cherryGrave() {
+  const M = new Model(), bark = mat("c_bark", { base: "#4a1c18", pat: "wood", amt: 0.1 }), barkD = mat("c_barkD", { base: "#2e100e", amt: 0.08 }), barkL = mat("c_barkL", { base: "#6a2a20", amt: 0.08 }), hole = mat("dark"), gold = mat("c_gold", { base: "#c8a040", amt: 0.05 }),
+    pk = mat("c_pk", { base: "#f8a8c8", amt: 0.04 }), pkL = mat("c_pkL", { base: "#ffd4e4", amt: 0.03 }), rose = mat("c_rose", { base: "#e8508c", amt: 0.05 }), deep = mat("c_deep", { base: "#c81860", amt: 0.05 });
+  M.part("tree", [0, 0, 0]).part("s0", [0, 0, 0], "tree").part("s1", [0, 0, 0], "tree").part("s2", [0, 0, 0], "tree").part("s3", [0, 0, 0], "tree").part("fall", [0, 0, 0]);
+  const R = rnd(77), tips = [], mids = [];
+  // a limb as a run of small blocks from a to b, thinning; remembers points along it for the blossom
+  const limb = (a, b, t0, t1) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.ceil(L / 1.3));
+    for (let i = 0; i <= n; i++) { const k = i / n, w = t0 + (t1 - t0) * k, x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k, z = a[2] + (b[2] - a[2]) * k; M.box("tree", i % 3 === 1 ? barkL : bark, x - w / 2, y - w / 2, z - w / 2, w, w + 0.5, w); if (t0 < 2.4 && i > n * 0.3 && i % 2 === 0) mids.push([x, y, z]); }
+    tips.push(b); };
+  // roots and the trunk (leaning, twisting), the hollow facing the door
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + 0.4, r = 12 + R() * 5; limb([Math.cos(a) * 3, 2.4, Math.sin(a) * 3], [Math.cos(a) * r, 0.4, Math.sin(a) * r], 3.2, 1.2); }
+  tips.length = 0; mids.length = 0;
+  M.box("tree", bark, -6.5, 0, -6, 13, 7, 11).box("tree", barkD, -7.6, 0, -4.4, 15.2, 3.6, 8.6).box("tree", bark, -5.4, 6.6, -5, 10.4, 5, 9).box("tree", barkL, -3.8, 11, -4, 8.4, 4.4, 7.6).box("tree", bark, -2.2, 15, -3.2, 7.2, 4, 6.4)
+    .box("tree", hole, -2.6, 0.4, 3.9, 5.2, 6.2, 1.6).box("tree", hole, -1.9, 6.4, 3.9, 3.8, 1.6, 1.3).box("tree", barkD, -3.4, 0, 4.9, 0.9, 7, 1).box("tree", barkD, 2.5, 0, 4.9, 0.9, 7, 1).box("tree", barkD, -2.6, 7.6, 4.9, 5.2, 0.9, 1)
+    .box("tree", gold, -1.6, 0.5, 4.6, 3.2, 0.5, 0.6).box("tree", gold, -1.6, 4.6, 4.6, 3.2, 0.4, 0.6).box("tree", barkD, -1.3, 1, 4.5, 2.6, 3.6, 0.5);   // the lid of what lies inside
+  const fork = [1.2, 18, 0];
+  const main = [[-21, 25, 3], [20, 27, -2], [-6, 33, -14], [7, 32, 14], [-14, 30, 13], [15, 24, -13], [0, 38, 0], [-16, 21, -9], [13, 31, 9]];
+  for (const e of main) { const m = [fork[0] + (e[0] - fork[0]) * 0.5 + (R() - 0.5) * 3, fork[1] + (e[1] - fork[1]) * 0.62, fork[2] + (e[2] - fork[2]) * 0.5 + (R() - 0.5) * 3]; limb(fork, m, 3.6, 2.3); limb(m, e, 2.3, 1.2);
+    for (let j = 0; j < 3; j++) { const k = 0.3 + j * 0.3, p = [m[0] + (e[0] - m[0]) * k, m[1] + (e[1] - m[1]) * k, m[2] + (e[2] - m[2]) * k]; limb(p, [p[0] + (R() - 0.5) * 15, Math.min(40, p[1] + 2 + R() * 6), p[2] + (R() - 0.5) * 15], 1.1, 0.6); } }
+  const C = [pk, pkL, rose, deep];
+  for (const [i, p] of tips.entries()) M.box("s0", C[i % 2], p[0] - 0.6, p[1] + 0.2, p[2] - 0.6, 1.2, 1.2, 1.2);
+  for (const [i, p] of mids.entries()) { if (i % 2 === 0) M.box("s1", C[i % 3], p[0] - 1 + (R() - 0.5) * 2, p[1] + 0.4 + R(), p[2] - 1 + (R() - 0.5) * 2, 2, 2, 2); }
+  for (const [i, p] of tips.entries()) { M.box("s1", C[(i + 1) % 3], p[0] - 1.3, p[1] - 0.4, p[2] - 1.3, 2.6, 2.6, 2.6); ball(M, "s2", C[i % 4], p[0], Math.min(39, p[1] + 0.5), p[2], 2.4 + R() * 1.2); }
+  for (const [i, p] of mids.entries()) if (i % 2 === 0) ball(M, "s2", C[(i + 2) % 4], p[0] + (R() - 0.5) * 3, p[1] + 1 + R() * 2, p[2] + (R() - 0.5) * 3, 1.8 + R());
+  for (let i = 0; i < 70; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 23, y = 25 + R() * 13 - r * 0.22; ball(M, "s3", C[i % 7 === 0 ? 3 : i % 3], Math.cos(a) * r, Math.min(38.5, y), Math.sin(a) * r, 2.6 + R() * 1.8); }
+  for (let i = 0; i < 90; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 25, y = 22 + R() * 17 - r * 0.2; M.box("s3", C[i % 2], Math.cos(a) * r - 0.7, Math.min(40, y), Math.sin(a) * r - 0.7, 1.4, 1.4, 1.4); }
+  for (let i = 0; i < 16; i++) { const a = R() * Math.PI * 2, r = 4 + R() * 20; M.box("fall", C[i % 2], Math.cos(a) * r, R() * 26, Math.sin(a) * r, 0.9, 0.2, 0.9); }
+  return M.build();
+}
 const y0 = (o) => (o.userData.y0 ??= o.position.y);
 const sway = (o, t, a = 0.04, sp = 0.9) => { o.rotation.z = Math.sin(t * sp) * a; o.rotation.x = Math.cos(t * sp * 0.8) * a * 0.7; };
 export const ABNO3D = {
@@ -287,6 +318,11 @@ export const ABNO3D = {
   old_lady: { make: oldLady, pose(r, t, u) { const P = r.userData.parts; P.rock.rotation.x = Math.sin(t * 1.1) * 0.07; P.head.rotation.x = 0.12 + Math.sin(t * 0.7) * 0.04; P.sol.visible = !!u?.vis?.sol; P.sol.rotation.y = t * 0.15; } },
   beauty_beast: { make: beast, pose(r, t, u) { const P = r.userData.parts, w = !!u?.vis?.weak; P.body.rotation.y = 0.95; P.head.rotation.x = (w ? 0.5 : 0.18) + Math.sin(t * 0.9) * 0.04; P.body.position.y = y0(P.body) + (w ? -1.6 : 0) + Math.sin(t * 1.6) * 0.25; P.wound.visible = w; } },
   wall_lady: { make: wallLady, pose(r, t, u) { const P = r.userData.parts; P.head.rotation.x = Math.sin(t * 0.5) * 0.03; const sc = u?.vis?.scream; P.torso.rotation.x = Math.sin(t * 0.8) * 0.015; } },
+  cherry_grave: { make: cherryGrave, pose(r, t, u, s) { const P = r.userData.parts, st = !u ? 2 : u.vis?.full || u.vis?.cap ? 3 : Math.max(0, Math.min(3, (u.data?.qliphoth_max ?? 3) - (u.qli ?? 3)));   /* (no unit: the picture for the UI) */
+    P.s1.visible = st >= 1; P.s2.visible = st >= 2; P.s3.visible = st >= 3; P.fall.visible = st >= 2;
+    const b = u?.vis?.burstAt && s ? Math.max(0, 1 - (s.time.now - u.vis.burstAt) / 2500) : 0;
+    P.tree.rotation.z = Math.sin(t * 0.5) * 0.012; P.s3.scale.setScalar(1 + Math.sin(t * 0.9) * 0.012 + b * 0.25); P.s2.scale.setScalar(1 + b * 0.2);
+    P.fall.position.y = 8 - ((t * (3 + b * 14)) % 8); P.fall.rotation.y = t * 0.25; } },
   shy_look: { make: shyLook, pose(r, t, u) { const P = r.userData.parts, f = u?.vis?.face ?? 2; for (let i = 0; i < 5; i++) P[`g${i}`].visible = i === f;
     const h = P.hider; h.userData.x = (h.userData.x ?? SHY_X[f]) + (SHY_X[f] - (h.userData.x ?? SHY_X[f])) * 0.12; h.position.x = h.userData.x; h.rotation.z = Math.sin(t * 1.3) * 0.03; P.sheet.rotation.x = Math.sin(t * 0.9) * 0.02; } },
   bloodbath: { make: bloodbath, pose(r, t, u) { const P = r.userData.parts, n = u?.vis?.hands || 0; P.blood.position.y = y0(P.blood) + Math.sin(t * 1.3) * 0.15; P.arm.rotation.z = Math.sin(t * 0.9) * 0.05; for (let i = 0; i < 3; i++) { const h = P[`h${i}`]; h.visible = i < n; h.position.y = y0(h) + Math.sin(t * 1.5 + i * 2) * 0.5; h.rotation.z = Math.sin(t * 1.1 + i) * 0.12; } } },

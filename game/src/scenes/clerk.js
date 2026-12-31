@@ -26,7 +26,7 @@ export class ClerkAgent extends Agent {
   get busy() { return this.state === "panic" || this.state === "dead"; }
   gun() { return this.m.gunUp ? CLERK_GUN.up : CLERK_GUN.base; }
   update(time, dt) {
-    if (this.alive && !this.panic && this.state !== "gone" && !this.sidestep) this.combat(time);
+    if (this.alive && !this.panic && !this.captive && this.state !== "gone" && !this.sidestep) this.combat(time);
     super.update(time, dt);
   }
   // a breaching abnormality in sight on this floor: keep 40~85 px away, shoot, reload when empty
@@ -68,6 +68,7 @@ export class ClerkAgent extends Agent {
   }
   startPanic() {
     if (this.panic || !this.alive) return;
+    if (this.captive) { this.captive = null; this.task = null; }
     const now = this.s.time.now;
     this.panic = { type: "temperance", lv: 1, clerk: true, next: 0, start: now, nextRoll: now + 30000, recoverAt: now + rnd(25000, 40000) };
     this.state = "panic"; this.path = []; this.onArrive = null; this.panicSeen = new Set(); this.drawn = false; this.fighting = false;
