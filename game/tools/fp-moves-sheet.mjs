@@ -9,7 +9,10 @@ const SETS = { baton: [["diagR", 380], ["diagL", 380], ["sweepR", 300], ["slam",
   regret: [["sweepR", 520], ["sweepL", 480], ["slam", 620], ["H:quake", 620], ["S:whirl", 920]],
   daredevil: [["sweepR", 280], ["sweepL", 280], ["rise", 300], ["thrust", 300], ["overhead", 420], ["H:iaiDown", 520], ["S:chiburi", 520]],
   wingbeat: [["flick", 300], ["flickL", 300], ["diagR", 340], ["sweepL", 460], ["S:bless", 850]],
-  soda: [["shot", 170], ["S:can", 1500]] };
+  soda: [["shot", 170], ["S:can", 1500]],
+  solitude: [["shot", 170]], expression: [["shot", 170]], wedge: [["shot", 220]], cherry: [["shot", 170]], match: [["shot", 260]], beak: [["shot", 170]], dream: [["shot", 170]],
+  horn: [["thrust", 360], ["sweepR", 460], ["H:thrust", 520]], fragment: [["thrust", 360], ["sweepL", 460], ["H:thrust", 520]], wrist: [["diagR", 240], ["diagL", 240], ["thrust", 260]],
+  cute: [["diagR", 300], ["diagL", 300], ["H:slam", 480]], lantern: [["sweepR", 520], ["sweepL", 480], ["slam", 620], ["H:quake", 620]] };
 const out = process.argv[2] || ".", only = process.argv[3] ? process.argv[3].split(",") : Object.keys(SETS);
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const g = await openGame(b, { url: "http://localhost:4198/?view=3d", viewport: { width: 1280, height: 720 } }); g.page.on("pageerror", (e) => console.log("ERR", e.message));
