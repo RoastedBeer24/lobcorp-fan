@@ -144,7 +144,7 @@ export const hostMethods = {
       case "carry": { const c = this.corpses.find((x) => x.id === +a.id); return c && Math.hypot(c.x - ga.x, c.y - ga.y) < 20 && this.pickCorpse(c, ga); }
       case "drop": return this.dropCorpse(ga);
       case "dispose": return this.disposeCorpse(ga);
-      case "tool": return a.op === "faith" ? this.useFaith(ga) : a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
+      case "tool": if (a.op === "tuse" || a.op === "tret") { const u = this.units[+a.u]; return u?.data ? (a.op === "tuse" ? this.toolUse(u, ga) : this.toolReturn(u, ga)) : null; } return a.op === "faith" ? this.useFaith(ga) : a.op === "use" ? this.useHeart(ga) : this.returnHeart(ga);
       case "vote": return this.castVote(key, +a.r || 0, a.id);
       case "upg": return this.upgradeStat(key, a.statId);
       case "look": if (a.look && typeof a.look === "object") this.setLook(key, a.look, a.name); return;
@@ -263,7 +263,7 @@ export const hostMethods = {
     const G = this.G, now = this.time.now;
     const units = this.units.map((u) => ({
       id: u.id, cd: Math.max(0, u.cd - now), lock: Math.max(0, u.lock - now), busy: u.breach ? "탈출 중" : !u.user || u.user === ga ? null : u.user === "me" ? G.employee.name : u.user.name,
-      melt: u.melt ? { left: u.melt.left } : null, breach: !!u.breach, takeable: u.user !== ga && this.canTakeOver(u), qli: u.qli, vs: u.vis || null, penalty: u.penalty, am: !!u.st?.autoManage, ov: u.overload || 0, cocoons: u.cocoons,
+      melt: u.melt ? { left: u.melt.left } : null, breach: !!u.breach, takeable: u.user !== ga && this.canTakeOver(u), qli: u.qli, vs: u.vis || null, tl: u.tool ? { mine: u.tool.who === ga, name: u.tool.who === "me" ? this.G.employee.name : u.tool.who.name, since: now - u.tool.since, full: u.tool.full || 0 } : null, penalty: u.penalty, am: !!u.st?.autoManage, ov: u.overload || 0, cocoons: u.cocoons,
       work: u.workInfo ? { ...u.workInfo, left: u.workEnd - now } : null,
     }));
     const h = this.heartHeld;

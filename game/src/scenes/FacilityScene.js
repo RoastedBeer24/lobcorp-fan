@@ -126,6 +126,7 @@ export default class FacilityScene extends Phaser.Scene {
   retryDay() { if (this.isClient) return; this.G = JSON.parse(this.daySnapshot); this.beginDay(); }
 
   endDay() {
+    if (this.toolsEndDay()) return;   /* (a tool still worn killed me: no day end) */
     this.started = false;
     // the day can end in almost any situation once the quota is met (original): tidy up meltdowns, breaches, tools
     this.meltdown.pending = 0;

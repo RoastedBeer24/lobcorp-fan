@@ -6,7 +6,7 @@ export default async function ({ browser, url }) {
   const r = await g.ev(`(() => { const s=${S}; return { d2: s.rollSelection(2), d4: s.rollSelection(4), d5: s.rollSelection(5), d21: s.rollSelection(21) }; })()`);
   // day 2 (original): Spider Bud, Forsaken Murderer and Crumbling Armor are excluded
   expect(r.d2.length === 1 && r.d2[0].kind === "normal" && r.d2[0].cands.length === 3 && !r.d2[0].cands.some((id) => ["spider_bud", "murderer", "armor"].includes(id)), `day 2: exclusions respected (${JSON.stringify(r.d2)})`);
-  expect(r.d4.length === 1 && r.d4[0].kind === "tool" && r.d4[0].cands.every((id) => ["heart", "old_faith"].includes(id)), `day 4: tool selection (${JSON.stringify(r.d4)})`);
+  expect(r.d4.length === 1 && r.d4[0].kind === "tool" && r.d4[0].cands.every((id) => ["heart", "old_faith", "bracelet", "adjust", "prophecy", "theresia"].includes(id)), `day 4: tool selection (${JSON.stringify(r.d4)})`);
   expect(r.d5.length === 0, "day 5: nothing to select (original)");
   expect(r.d21.length >= 1 && r.d21.every((x) => x.kind === "normal"), "day 21: two normal selections when room allows");
   // unknown → only the subject number and line on the card

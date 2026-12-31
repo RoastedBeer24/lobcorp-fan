@@ -304,6 +304,60 @@ function cherryGrave() {
   for (let i = 0; i < 16; i++) { const a = R() * Math.PI * 2, r = 4 + R() * 20; M.box("fall", C[i % 2], Math.cos(a) * r, R() * 26, Math.sin(a) * r, 0.9, 0.2, 0.9); }
   return M.build();
 }
+// the tank the worn tools float in: an emitter plate on the floor and one hung from the ceiling, blue-lit
+function tank(M) {
+  const sd = steelD(), st = steel(), blue = mat("h_blue", { base: "#4aa8f0", emissive: true });
+  M.box("root", sd, -7, 0, -5.5, 14, 2, 11).box("root", st, -5.6, 2, -4.4, 11.2, 2.6, 8.8).box("root", sd, -4.4, 4.6, -3.4, 8.8, 1, 6.8).box("root", blue, -3.4, 5.6, -2.6, 6.8, 0.4, 5.2)
+    .box("root", sd, -7, TOP - 3, -5.5, 14, 3, 11).box("root", st, -5.6, TOP - 6, -4.4, 11.2, 3, 8.8).box("root", sd, -4.4, TOP - 7.4, -3.4, 8.8, 1.4, 6.8).box("root", blue, -3.4, TOP - 7.8, -2.6, 6.8, 0.4, 5.2);
+  return M;
+}
+// 발광 팔찌: an open black band, a six-sided stone on it glowing blue-green
+function bracelet() {
+  const M = tank(new Model()), bk = mat("br_band", { base: "#1a1a20", amt: 0.06 }), gm = mat("br_gem", { base: "#3ae8b0", emissive: true }), gh = mat("br_gemH", { base: "#c0fff0", emissive: true });
+  M.part("item", [0, 21, 0]);
+  for (let i = 0; i < 13; i++) { const a = 0.5 + (i / 12) * (Math.PI * 2 - 1); M.box("item", bk, Math.cos(a) * 5.2 - 0.8, 21 + Math.sin(a) * 5.2 - 0.8, -1.1, 1.6, 1.6, 2.2, { r: [0, 0, (a * 180) / Math.PI] }); }
+  M.box("item", bk, -6.9, 19.3, -1.6, 2.6, 3.4, 3.2).box("item", gm, -7.4, 19.7, -1.2, 0.7, 2.6, 2.4).box("item", gm, -7.2, 19.2, -0.7, 0.6, 3.6, 1.4).box("item", gh, -7.5, 20.4, -0.4, 0.3, 1, 0.8);
+  const g = M.build(); g.userData.parts.item.rotation.set(0.5, 0.6, 0.2); return g;
+}
+// 행동교정: a thick black disc, a white eye drawn on its face, two blue lamps on the rim
+function adjust() {
+  const M = tank(new Model()), bk = mat("ad_body", { base: "#1c1e24", amt: 0.05 }), rim = mat("ad_rim", { base: "#34383f", amt: 0.05 }), wh = mat("ad_eye", { base: "#f0f4f8", emissive: true }), bl = mat("ad_lamp", { base: "#4ad0ff", emissive: true });
+  M.part("item", [0, 21, 0]);
+  M.box("item", rim, -5, 17, -1.4, 10, 8, 2.8).box("item", rim, -4, 16, -1.4, 8, 10, 2.8).box("item", rim, -6, 18.4, -1.4, 12, 5.2, 2.8).box("item", rim, -2.6, 15.2, -1.4, 5.2, 11.6, 2.8)
+    .box("item", bk, -4.4, 17.6, 1.4, 8.8, 6.8, 0.5).box("item", bk, -3.4, 16.6, 1.4, 6.8, 8.8, 0.5)
+    .box("item", wh, -3, 20.6, 1.9, 6, 0.5, 0.15).box("item", wh, -3, 21, 1.9, 0.6, 0.6, 0.15).box("item", wh, 2.4, 21, 1.9, 0.6, 0.6, 0.15).box("item", wh, -2.2, 21.6, 1.9, 4.4, 0.5, 0.15).box("item", wh, -2.2, 19.9, 1.9, 4.4, 0.5, 0.15)
+    .box("item", wh, -0.9, 20.2, 2, 1.8, 1.8, 0.15).box("item", bk, -0.3, 20.7, 2.1, 0.9, 0.9, 0.1)
+    .box("item", bl, 3.2, 23.2, 1.9, 1.1, 1.1, 0.3).box("item", bl, 4.2, 21.6, 1.9, 1.1, 1.1, 0.3);
+  return M.build();
+}
+// 살갗 예언: a book of flesh lying open on a stand grown of the same — a stem on spread roots, bony fingers at the
+// book's corners, the pages pale and crowded with red marks
+function prophecy() {
+  const M = new Model(), fl = mat("pr_flesh", { base: "#b82c30", pat: "wrap", amt: 0.1 }), fd = mat("pr_fleshD", { base: "#7a1820", amt: 0.08 }), pg = mat("pr_page", { base: "#e8b8a8", amt: 0.05 }), ink = mat("pr_ink", { base: "#a01820" }), bn = bone();
+  M.part("book", [0, 20, 0]);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; M.box("root", fd, Math.cos(a) * 3 - 1, 0, Math.sin(a) * 3 - 1, 2, 1.2, 2).box("root", fd, Math.cos(a) * 6 - 0.8, 0, Math.sin(a) * 6 - 0.8, 1.6, 0.8, 1.6); }
+  M.box("root", fl, -1.6, 0.6, -1.6, 3.2, 6, 3.2).box("root", fl, -1.2, 6.4, -1.2, 2.4, 7, 2.4).box("root", fd, -1.5, 13, -1.5, 3, 3, 3).box("root", fl, -2.6, 15.6, -2.2, 5.2, 2, 4.4).box("root", fd, -0.3, 4, 1.2, 0.6, 9, 0.5);
+  // the open book, tilted toward the reader
+  M.box("book", fd, -9.4, 17.2, -5, 18.8, 1.2, 9.6).box("book", fl, -9, 18.2, -4.6, 8.6, 1.4, 9).box("book", fl, 0.4, 18.2, -4.6, 8.6, 1.4, 9).box("book", pg, -8.6, 19.5, -4.2, 8, 0.4, 8.2).box("book", pg, 0.6, 19.5, -4.2, 8, 0.4, 8.2).box("book", fd, -0.4, 18.4, -4.8, 0.8, 1.8, 9.6);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) { M.box("book", ink, -8 + c * 1.9, 19.9, -3.4 + r * 1.5, 1.2, 0.08, 0.7); M.box("book", ink, 1.2 + c * 1.9, 19.9, -3.4 + r * 1.5, 1.2, 0.08, 0.7); }
+  for (const [x, z] of [[-9.6, 3.6], [-9.6, -4.4], [8.4, 3.6], [8.4, -4.4]]) M.box("book", bn, x, 17.4, z, 1.2, 2.6, 0.8).box("book", bn, x + 0.2, 19.6, z + (z > 0 ? -1 : 0.4), 0.8, 0.5, 1.4);
+  for (const x of [-7, -3, 4, 7.4]) M.box("book", fd, x, 15.4 - (x % 2 ? 1 : 0), 4.2, 0.6, 2 + (x % 2 ? 1 : 0), 0.5);   // what drips from it
+  const g = M.build(); g.userData.parts.book.rotation.x = 0.32; return g;
+}
+// 테레지아: a dark wooden table, on it a rust-red music box with a winding key, and on the box a white ballerina on
+// one toe, arms out
+function theresia() {
+  const M = new Model(), wd = mat("th_wood", { base: "#3a2418", pat: "wood", amt: 0.1 }), bx = mat("th_box", { base: "#8a3428", pat: "iron", amt: 0.1 }), bd = mat("th_boxD", { base: "#5a1c18", amt: 0.08 }), gd = mat("th_gold", { base: "#c8a040", amt: 0.06 }), wh = mat("th_white", { base: "#f0ece8", amt: 0.03 }), sk = mat("th_skin", { base: "#e8d8d0", amt: 0.03 }), dk = dark();
+  M.part("dancer", [0, 20.6, 0]).part("key", [6.6, 17.4, 0]);
+  M.box("root", wd, -8, 12, -6, 16, 1.4, 12); for (const [x, z] of [[-7.4, -5.4], [5.8, -5.4], [-7.4, 3.8], [5.8, 3.8]]) M.box("root", wd, x, 0, z, 1.6, 12, 1.6); M.box("root", wd, -7.4, 4, -5, 14.8, 1, 1).box("root", wd, -7.4, 4, 4, 14.8, 1, 1);
+  M.box("root", bx, -5.6, 13.4, -4.2, 11.2, 5.4, 8.4).box("root", bd, -6, 18.8, -4.6, 12, 1, 9.2).box("root", bx, -4.6, 19.8, -3.4, 9.2, 0.8, 6.8).box("root", gd, -4.4, 14.6, 4.2, 8.8, 0.5, 0.2).box("root", gd, -4.4, 17.2, 4.2, 8.8, 0.5, 0.2).box("root", gd, -1, 15.4, 4.2, 2, 1.6, 0.25).box("root", bd, -5.8, 13.4, -4.4, 0.8, 5.4, 0.8).box("root", bd, 5, 13.4, -4.4, 0.8, 5.4, 0.8).box("root", bd, -5.8, 13.4, 3.6, 0.8, 5.4, 0.8).box("root", bd, 5, 13.4, 3.6, 0.8, 5.4, 0.8);
+  M.box("key", gd, 5.6, 17.1, -0.3, 2.4, 0.6, 0.6).box("key", gd, 7.8, 16, -0.3, 0.6, 2.8, 0.6).box("key", gd, 7.8, 15.6, -0.9, 0.6, 1, 1.8).box("key", gd, 7.8, 18.2, -0.9, 0.6, 1, 1.8);
+  // the dancer: on one toe, the other leg back, a wide tutu, arms spread
+  M.box("dancer", sk, -0.4, 20.6, -0.4, 0.8, 5.4, 0.8).box("dancer", sk, -0.4, 24.6, -3.6, 0.8, 0.8, 3.4).box("dancer", wh, -3.4, 25.6, -3.4, 6.8, 0.6, 6.8).box("dancer", wh, -2.4, 26.1, -2.4, 4.8, 0.5, 4.8).box("dancer", wh, -1, 26.4, -0.8, 2, 3, 1.6)
+    .box("dancer", sk, -4.6, 28.6, -0.4, 3.6, 0.7, 0.7).box("dancer", sk, 1, 28.6, -0.4, 3.6, 0.7, 0.7).box("dancer", sk, -4.9, 29, -0.4, 0.7, 1.6, 0.7).box("dancer", sk, 4.2, 28, -0.4, 0.7, 1.2, 0.7)
+    .box("dancer", sk, -0.9, 29.6, -0.9, 1.8, 2, 1.8).box("dancer", dk, -1, 31, -1.1, 2, 0.9, 2.1).box("dancer", dk, -0.5, 31.8, -1.4, 1, 1, 1);
+  return M.build();
+}
 // 불타버린 소녀: a small figure burnt black and scored with pale scratches — a big square head with scribbled white
 // eyes and mouth, one bun of ash-grey hair, stick legs — run through by a match as long as she is, its head still
 // alight behind her. Loose, the eyes are red.
@@ -384,6 +438,10 @@ export const ABNO3D = {
     P.fall.position.y = 8 - ((t * (3 + b * 14)) % 8); P.fall.rotation.y = t * 0.25; } },
   scorched_girl: { make: () => scorchedGirl(false), pose(r, t) { poseScorched(r, t, "idle", 0, false); } },
   universe_fragment: { make: () => fragment(false), pose(r, t) { poseFragment(r, t, "idle", 0); } },
+  bracelet: { make: bracelet, pose(r, t, u) { const it = r.userData.parts.item; it.visible = !u?.vis?.out; it.position.y = y0(it) + Math.sin(t * 1.2) * 0.6; it.rotation.y = 0.6 + t * 0.5; } },
+  adjust: { make: adjust, pose(r, t, u) { const it = r.userData.parts.item; it.visible = !u?.vis?.out; it.position.y = y0(it) + Math.sin(t * 1.1) * 0.6; it.rotation.y = Math.sin(t * 0.6) * 0.5; } },
+  prophecy: { make: prophecy, pose(r, t) { const b = r.userData.parts.book; b.position.y = y0(b) + Math.sin(t * 1.4) * 0.15; b.rotation.z = Math.sin(t * 0.7) * 0.015; } },
+  theresia: { make: theresia, pose(r, t, u) { const P = r.userData.parts, on = !!u?.vis?.play; P.dancer.userData.a = (P.dancer.userData.a || 0) + (on ? 0.045 : 0); P.dancer.rotation.y = P.dancer.userData.a; P.key.rotation.x = on ? t * 3 : 0; } },
   shy_look: { make: shyLook, pose(r, t, u) { const P = r.userData.parts, f = u?.vis?.face ?? 2; for (let i = 0; i < 5; i++) P[`g${i}`].visible = i === f;
     const h = P.hider; h.userData.x = (h.userData.x ?? SHY_X[f]) + (SHY_X[f] - (h.userData.x ?? SHY_X[f])) * 0.12; h.position.x = h.userData.x; h.rotation.z = Math.sin(t * 1.3) * 0.03; P.sheet.rotation.x = Math.sin(t * 0.9) * 0.02; } },
   bloodbath: { make: bloodbath, pose(r, t, u) { const P = r.userData.parts, n = u?.vis?.hands || 0; P.blood.position.y = y0(P.blood) + Math.sin(t * 1.3) * 0.15; P.arm.rotation.z = Math.sin(t * 0.9) * 0.05; for (let i = 0; i < 3; i++) { const h = P[`h${i}`]; h.visible = i < n; h.position.y = y0(h) + Math.sin(t * 1.5 + i * 2) * 0.5; h.rotation.z = Math.sin(t * 1.1 + i) * 0.12; } } },

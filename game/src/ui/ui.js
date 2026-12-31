@@ -102,6 +102,7 @@ export default class UI {
       <div class="statusRow"><span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9">${en}/${q}</span></div>
       <div class="statusRow"><span class="small9 dim">폭주 Lv${m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div><span class="small9">${m.gauge}/${m.max}</span></div>
       ${(this.s.units || []).filter((u) => u.data && (u.melt || u.breach || u.penalty)).map((u) => `<div class="small9 bad">${u.data.name_ko}: ${u.breach ? "탈출! 진압하세요" : u.melt ? "클리포트 폭주 — 작업을 끝까지 마쳐 진압" : `진압 실패 누적 성공률 −${Math.round(u.penalty * 100)}%`}</div>`).join("")}
+      ${(this.s.units || []).filter((u) => u.tool).map((u) => `<div class="small9" style="color:#4fc8d0">${u.data.name_ko} 사용 중 — ${u.tool.who === "me" ? `나${this.s.toolOf(u)?.status ? ` · ${this.s.toolOf(u).status(this.s, u, u.tool, G.employee)}` : ""}` : esc(u.tool.who.name || "")}</div>`).join("")}
       ${this.s.heartHeld ? `<div class="small9" style="color:#4fc8d0">열망하는 심장 사용 중 — ${this.s.heartHeld.who === "me" ? "나" : esc(this.s.heartHeld.who.name || "")}</div>` : ""}`;
     const mh = $("mHud");
     if (mh && this.s.isMobile) {
@@ -207,6 +208,8 @@ export default class UI {
       case "upF": s.upgradeFloor(+d.f, d.key); return this.openDepts();
       case "ride": this.forceClose(); s.rideElevator(+d.f, +d.side); return;
       case "moveDept": s.moveStaff(+d.who, +d.f); return this.openStaff();
+      case "toolUse": { const u = this.u; this.forceClose(); return s.toolUse(u, "me"); }
+      case "toolReturn": { const u = this.u; this.forceClose(); return s.toolReturn(u, "me"); }
       case "heartUse": this.forceClose(); return s.useHeart("me");
       case "faithUse": this.forceClose(); return s.useFaith("me");
       case "heartReturn": this.forceClose(); return s.returnHeart("me");
@@ -284,7 +287,19 @@ export default class UI {
   // tool abnormalities: the rules are always visible; each tool has its own controls
   openTool(u) {
     if (u.data.special === "faith") return this.openFaith(u);
+    if (this.s.toolOf(u)) return this.openToolPanel(u);
     return this.openHeart(u);
+  }
+  // a tool described by its module (abnos/<tool>.js → tool): rules, what it is doing now, one button
+  openToolPanel(u) {
+    const s = this.s, D = u.data, T = s.toolOf(u), h = u.tool, mine = h && h.who === "me", e = s.G.employee;
+    const st = T.kind === "single" ? T.status?.(s, u, null, e) : h ? `사용 중: ${mine ? "나" : esc(h.who?.name || "다른 직원")}${mine && T.status ? ` · ${T.status(s, u, h, e)}` : ""}` : "보관 중";
+    this.open(`<h2>격리실 단말기 — 도구</h2>${this.abnoHead(u)}
+      <h3>관리 방법</h3>${D.guidelines.map((g, i) => `<div class="tip"><b>${i + 1}</b> ${g}</div>`).join("")}
+      <div class="small9 ${h || T.kind === "single" ? "amber" : "dim"}" style="margin-top:6px">${st || ""}</div>
+      <div class="col" style="margin-top:8px">
+        ${T.kind === "single" ? `<button class="btn wide" data-act="toolUse">${T.on}</button>` : !h ? `<button class="btn wide" data-act="toolUse">${T.on}</button>` : mine ? `<button class="btn wide" data-act="toolReturn">${T.off}</button>` : ""}
+        <button class="btn wide" data-act="close">닫기</button></div>`);
   }
   openFaith(u) {
     const s = this.s, D = u.data, e = s.G.employee, w = WEAPONS[e.weapon || "baton"], st = s.faithState(e), base = e.weapon === "baton";

@@ -55,7 +55,7 @@ export class Abnormalities {
     return !!behaviorOf(u.data)?.workDone?.(this, ctx);
   }
   // every frame, for each contained abnormality that has something to do between works
-  tickAbnos(time, delta) { for (const u of this.units) { const b = u.data && !u.breach ? behaviorOf(u.data) : null; if (b?.tick) b.tick(this, u, time, delta); } }
+  tickAbnos(time, delta) { this.toolsTick(time, delta); for (const u of this.units) { const b = u.data && !u.breach ? behaviorOf(u.data) : null; if (b?.tick) b.tick(this, u, time, delta); } }
   // 늙은 여인's solitude on an employee: 30 s unable to act, 4–6 WHITE every 6 s
   seizeWithSolitude(who, me) {
     const until = this.time.now + 30000; if (me) this.state.heldUntil = until; else who.heldUntil = until;
@@ -267,6 +267,50 @@ export class Abnormalities {
     } else this.ui.log("열망하는 심장을 반납했다.", "dim");
     this.ui.renderHud();
   }
+  // ================= tools by description (abnos/<tool>.js → tool) =================
+  // who: "me" or an agent (a guest). u.tool = { who, since, … } while one is worn or run.
+  toolOf(u) { return behaviorOf(u?.data)?.tool || null; }
+  toolE(who) { return who === "me" ? this.G.employee : who.m; }
+  toolO(who) { return who === "me" ? this.playerTarget() : who; }
+  hpOf(who) { return who === "me" ? this.G.employee.hp : who.hp; }
+  toolHeal(who, hp, sp) {
+    const e = this.toolE(who);
+    if (who === "me") { if (this.state.dead) return; e.hp = Math.min(maxHp(e), e.hp + hp); if (sp) { e.sp = Math.min(maxSp(e), e.sp + sp); if (this.state.panic && e.sp >= maxSp(e)) this.endPanic(); } this.ui.renderHud(); }
+    else if (who.alive) { who.hp = Math.min(maxHp(e), who.hp + hp); if (sp) { if (who.panic) who.suppressHit(sp); else who.sp = Math.min(maxSp(e), who.sp + sp); } }
+  }
+  toolClampSp(who) { const e = this.toolE(who); if (who === "me") e.sp = Math.min(e.sp, maxSp(e)); else who.sp = Math.min(who.sp, maxSp(e)); }
+  toolKill(who, reason, line) { this.ui.log(`<b>${who === "me" ? "" : `${who.name} `}${line}</b>`, "bad"); if (who === "me") { this.G.employee.hp = 0; this.die(reason); } else who.die?.(); return true; }
+  toolUse(u, who = "me") {
+    if (this.isClient) return this.cmd("tool", { op: "tuse", u: u.i });
+    const T = this.toolOf(u), me = who === "me"; if (!T || !this.started || (me ? this.state.dead || this.state.panic : !who.alive || who.panic)) return;
+    const e = this.toolE(who), name = me ? "" : `${who.name} `;
+    if (e.gifts?.hat === "armor") { this.ui.log(`<b>${name}— 갑옷 조각을 지닌 채 도구를 쓰려다 목이 잘렸다.</b>`, "bad"); if (me) this.die("부서져 가는 갑옷에게 목이 잘려"); else who.die(); return; }
+    this.caseCycle(u, false);
+    if (T.kind === "single") { T.use(this, u, who, e); this.statsChanged(who); this.sfx("extract"); this.ui.renderHud(); return; }
+    if (u.tool) return;
+    u.tool = { who, since: this.time.now }; if (T.kind === "equip") (u.vis ||= {}).out = true;
+    T.put?.(this, u, who, e); this.statsChanged(who); this.sfx("extract");
+    this.ui.log(`${name}${u.data.name_ko}을(를) ${T.kind === "equip" ? "장착했다" : "작동시켰다"}.`, "amber"); this.ui.renderHud();
+  }
+  // why: "return" (by choice) · "away" · "limit" · "day" · "death"
+  toolReturn(u, who = "me", why = "return") {
+    if (this.isClient) return this.cmd("tool", { op: "tret", u: u.i });
+    const T = this.toolOf(u), h = u.tool; if (!T || !h || h.who !== who) return;
+    u.tool = null; if (u.vis) u.vis.out = false; this.caseCycle(u, true);
+    const dead = T.take?.(this, u, who, this.toolE(who), h, why);
+    this.statsChanged(who); this.toolClampSp(who);
+    if (!dead && why !== "death") this.ui.log(`${who === "me" ? "" : `${who.name} `}${u.data.name_ko}을(를) ${T.kind === "equip" ? "반납했다" : "멈췄다"}.`, "dim");
+    this.ui.renderHud(); return !!dead;
+  }
+  toolsTick(time, delta) {
+    for (const u of this.units) { const h = u.tool; if (!h) continue; const T = this.toolOf(u);
+      if (h.who === "me" ? this.state.dead : !h.who.alive) { this.toolReturn(u, h.who, "death"); continue; }
+      T.tick?.(this, u, h, time, delta); }
+  }
+  // someone lost their mind: a tool may have something to say about it (true: it killed them — no panic follows)
+  toolsOnPanic(who) { const e = this.toolE(who); for (const u of this.units) { const T = this.toolOf(u); if (T?.panic?.(this, u, who, e)) return true; } return false; }
+  // the day ends: whatever is still worn comes off (true: it killed me — the day does not end)
+  toolsEndDay() { let mine = false; for (const u of this.units) if (u.tool) { const who = u.tool.who; if (this.toolReturn(u, who, "day") && who === "me") mine = true; } return mine; }
   // the case opens, the tool is taken out (show=false) or put back (show=true), and it closes again
   caseCycle() { this.sfx("work_start", "sfx", 0.35); }
   markAttack(src) { const h = this.heartHeld; if (h && (h.who === src || (h.who === "me" && src?.isPlayer))) h.attacked = true; }

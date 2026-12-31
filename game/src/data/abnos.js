@@ -187,6 +187,42 @@ export const ABNOS = {
     ego: null,
   },
 
+  bracelet: {
+    id: "bracelet", code: "O-09-95", name_ko: "발광 팔찌", name_en: "Luminous Bracelet", risk: "TETH", escape: false, qliphoth_max: null, tool: true, toolType: "equip",
+    portrait: "bracelet_portrait", special: "bracelet", pe_box_max: 0, work_cooldown_ms: 0,
+    extract_line: "탐욕을 품은 자를 용서하지 않으니, 진정 필요한 자만 착용하라.",
+    info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
+    guidelines: ["장착한 직원은 용기가 크게 오른다(+15). 장착하고 잠시 뒤 체력이 조금 회복된다.", "체력이 가득 차기 전에 반납하면 그 직원은 죽는다.", "장착 15초 뒤부터, 체력이 가득 찬 채로 60초가 지나면 과잉 재생으로 죽는다. 체력이 깎여 있는 동안에는 시계가 멈추고 처음으로 돌아간다.", "팔찌를 찬 채 하루를 마치면 죽는다."],
+    story: [{ obs: 0, text: "외곽에서 발견된 검은 팔찌. 육각의 보석이 청록빛으로 빛난다." }, { obs: 0, text: "다친 자에게는 약이고, 멀쩡한 자에게는 독이다." }],
+    ego: null,
+  },
+  adjust: {
+    id: "adjust", code: "O-09-96", name_ko: "행동교정", name_en: "Behavior Adjustment", risk: "TETH", escape: false, qliphoth_max: null, tool: true, toolType: "equip",
+    portrait: "adjust_portrait", special: "adjust", pe_box_max: 0, work_cooldown_ms: 0,
+    extract_line: "결국 지성은 의미를 잃고, 자신이 존재하는 법조차 잊는다.",
+    info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
+    guidelines: ["장착한 직원은 정의가 크게 오르고(+15) 지혜가 내려간다(−10).", "장착하고 30초가 지나기 전에 반납하면 이성을 잃고 곧 죽는다.", "장착한 채 정신력이 0이 되면 그 자리에서 죽는다."],
+    story: [{ obs: 0, text: "가운데에 눈 문양이 새겨진 둥근 장치. 가장자리에서 푸른 불빛 두 개가 깜빡인다." }, { obs: 0, text: "쓰고 있는 동안에는 망설임이 사라진다. 망설임만 사라지는 것은 아니다." }],
+    ego: null,
+  },
+  prophecy: {
+    id: "prophecy", code: "T-09-90", name_ko: "살갗 예언", name_en: "Skin Prophecy", risk: "TETH", escape: false, qliphoth_max: null, tool: true, toolType: "single",
+    portrait: "prophecy_portrait", special: "prophecy", pe_box_max: 0, work_cooldown_ms: 0,
+    extract_line: "진리를 깨달은 자는 예언자들의 부름을 거부할 수 없다.",
+    info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
+    guidelines: ["읽을 때마다 그날 하루 지혜가 15씩 오른다(일곱 번째에 +100까지).", "읽을수록 받는 WHITE 피해가 커진다(×1.25 → 1.55 → 1.9 → 2.3).", "그날 한 번이라도 읽은 직원이 이성을 잃으면 그 자리에서 끌려가 죽는다.", "효과는 하루가 끝나면 사라진다."],
+    story: [{ obs: 0, text: "사람의 살갗으로 장정한 책. 살로 된 받침대가 뼈만 남은 손으로 그것을 펼쳐 들고 있다." }, { obs: 0, text: "쪽마다 피로 쓴 글자가 있다. 읽을 수는 없는데, 이해는 된다." }],
+    ego: null,
+  },
+  theresia: {
+    id: "theresia", code: "T-09-09", name_ko: "테레지아", name_en: "Theresia", risk: "TETH", escape: false, qliphoth_max: null, tool: true, toolType: "channel",
+    portrait: "theresia_portrait", special: "theresia", pe_box_max: 0, work_cooldown_ms: 0,
+    extract_line: "교수님이 학생들이 졸려 할 때 틀어 주던 곡 기억나? 생일 축하해.",
+    info_cost: { basic: 0, pref_each: 0, tips_each: 0, escape: 0 }, observation_bonus: [],
+    guidelines: ["작동시키는 동안 5초마다 이 부서 소속 직원 모두의 정신력이 10 회복된다. 이성을 잃은 직원도 포함된다.", "작동시킨 지 30초가 되면 작동시킨 직원이 이성을 잃는다.", "단말기 앞을 떠나면 멈춘다."],
+    story: [{ obs: 0, text: "녹슨 오르골. 태엽을 감으면 발레리나가 돈다." }, { obs: 0, text: "곡은 짧다. 끝까지 들은 사람은 다시 듣고 싶어 하지 않았다." }],
+    ego: null,
+  },
   heart: {
     id: "heart", code: "T-09-77", name_ko: "열망하는 심장", name_en: "The Heart of Aspiration", risk: "TETH", escape: false, qliphoth_max: null, tool: true,
     extract_line: "과한 열망은 그릇된 흥분을 초래했다.",
@@ -404,7 +440,7 @@ export const ABNOS = {
   },
 };
 
-export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath", "cherry_grave", "scorched_girl", "universe_fragment"];
+export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath", "cherry_grave", "scorched_girl", "universe_fragment", "bracelet", "adjust", "prophecy", "theresia"];
 
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {

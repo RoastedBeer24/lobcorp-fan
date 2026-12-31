@@ -77,6 +77,7 @@ export class Agent {
 
   startPanic(forceType) {
     if (this.captive) { this.captive = null; this.task = null; }
+    if (this.s.toolsOnPanic?.(this)) return;
     const type = forceType || panicType(this.m), now = this.s.time.now;
     this.panic = { type, lv: lvOf(this.m), dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 1000 };

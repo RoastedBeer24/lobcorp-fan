@@ -242,7 +242,8 @@ export function statGain(pe, result, riskLv = 1) {
 // fan rule: no risk-level correction either way (the original scales damage by the attacker/defender level gap)
 export function damageTaken(emp, type, amount) {
   const suit = SUITS[emp.suit] || SUITS.standard;
-  return Math.round(amount * (suit.resist[type] ?? 1) * 10) / 10;
+  let k = suit.resist[type] ?? 1; for (const fx of emp.effects || []) if (fx.vuln === type) k *= fx.v;   // (살갗 예언: WHITE hurts more for the day)
+  return Math.round(amount * k * 10) / 10;
 }
 // ---- combat feel (fan rules) ----
 // dodge dash (player: ALT / touch button; NPCs dodge telegraphed attacks on their own)
