@@ -304,6 +304,98 @@ function cherryGrave() {
   for (let i = 0; i < 16; i++) { const a = R() * Math.PI * 2, r = 4 + R() * 20; M.box("fall", C[i % 2], Math.cos(a) * r, R() * 26, Math.sin(a) * r, 0.9, 0.2, 0.9); }
   return M.build();
 }
+// 징벌 새: a tiny round white bird, a red patch on its breast. Struck, it is red all over and the patch is a mouth:
+// the body split top to bottom, long curved teeth like ribs.
+function bird(M, p, y) {   // parts: calm / rage / wing, at height y
+  const wh = mat("pb_w", { base: "#f4f2ee", amt: 0.03 }), rd = mat("pb_r", { base: "#d82828", amt: 0.05 }), rdE = mat("pb_rE", { base: "#ff3828", emissive: true }), dk = dark(), yl = mat("pb_y", { base: "#f0b030", amt: 0.04 }), th = bone(), maw = mat("pb_maw", { base: "#5a0c10", amt: 0.06 });
+  M.part("bird", [0, y, 0], p).part("calm", [0, y, 0], "bird").part("rage", [0, y, 0], "bird").part("wingL", [-1.8, y + 0.6, 0], "bird").part("wingR", [1.8, y + 0.6, 0], "bird");
+  ball(M, "calm", wh, 0, y, 0, 2.2); M.box("calm", rd, -1, y - 1.4, 1.5, 2, 1.8, 0.5).box("calm", dk, -1.2, y + 0.5, 1.9, 0.5, 0.6, 0.2).box("calm", dk, 0.7, y + 0.5, 1.9, 0.5, 0.6, 0.2).box("calm", yl, -0.4, y - 0.1, 2, 0.8, 0.6, 1).box("calm", wh, -0.6, y - 0.4, -3, 1.2, 0.8, 1.4);
+  M.box("wingL", wh, -3.6, y, -0.9, 2, 0.5, 1.8).box("wingR", wh, 1.6, y, -0.9, 2, 0.5, 1.8);
+  // the angry form: bigger, red, the front opened
+  ball(M, "rage", rd, 0, y, -1, 4); M.box("rage", maw, -2.6, y - 3.4, 2.4, 5.2, 6.8, 0.8).box("rage", rdE, -3, y + 2.6, 2.8, 1, 1, 0.3).box("rage", rdE, 2, y + 2.6, 2.8, 1, 1, 0.3);
+  for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) M.box("rage", th, sx * 2.9 - 0.4, y - 3 + i * 1.4, 3, 0.8, 0.8, 2.6 + (i % 2), { r: [0, sx * -24, 0] });
+  return M;
+}
+function birdUnit() {
+  const M = new Model(), bk = mat("pb_branch", { base: "#16141a", amt: 0.08 });
+  // the black branch it perches on: a crooked trunk leaning left to right, a few dead twigs
+  let x = -6, y = 0; for (let i = 0; i < 12; i++) { const w = 2.2 - i * 0.12; M.box("root", bk, x - w / 2, y, -w / 2, w, 2.2, w); y += 1.9; x += i < 4 ? 0.5 : i < 8 ? 1.5 : 0.9; }
+  M.box("root", bk, x - 1, y - 0.6, -0.5, 9, 0.9, 0.9).box("root", bk, -9, 5.6, -0.4, 3.6, 0.6, 0.6).box("root", bk, -2.6, 13.2, -0.4, 0.6, 3, 0.6).box("root", bk, 1.6, 17, -0.4, 3, 0.6, 0.6).box("root", bk, -11, 0, -1.4, 6, 0.8, 2.8);
+  bird(M, "root", y + 2.4); const g = M.build(); g.userData.parts.bird.position.x = x + 5; g.userData.parts.rage.visible = false; return g;
+}
+function birdLoose() { const M = new Model(); bird(M, "root", 19); return M.build(); }
+function poseBird(r, t, ph = "idle", k = 0, b = null) {
+  const P = r.userData.parts, angry = !!b?.angry, loose = !!b; P.rage.visible = angry; P.calm.visible = !angry; P.wingL.visible = P.wingR.visible = !angry;
+  const flap = loose ? Math.sin(t * 26) * 0.9 : Math.max(0, Math.sin(t * 1.3)) ** 8 * 0.8; P.wingL.rotation.z = flap; P.wingR.rotation.z = -flap;
+  P.bird.position.y = y0(P.bird) + (loose ? Math.sin(t * 5) * 0.8 : 0); P.bird.rotation.x = ph === "peck" ? Math.max(0, Math.sin(t * 12)) * 0.7 : ph === "windup" ? -0.5 * k : 0; P.bird.rotation.y = loose ? 0 : Math.sin(t * 0.8) * 0.5;
+  P.rage.scale.setScalar(angry ? 1 + (ph === "windup" ? k * 0.5 : Math.sin(t * 9) * 0.04) : 1);
+}
+// 뽀대: a small white pup — big dark eyes, a black muzzle, a curled tail. Loose: the same face on a great muscled body,
+// thick forelegs, a round blue mark on the shoulder.
+function ppodae(loose = false) {
+  const M = new Model(), wh = mat("pp_w", { base: "#f8f6f2", amt: 0.03 }), sh = mat("pp_s", { base: "#d8d4cc", amt: 0.04 }), dk = dark(), mz = mat("pp_m", { base: "#4a4038", amt: 0.05 }), hi = mat("pp_hi", { base: "#ffffff", emissive: true }), bl = mat("pp_bl", { base: "#3a5ac8", amt: 0.05 });
+  const s = loose ? 2.1 : 1, by = loose ? 12 : 4;
+  M.part("body", [0, by, 0]).part("head", [0, by + 3 * s, 4 * s], "body").part("tail", [0, by + 3 * s, -5 * s], "body");
+  for (const [n, sx, sz] of [["fl", -1, 1], ["fr", 1, 1], ["bl", -1, -1], ["br", 1, -1]]) { M.part(n, [sx * 2.4 * s, by, sz * 3.2 * s], "body"); const w = (loose && sz > 0 ? 2.6 : 1.8) * s; M.box(n, wh, sx * 2.4 * s - w / 2, 0, sz * 3.2 * s - w / 2, w, by + 0.4, w).box(n, sh, sx * 2.4 * s - w / 2 - 0.2, 0, sz * 3.2 * s - w / 2 + 0.2, w + 0.4, 1, w + 0.6); }
+  M.box("body", wh, -3 * s, by, -5 * s, 6 * s, 4.6 * s, 10 * s).box("body", wh, -2.4 * s, by + 4.2 * s, -4 * s, 4.8 * s, 1 * s, 8 * s);
+  if (loose) M.box("body", wh, -4.2 * s, by + 0.6 * s, 0.6 * s, 8.4 * s, 5 * s, 4.4 * s).box("body", sh, -3 * s, by - 0.4 * s, -4 * s, 6 * s, 0.6 * s, 7 * s).box("body", bl, -4.3 * s, by + 2 * s, 1.6 * s, 0.2, 2.6 * s, 2.6 * s).box("body", wh, -4.4 * s, by + 2.9 * s, 2.5 * s, 0.25, 0.8 * s, 0.8 * s);
+  const hs = loose ? 1.5 : 1, hy = by + 3 * s, hz = 4 * s;
+  M.box("head", wh, -3.2 * hs, hy, hz, 6.4 * hs, 5.6 * hs, 5 * hs).box("head", wh, -2.6 * hs, hy + 5.4 * hs, hz + 0.4, 5.2 * hs, 0.8 * hs, 4.2 * hs).box("head", sh, -4.2 * hs, hy + 2.6 * hs, hz + 0.6, 1.4 * hs, 3 * hs, 3 * hs).box("head", sh, 2.8 * hs, hy + 2.6 * hs, hz + 0.6, 1.4 * hs, 3 * hs, 3 * hs)
+    .box("head", dk, -2.4 * hs, hy + 2.6 * hs, hz + 5 * hs, 1.6 * hs, 1.8 * hs, 0.2).box("head", dk, 0.8 * hs, hy + 2.6 * hs, hz + 5 * hs, 1.6 * hs, 1.8 * hs, 0.2).box("head", hi, -2 * hs, hy + 3.6 * hs, hz + 5.1 * hs, 0.5 * hs, 0.5 * hs, 0.1).box("head", hi, 1.2 * hs, hy + 3.6 * hs, hz + 5.1 * hs, 0.5 * hs, 0.5 * hs, 0.1)
+    .box("head", mz, -1.3 * hs, hy + 0.4 * hs, hz + 5 * hs, 2.6 * hs, 2 * hs, 0.9 * hs).box("head", dk, -0.5 * hs, hy + 1.6 * hs, hz + 5.9 * hs, 1 * hs, 0.7 * hs, 0.2);
+  M.box("tail", wh, -0.6 * s, by + 3 * s, -6 * s, 1.2 * s, 3 * s, 1.2 * s).box("tail", wh, -0.6 * s, by + 5.6 * s, -5.6 * s, 1.2 * s, 1.2 * s, 2.2 * s).box("tail", wh, -0.6 * s, by + 4.4 * s, -4 * s, 1.2 * s, 1.6 * s, 1.1 * s);
+  return M.build();
+}
+function posePpodae(r, t, ph = "idle", k = 0, b = null) {
+  const P = r.userData.parts, walk = ph === "move" ? 1 : 0, wind = ph === "windup" ? k : 0, rec = ph === "recover" ? 1 - k : 0;
+  P.tail.rotation.z = Math.sin(t * (b ? 6 : 9)) * 0.5; P.head.rotation.z = b ? 0 : Math.sin(t * 0.9) * 0.18; P.head.rotation.x = -wind * 0.4 + rec * 0.5;
+  P.body.rotation.x = -wind * 0.5 + rec * 0.45 + (ph === "stagger" ? 0.2 : 0); P.body.rotation.z = ph === "stagger" ? Math.sin(t * 14) * 0.12 : 0; P.body.position.y = y0(P.body) + Math.abs(Math.sin(t * 9)) * 0.8 * walk;
+  const sw = Math.sin(t * 9) * 0.6 * walk; P.fl.rotation.x = sw - wind * 1.2 + rec * 0.8; P.fr.rotation.x = -sw - wind * 1.2 + rec * 0.8; P.bl.rotation.x = -sw; P.br.rotation.x = sw;
+}
+// 공허한 꿈: a floating bundle of grey-white wool with two eyes in it (green, pink), a violet sheep's head with its eyes
+// shut and a horn curled at each side, small legs, a thin tail. Struck, it stands on two violet legs with a rooster's
+// red comb and open black eyes.
+function voidDream() {
+  const M = new Model(), wl = mat("vd_wool", { base: "#e8e4dc", pat: "hair", amt: 0.06 }), wlD = mat("vd_woolD", { base: "#b8b4b0", amt: 0.05 }), vi = mat("vd_v", { base: "#a88ad8", amt: 0.05 }), viD = mat("vd_vD", { base: "#7a5ab0", amt: 0.05 }), hn = mat("vd_h", { base: "#ece4c8", amt: 0.05 }), hnD = mat("vd_hD", { base: "#a89c78", amt: 0.05 }),
+    g = mat("vd_eG", { base: "#58d878", emissive: true }), p = mat("vd_eP", { base: "#d868c8", emissive: true }), dk = dark(), pk = mat("vd_n", { base: "#e8a0b8", amt: 0.04 }), rd = mat("vd_r", { base: "#e03838", amt: 0.05 }), yl = mat("vd_y", { base: "#f0c840", amt: 0.04 });
+  M.part("float", [0, 20, 0]).part("sheep", [0, 20, 9], "float").part("cock", [0, 26, 7], "float").part("legs", [0, 14, 0], "float").part("stilts", [0, 14, 0], "float");
+  ball(M, "float", wl, 0, 20, 0, 8.6); ball(M, "float", wl, -5, 23, -3, 4.6); ball(M, "float", wl, 5, 18, -4, 4.8); ball(M, "float", wlD, 3, 24.6, 2, 3.6); ball(M, "float", wl, -4, 16.6, 3, 4);
+  M.box("float", g, 0.6, 23, 8.5, 3, 3, 0.5).box("float", dk, 1.6, 24, 8.9, 1, 1, 0.2).box("float", p, -5, 17.6, 7.6, 3, 3, 0.5).box("float", dk, -4, 18.6, 8, 1, 1, 0.2).box("float", wlD, -0.4, 16, -11, 0.8, 0.8, 5);
+  for (const [x, z] of [[-3.4, 3], [3.4, 3], [-3.4, -3.4], [3.4, -3.4]]) M.box("legs", vi, x - 0.8, 10.4, z - 0.8, 1.6, 3, 1.6);
+  // the sheep's head, low at the front
+  M.box("sheep", vi, -3, 15, 8, 6, 5.4, 6.4).box("sheep", vi, -2.2, 14.2, 13.6, 4.4, 3.6, 2.4).box("sheep", pk, -0.8, 15, 16, 1.6, 1.2, 0.3).box("sheep", dk, -2.4, 18, 14.4, 1.6, 0.4, 0.2).box("sheep", dk, 0.8, 18, 14.4, 1.6, 0.4, 0.2).box("sheep", viD, -4.4, 18.6, 9, 1.6, 1.4, 2.4).box("sheep", viD, 2.8, 18.6, 9, 1.6, 1.4, 2.4);
+  for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) { const a = (i / 9) * 5, rr = 3.4 - i * 0.3; M.box("sheep", i % 2 ? hn : hnD, sx * 4.6 - 1, 17 + Math.sin(a) * rr - 1, 10.4 + Math.cos(a) * rr - 1, 2, 2.2 - i * 0.1, 2.2 - i * 0.1); }
+  // the rooster: a neck and a red head raised above the wool, two long legs
+  M.box("cock", vi, -1.4, 24, 5, 2.8, 8, 2.8).box("cock", rd, -2.4, 31, 4, 4.8, 4.8, 5).box("cock", yl, -0.8, 31.6, 9, 1.6, 1.4, 2.4).box("cock", dk, -2.5, 33, 6.4, 0.3, 1.4, 1.4).box("cock", dk, 2.2, 33, 6.4, 0.3, 1.4, 1.4)
+    .box("cock", rd, -0.5, 35.6, 4.4, 1, 2.4, 1.4).box("cock", rd, -0.5, 35.4, 6.2, 1, 1.8, 1.2).box("cock", rd, -0.5, 35.2, 7.6, 1, 1.2, 1).box("cock", rd, -0.5, 29.4, 8.4, 1, 1.8, 0.8);
+  for (const sx of [-1, 1]) M.box("stilts", vi, sx * 3 - 0.7, 0.8, -0.7, 1.4, 13, 1.4).box("stilts", viD, sx * 3 - 1.2, 0, -1, 2.4, 0.9, 3.4);
+  return M.build();
+}
+function poseDream(r, t, ph = "idle", k = 0, b = null) {
+  const P = r.userData.parts, cock = !!b?.angry; P.sheep.visible = P.legs.visible = !cock; P.cock.visible = P.stilts.visible = cock;
+  P.float.position.y = y0(P.float) + (cock ? -5 + Math.abs(Math.sin(t * 7)) * (ph === "move" ? 0.8 : 0) : Math.sin(t * 1.1) * 1.2); P.float.rotation.z = Math.sin(t * 0.7) * 0.04;
+  P.sheep.rotation.x = Math.sin(t * 0.9) * 0.05; P.cock.rotation.x = ph === "crow" ? -0.5 * k : Math.sin(t * 2) * 0.06; P.cock.scale.setScalar(ph === "crow" ? 1 + 0.15 * k : 1);
+}
+// 고기 초롱: a low shaggy white mound with two small eyes, and from its head a stalk bending forward to hang a glowing
+// flower. Buried, only the flower and a few white hairs show; stepped on, the jaws come up.
+function lantern(loose = false) {
+  const M = new Model(), wl = mat("ml_w", { base: "#f0ece8", pat: "hair", amt: 0.07 }), wlD = mat("ml_wD", { base: "#c8c0bc", amt: 0.05 }), dk = dark(), st = mat("ml_st", { base: "#d8d8c8", amt: 0.04 }), gl = mat("w_ln_g", { base: "#c8f060", emissive: true }), pt = mat("w_ln_p", { base: "#f4f0c0", emissive: true }), gum = mat("ml_gum", { base: "#a01c20", amt: 0.07 }), th = bone();
+  M.part("stalk", [0, loose ? 0 : 7, 0]).part("jaws", [0, 0, 0]);
+  if (!loose) { for (const [x, y, z, w, h, d] of [[-10, 0, -6, 20, 3, 12], [-8, 2.6, -5, 16, 3, 10], [-5, 5.2, -4, 11, 2.4, 8], [-12, 0, -3, 3, 1.6, 7], [9, 0, -4, 3.4, 1.8, 8]]) M.box("root", wl, x, y, z, w, h, d);
+    for (let i = 0; i < 9; i++) M.box("root", wlD, -9 + i * 2.1, 2.2 + (i % 3), 5.2 - (i % 2), 0.5, 1.6, 0.5); M.box("root", dk, 0.4, 3.4, 5.1, 1, 1, 0.3).box("root", dk, 5, 2.8, 4.1, 1, 1, 0.3); }
+  else for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, rr = 4 + (i % 3) * 2.4; M.box("root", wl, Math.cos(a) * rr - 0.2, 0, Math.sin(a) * rr - 0.2, 0.4, 1.6 + (i % 2), 0.4, { r: [Math.sin(a) * 24, 0, -Math.cos(a) * 24] }); }
+  const y = loose ? 0 : 7; let px = 0, py = y, pz = 0;
+  for (let i = 0; i < 10; i++) { M.box("stalk", st, px - 0.25, py, pz - 0.25, 0.5, 1.3, 0.5); py += i < 6 ? 1.15 : i < 8 ? 0.4 : -0.5; pz += i < 4 ? 0.2 : 1; }
+  M.box("stalk", gl, px - 1.2, py - 2, pz - 0.6, 2.4, 2.4, 2.4).box("stalk", pt, px - 1.8, py - 1.4, pz, 3.6, 1.2, 1.2).box("stalk", pt, px - 0.6, py - 2.6, pz, 1.2, 3.6, 1.2).box("stalk", pt, px - 0.6, py - 1.4, pz - 1.2, 1.2, 1.2, 3.6);
+  // the jaws: two red arcs of teeth that rise out of the floor
+  for (const sz of [-1, 1]) { M.box("jaws", gum, -9, 0, sz * 6 - 1.2, 18, 12, 2.4).box("jaws", gum, -7, 12, sz * 5.4 - 1.2, 14, 5, 2.4); for (let i = 0; i < 6; i++) M.box("jaws", th, -7.4 + i * 2.6, 13 + (i % 2) * 2, sz * 4.2 - 0.6, 1.6, 4.4, 1.2); }
+  M.box("jaws", gum, -9, 0, -6, 2.4, 10, 12).box("jaws", gum, 6.6, 0, -6, 2.4, 10, 12);
+  return M.build();
+}
+function poseLantern(r, t, ph = "idle", k = 0, b = null) {
+  const P = r.userData.parts; P.stalk.rotation.x = Math.sin(t * 1.2) * 0.06; P.stalk.rotation.z = Math.sin(t * 0.8) * 0.05;
+  const up = ph === "snap" ? k : ph === "recover" ? Math.max(0, 1 - k * 2.5) : 0; P.jaws.visible = !!b && up > 0.02; P.jaws.position.y = -17 + 17 * Math.min(1, up * 1.6); P.jaws.scale.set(1, 1, 1 - 0.55 * Math.max(0, up - 0.6) / 0.4);
+}
 // the tank the worn tools float in: an emitter plate on the floor and one hung from the ceiling, blue-lit
 function tank(M) {
   const sd = steelD(), st = steel(), blue = mat("h_blue", { base: "#4aa8f0", emissive: true });
@@ -415,6 +507,8 @@ function poseFragment(r, t, ph = "idle", k = 0) {
 /** escaped abnormalities walking the facility: { make, pose(root, t, phase, k, breacher), h (height: where its bar sits) } — none: the murderer's */
 export const BREACH3D = {
   scorched_girl: { make: () => scorchedGirl(true), pose: (r, t, ph, k) => poseScorched(r, t, ph, k, true), h: 24 },
+  punishing_bird: { make: birdLoose, pose: poseBird, h: 26, fly: true }, ppodae: { make: () => ppodae(true), pose: posePpodae, h: 40 },
+  void_dream: { make: voidDream, pose: poseDream, h: 40 }, meat_lantern: { make: () => lantern(true), pose: poseLantern, h: 16 },
   universe_fragment: { make: () => fragment(true), pose: poseFragment, h: 41 },
 };
 const y0 = (o) => (o.userData.y0 ??= o.position.y);
@@ -442,6 +536,10 @@ export const ABNO3D = {
   adjust: { make: adjust, pose(r, t, u) { const it = r.userData.parts.item; it.visible = !u?.vis?.out; it.position.y = y0(it) + Math.sin(t * 1.1) * 0.6; it.rotation.y = Math.sin(t * 0.6) * 0.5; } },
   prophecy: { make: prophecy, pose(r, t) { const b = r.userData.parts.book; b.position.y = y0(b) + Math.sin(t * 1.4) * 0.15; b.rotation.z = Math.sin(t * 0.7) * 0.015; } },
   theresia: { make: theresia, pose(r, t, u) { const P = r.userData.parts, on = !!u?.vis?.play; P.dancer.userData.a = (P.dancer.userData.a || 0) + (on ? 0.045 : 0); P.dancer.rotation.y = P.dancer.userData.a; P.key.rotation.x = on ? t * 3 : 0; } },
+  punishing_bird: { make: birdUnit, pose(r, t) { poseBird(r, t, "idle", 0, null); } },
+  ppodae: { make: () => ppodae(false), pose(r, t) { posePpodae(r, t, "idle", 0, null); } },
+  void_dream: { make: voidDream, pose(r, t) { poseDream(r, t, "idle", 0, null); } },
+  meat_lantern: { make: () => lantern(false), pose(r, t) { poseLantern(r, t, "idle", 0, null); } },
   shy_look: { make: shyLook, pose(r, t, u) { const P = r.userData.parts, f = u?.vis?.face ?? 2; for (let i = 0; i < 5; i++) P[`g${i}`].visible = i === f;
     const h = P.hider; h.userData.x = (h.userData.x ?? SHY_X[f]) + (SHY_X[f] - (h.userData.x ?? SHY_X[f])) * 0.12; h.position.x = h.userData.x; h.rotation.z = Math.sin(t * 1.3) * 0.03; P.sheet.rotation.x = Math.sin(t * 0.9) * 0.02; } },
   bloodbath: { make: bloodbath, pose(r, t, u) { const P = r.userData.parts, n = u?.vis?.hands || 0; P.blood.position.y = y0(P.blood) + Math.sin(t * 1.3) * 0.15; P.arm.rotation.z = Math.sin(t * 0.9) * 0.05; for (let i = 0; i < 3; i++) { const h = P[`h${i}`]; h.visible = i < n; h.position.y = y0(h) + Math.sin(t * 1.5 + i * 2) * 0.5; h.rotation.z = Math.sin(t * 1.1 + i) * 0.12; } } },

@@ -28,6 +28,7 @@ export class Combat {
     if (kind === "hp" && !inner) amount *= this.guardMul("me");   // 자책 (후회), 거합의 빈틈
     if (!inner) amount = this.shieldAbsorb("me", amount, type);   // 고해 (참회)   // 격리실 개방 panic: tougher (original)
     if (amount > 0) {
+      if (this.state.asleep) this.wake(this.playerTarget());
       e[kind] = Math.max(0, e[kind] - amount);
       if (kind === "hp") this.hurtPerks(this.playerTarget(), type);
       if (this.settings.damageNumbers) this.floatText(`-${Math.round(amount * 10) / 10}${label ? ` ${label}` : ""}`, type === "WHITE" ? "#f4f1e8" : type === "PALE" ? "#4fc8d0" : "#e8574a");
@@ -57,6 +58,7 @@ export class Combat {
   startPanic(forceType) {
     this.state.captive = null;
     if (!this.isClient && this.toolsOnPanic("me")) return;
+    this.state.asleep = false; this.onAnyPanic("me");
     if (this.state.working && this.state.unit) this.onWorkerPanic(this.state.unit);
     const type = forceType || panicType(this.G.employee), lv = lvOf(this.G.employee), now = this.time.now;
     this.state.panic = { type, lv, dir: new Phaser.Math.Vector2(), next: 0, start: now,

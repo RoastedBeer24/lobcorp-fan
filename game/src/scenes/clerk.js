@@ -32,7 +32,7 @@ export class ClerkAgent extends Agent {
   // a breaching abnormality in sight on this floor: keep 40~85 px away, shoot, reload when empty
   combat(time) {
     const s = this.s;
-    if (time > (this._seeT || 0)) { this._seeT = time + 300; this._br = s.breachers.find((b) => b.alive && floorOf(b) === floorOf(this) && s.sees(this, b)) || null; }
+    if (time > (this._seeT || 0)) { this._seeT = time + 300; this._br = s.breachers.find((b) => b.alive && !b.ignored && floorOf(b) === floorOf(this) && s.sees(this, b)) || null; }
     const br = this._br;
     if (!br || !br.alive) {   // no threat in sight: a moment's watchfulness, then the pistol goes back in its holster
       if (this.fighting) { this.fighting = false; this.calmAt = time; }

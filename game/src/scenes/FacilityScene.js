@@ -262,7 +262,7 @@ export default class FacilityScene extends Phaser.Scene {
 
 
   // ================= interaction =================
-  canAct() { return this.started && !this.ui.modalOpen && !this.ui.consoleOpen && !(this.time.now < (this.state.heldUntil || 0)) && !this.state.panic && !this.state.dead && !this.state.captive; }
+  canAct() { return this.started && !this.ui.modalOpen && !this.ui.consoleOpen && !(this.time.now < (this.state.heldUntil || 0)) && !this.state.panic && !this.state.dead && !this.state.captive && !this.state.asleep; }
   near(o) { return Phaser.Math.Distance.Between(this.player.x, this.player.y, o.x, o.y) < o.r; }
   nearest() {
     const cs = (this.isClient ? this.netCorpses || [] : (this.corpses || []).filter((c) => this.canCarry(c))).filter((c) => !c.carrier && !c.carried)
@@ -346,7 +346,7 @@ export default class FacilityScene extends Phaser.Scene {
       if (this.touch && (this.touch.x || this.touch.y)) { vx = this.touch.x; vy = this.touch.y; }   // virtual joystick
       if (this.view3d?.active) [vx, vy] = this.view3d.rotateInput(vx, vy);   // first person: forward is where you look
     }
-    if (this.state.captive && !remote) { if (this.atkHeld && !this._capHeld) this.captiveStruggle(); this._capHeld = !!this.atkHeld; }   /* each fresh press pulls against the tree */
+    if ((this.state.captive || this.state.asleep) && !remote) { if (this.atkHeld && !this._capHeld) this.captiveStruggle(); this._capHeld = !!this.atkHeld; }   /* each fresh press pulls against the tree */
     if (this.atkHeld && this.canAct() && (!this.state.working || this.workAct?.cur?.workId === "repression")) {
       // holding the attack button keeps attacking at the weapon's pace (touch button: toward where you face)
       const fd = this.fpDir?.(), tx = fd ? this.player.x + (fd.x >= 0 ? 10 : -10) : this.player.x + this.facing * 10;

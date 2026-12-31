@@ -149,10 +149,10 @@ export class View3D {
     const g = this.mini.getContext("2d"), s = this.s, r0 = f * FLOOR_H, k = 4 / T, oy = r0 * T;
     g.clearRect(0, 0, this.mini.width, this.mini.height);
     for (let y = 0; y < FLOOR_H; y++) for (let x = 0; x < MAP_W; x++) { const ch = MAP[r0 + y][x]; if (ch === "#") continue; g.fillStyle = ch === "E" ? "#f0b429" : ch === "c" ? "#23252e" : ch === "D" ? "#5a5f70" : "#34374a"; g.fillRect(x * 4, y * 4, 4, 4); }
-    for (let i = f * UNITS_PER_FLOOR; i < (f + 1) * UNITS_PER_FLOOR; i++) { const u = s.units[i]; if (!u?.data) continue; g.fillStyle = u.breach ? "#ff4030" : u.melt ? (Math.floor(performance.now() / 300) % 2 ? "#ff4030" : "#7a1c18") : u.user || u.busy ? "#4fd17a" : "#8a8c9c"; g.fillRect(u.slot.door.x * k - 3, (u.slot.door.y - oy) * k - 3, 6, 6); }
+    for (let i = f * UNITS_PER_FLOOR; i < (f + 1) * UNITS_PER_FLOOR; i++) { const u = s.units[i]; if (!u?.data) continue; g.fillStyle = (u.breach && !u.breach.hidden) ? "#ff4030" : u.melt ? (Math.floor(performance.now() / 300) % 2 ? "#ff4030" : "#7a1c18") : u.user || u.busy ? "#4fd17a" : "#8a8c9c"; g.fillRect(u.slot.door.x * k - 3, (u.slot.door.y - oy) * k - 3, 6, 6); }
     const dot = (o, c, r = 2) => { g.fillStyle = c; g.fillRect(o.x * k - r / 2, (o.y - oy) * k - r / 2, r, r); };
     for (const a of this.people()) if (a.alive !== false && floorOf(a) === f && s.visibleToMe(a)) dot(a, a.panic ? "#e8574a" : a.isClerk ? "#8a8c9c" : "#e8e6e0");
-    for (const b of this.breachList()) if (b.alive !== false && floorOf(b) === f && s.visibleToMe(b)) dot(b, "#ff4030", 4);
+    for (const b of this.breachList()) if (b.alive !== false && !b.hidden && floorOf(b) === f && s.visibleToMe(b)) dot(b, "#ff4030", 4);
     const p = s.player; g.save(); g.translate(p.x * k, (p.y - oy) * k); g.rotate(-this.yaw); g.fillStyle = "#f0b429"; g.beginPath(); g.moveTo(0, -4); g.lineTo(3, 3); g.lineTo(-3, 3); g.fill(); g.restore();
   }
   breachList() { const s = this.s; return s.isClient ? [...(s.brPuppets?.values() || [])] : s.breachers || []; }
@@ -196,10 +196,10 @@ export class View3D {
       const open = u.doorOpen ? 1 : 0;
       d.open += (open - d.open) * Math.min(1, dt * 7); d.L.position.x = d.x0 - d.w * 0.92 * d.open; d.R.position.x = d.x0 + d.w + d.w * 0.92 * d.open;
       const D = u.data, blink = Math.floor(t * 3) % 2;
-      if (D && (u.melt || u.breach)) alarm = 1;
-      F.warn[i].material.color.setHex(D && (u.melt || u.breach) ? (blink ? 0xff4030 : 0x551512) : 0x33100e);
+      if (D && (u.melt || (u.breach && !u.breach.hidden))) alarm = 1;
+      F.warn[i].material.color.setHex(D && (u.melt || (u.breach && !u.breach.hidden)) ? (blink ? 0xff4030 : 0x551512) : 0x33100e);
       const w = u.workInfo;
-      F.signs[i].userData.set(!D ? "비어 있음" : u.breach ? `${D.code} 탈출!` : u.melt ? `${D.code} 폭주 ${Math.ceil(((typeof u.melt === "object" ? u.melt.left : +u.melt) || 0) / 1000)}초` : w ? `${D.code} PE ${w.pe} NE ${w.ne}/${w.max}` : D.code, !D ? "#6a6c7c" : u.breach || u.melt ? "#ff5040" : w ? "#4fd17a" : "#f0b429");
+      F.signs[i].userData.set(!D ? "비어 있음" : (u.breach && !u.breach.hidden) ? `${D.code} 탈출!` : u.melt ? `${D.code} 폭주 ${Math.ceil(((typeof u.melt === "object" ? u.melt.left : +u.melt) || 0) / 1000)}초` : w ? `${D.code} PE ${w.pe} NE ${w.ne}/${w.max}` : D.code, !D ? "#6a6c7c" : (u.breach && !u.breach.hidden) || u.melt ? "#ff5040" : w ? "#4fd17a" : "#f0b429");
       this.syncAbno(i, u, sl, t);
       const hot = D && !!u.melt; let mf = (this.meltFx ||= {})[i];
       if (hot && !mf) { mf = this.meltFx[i] = new THREE.Mesh(new THREE.PlaneGeometry(sl.rect.x2 - sl.rect.x1 - 2, 7 * T - 2), new THREE.MeshBasicMaterial({ color: 0xff2818, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); mf.rotation.x = -Math.PI / 2; mf.position.set((sl.rect.x1 + sl.rect.x2) / 2, 0.5, sl.abno.y + (sl.top ? 12 : -12)); mf.renderOrder = 3; this.dyn.add(mf); }
@@ -223,7 +223,7 @@ export class View3D {
     this.syncWork(t); this.syncFx3(time);
     if (this.lite && (this._fr = (this._fr || 0) + 1) % 6) return;
     this.syncCctv(F, f, p);
-    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.charm.value += ((this.s.state.captive ? 1 : 0) - U.charm.value) * Math.min(1, dt * 4); U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t; U.flash.value.w = Math.max(0, U.flash.value.w - dt * 2.6);
+    const U = this.postMat.uniforms; U.tC.value = this.target.texture; U.tD.value = this.target.depthTexture; this.fade = Math.max(0, (this.fade || 0) - dt * 2.5); U.hurt.value = this.hurt * 0.8; U.charm.value += ((this.s.state.captive ? 1 : this.s.state.asleep ? 0.7 : 0) - U.charm.value) * Math.min(1, dt * 4); U.fade.value = Math.min(1, this.fade * 2); U.alarm.value = alarm; U.time.value = t; U.flash.value.w = Math.max(0, U.flash.value.w - dt * 2.6);
     // two passes into one picture: the world in the far nine tenths of the depth range, then my own hands, weapon and
     // camera effects in the near tenth — so they are never lost inside whatever I am standing against
     { const gl = this.r.getContext(), kids = this.cam.children, world = this.scene.children.filter((c) => c !== this.cam && !c.isLight), bg = this.scene.background;
@@ -256,7 +256,7 @@ export class View3D {
     this.cctvCam ||= new THREE.PerspectiveCamera(74, 1.6, 0.5, 400);
     const n = (this._cctvN = ((this._cctvN || 0) + 1) % F.cctv.length), c = F.cctv[n], sl = UNIT_SLOTS[c.i], u = s.units[c.i];
     if (!c.rt) { c.rt = new THREE.WebGLRenderTarget(176, 110, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }); c.scr.material.map = c.rt.texture; c.scr.material.color.setHex(0xb8ffd8); c.scr.material.needsUpdate = true; }
-    c.tag.userData.set(u?.data ? `${u.data.code}${u.breach ? " 탈출" : ""}` : "— 비어 있음 —", u?.breach ? "#ff5040" : "#58f090");
+    c.tag.userData.set(u?.data ? `${u.data.code}${(u.breach && !u.breach.hidden) ? " 탈출" : ""}` : "— 비어 있음 —", (u?.breach && !u.breach.hidden) ? "#ff5040" : "#58f090");
     const back = sl.top ? sl.rect.y1 + T + 3 : sl.rect.y2 - T - 3, cam = this.cctvCam;   // high on the wall behind the door, looking down the room
     cam.position.set(sl.abno.x + 44, 37, sl.top ? sl.rect.y2 - 2 * T - 4 : sl.rect.y1 + 2 * T + 4); cam.lookAt(sl.abno.x, 13, (sl.abno.y + back) / 2);
     const hi = this.hemi.intensity, hv = this.fp.rig.visible; this.hemi.intensity = 2.6; this.fp.rig.visible = false; const fog = this.scene.fog; this.scene.fog = null;
@@ -311,6 +311,9 @@ export class View3D {
     if (r.pan) r.pan.position.y = 33 + Math.sin(t * 9) * 0.4;
     const bm = !dead && !!(a.bombMark ?? this.s.bombMarkOn?.(a));   // 불타버린 소녀's mark: she is coming for this one
     if (bm !== !!r.bmk) { if (r.bmk) { r.o.remove(r.bmk); r.bmk = null; } if (bm) { const p = textPlane("! 성냥의 표적", 20, 4.4, "#ff9a40", "#14141acc", 9); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthWrite: false })); sp.scale.set(20, 4.4, 1); r.bmk = new THREE.Group(); r.bmk.position.y = 38; const g = this.glow(0xff7a20, 16); g.position.y = -4; r.bmk.add(g, sp); r.o.add(r.bmk); } }
+    const zz = !dead && !!a.asleep;   // 공허한 꿈: asleep on a cloud — strike them to wake them
+    if (zz !== !!r.zz) { if (r.zz) { r.o.remove(r.zz); r.zz = null; } if (zz) { const p = textPlane("Zzz", 10, 4.6, "#c8b0ff", "#14141acc", 9), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthWrite: false })); sp.scale.set(10, 4.6, 1); r.zz = new THREE.Group(); const cl = this.glow(0xe0e0ff, 15); cl.material.opacity = 0.5; cl.position.y = -33; r.zz.add(cl, sp); r.zz.position.y = 36; r.o.add(r.zz); } }
+    if (r.zz) r.zz.position.y = 36 + Math.sin(t * 2 + r.h) * 0.8;
     const cp = !dead && !!a.captive;   // 벚꽃의 무덤: a blossom over the head of the one it draws — strike them to wake them
     if (cp !== !!r.cap) { if (r.cap) { r.o.remove(r.cap); r.cap = null; } if (cp) { r.cap = new THREE.Group(); const g = this.glow(0xff6aa8, 20), b = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.blossomTex(), transparent: true, depthWrite: false })); b.scale.set(9, 9, 1); r.cap.add(g, b); r.cap.position.y = 37; r.o.add(r.cap); } }
     if (r.cap) { r.cap.position.y = 37 + Math.sin(t * 3 + r.h) * 0.8; r.cap.children[1].material.rotation = Math.sin(t * 1.4 + r.h) * 0.3; r.cap.children[0].material.opacity = 0.5 + Math.sin(t * 5) * 0.2; }
@@ -360,7 +363,14 @@ export class View3D {
     }
     for (const [a, r] of this.ents) if (!seen.has(a)) { this.dyn.remove(r.o); this.ents.delete(a); }
   }
+  // 공허한 꿈's sleep, thrown in straight lines: a pale light with a violet halo
+  syncOrbs(f) {
+    const list = this.s.orbs || [], pool = (this.orbSp ||= []);
+    while (pool.length < list.length) { const g = new THREE.Group(); g.add(this.glow(0xa070ff, 16), this.glow(0xffffff, 6)); this.dyn.add(g); pool.push(g); }
+    pool.forEach((g, i) => { const b = list[i]; g.visible = !!b && floorOf(b) === f; if (b) g.position.set(b.x, 15, b.y); });
+  }
   syncBreachers(t, dt, f, time) {
+    this.syncOrbs(f);
     const s = this.s, seen = new Set();
     for (const b of this.breachList()) {
       if (b.alive === false) continue; seen.add(b);
@@ -377,16 +387,16 @@ export class View3D {
       const box = b.threat ? b.threat()?.box : b.box, dir = b.lunge?.dir || b.dir;
       let want = r.h; if (Math.hypot(dx, dz) > 0.05) want = Math.atan2(dx, dz); if ((ph === "lwind" || ph === "lunge") && dir) want = Math.atan2(dir.x, dir.y); else if (ph === "windup" || ph === "recover") want = (b.facing ?? b.f ?? 1) > 0 ? Math.PI / 2 : -Math.PI / 2;
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 12);
-      const dur = { windup: 0.6, recover: 0.35, lwind: 0.75, fuse: b.fuseT || b.tt || 5 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
+      const dur = { windup: b.b?.attack?.windup || b.tt || 0.6, recover: 0.35, lwind: 0.75, fuse: b.fuseT || b.tt || 5, snap: 0.45, crow: 1 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
       (r.B ? r.B.pose : poseMurderer)(r.o, t, ph === "move" ? (moving ? "move" : "idle") : ph, Math.min(1, (t - r.at) / dur), b);
       if (b.hitT && b.hitT !== r.hitT) { r.hitT = b.hitT; r.flash = 1; } if (b.hitT && b.hitT !== r.hitT2) { r.hitT2 = b.hitT; if (!b.hitDot) { r.flinch = b.hitBig ? 1 : 0.5; const pl = s.player; r.fa = Math.atan2(b.x - pl.x, b.y - pl.y); } }
       r.flash = Math.max(0, (r.flash || 0) - 0.09); r.flinch = Math.max(0, (r.flinch || 0) - dt * 4.5); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
       // struck: it rocks away from the blow and is shoved a little (the picture only), then comes back
       { const f = Math.sin(r.flinch * Math.PI) * (0.6 + r.flinch * 0.4), sx = Math.sin(r.fa || 0), sz = Math.cos(r.fa || 0); r.o.position.set(b.x + sx * f * 2.2, 0, b.y + sz * f * 2.2); r.o.rotation.set(-f * 0.22 * Math.cos((r.fa || 0) - r.h), r.h, f * 0.22 * Math.sin((r.fa || 0) - r.h), "YXZ"); }
       { const bl = (b.bleed || 0) * 10000 + (b.sink || 0) * 100 + (b.tremor || 0); if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 30, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(30, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set([b.bleed > 0 ? `출혈 ${b.bleed}` : "", b.sink > 0 ? `침잠 ${b.sink}` : "", b.tremor > 0 ? `진동 ${b.tremor}` : ""].filter(Boolean).join(" · "), b.bleed > 0 ? "#ff5a50" : b.sink > 0 ? "#a890f0" : "#d0cce8"); r.bleedTag.visible = bl > 0; } }
-      const warn = (ph === "windup" || ph === "lwind" || ph === "fuse") && box; r.zone.visible = r.mark.visible = !!warn;
+      const warn = (ph === "windup" || ph === "lwind" || ph === "fuse" || ph === "snap") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
-      const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis"); r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
+      const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis") && !b.hidden; r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
     }
     // suppressed: it pitches forward and sinks before it is gone (it reappears in its unit)
     for (const [b, r] of this.brs) if (!seen.has(b)) { this.dyn.remove(r.zone); this.brs.delete(b); if (r.o.visible && r.hp != null) { r.mark.visible = r.bar.visible = false; (this.falls ||= []).push({ o: r.o, at: time }); } else this.dyn.remove(r.o); }

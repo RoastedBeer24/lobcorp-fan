@@ -57,6 +57,7 @@ export class Agent {
   // damage after resistances (격리실 개방 panic: takes ×(1 − 0.1×level), original)
   applyRaw(kind, dmg, type, label = "") {
     if (!this.alive) return;
+    if (this.asleep && dmg > 0) this.s.wake(this);
     if (this.panic?.type === "justice") dmg *= 1 - 0.1 * this.panic.lv;
     dmg = Math.round(dmg * 10) / 10;
     if (kind === "hp") { this.hp = Math.max(0, this.hp - dmg); if (dmg > 0) this.s.hurtPerks?.(this, type); }
@@ -78,6 +79,7 @@ export class Agent {
   startPanic(forceType) {
     if (this.captive) { this.captive = null; this.task = null; }
     if (this.s.toolsOnPanic?.(this)) return;
+    this.asleep = false; this.s.onAnyPanic?.(this);
     const type = forceType || panicType(this.m), now = this.s.time.now;
     this.panic = { type, lv: lvOf(this.m), dir: new Phaser.Math.Vector2(), next: 0, start: now,
       suicideAt: now + rnd(30000, 60000), opened: false, atDoorSince: 0, nextAura: now + 1000 };
@@ -129,7 +131,8 @@ export class Agent {
   update(time, dt) {
     const s = this.s;
     if (this.state === "gone") return;
-    if (time < (this.heldUntil || 0) && this.alive && !this.panic) { this.moving = false; return; }   // seized (늙은 여인's solitude): stands where they are
+    if (time < (this.heldUntil || 0) && this.alive && !this.panic) { this.moving = false; return; }
+    if (this.asleep && this.alive) { if (this.panic) this.asleep = false; else { this.moving = false; return; } }   /* asleep on a cloud (공허한 꿈) */   // seized (늙은 여인's solitude): stands where they are
     if (this.state !== "work") this.wk = this.wkA = null;
     if (this.state === "dead") { return; }
     let moving = false;
@@ -285,11 +288,11 @@ export class Agent {
   }
   doWake(time) {
     const tg = this.task.target;
-    if (!this.s.captiveOf(tg) || !tg.alive) { this.task = null; this.path = []; this.state = "idle"; return; }
+    if (!this.s.spellbound(tg) || !tg.alive) { this.task = null; this.path = []; this.state = "idle"; return; }
     const d = Math.hypot(tg.x - this.x, tg.y - this.y);
     if (d > 12) { if (time > (this._wakeT || 0)) { this._wakeT = time + 350; this.path = this.s.sameArea(this, tg) ? [{ x: tg.x - Math.sign(tg.x - this.x || 1) * 9, y: tg.y }] : pathTo(this, { x: tg.x, y: tg.y }); } this.state = "idle"; return; }
     this.path = [];
-    if (this.canSwing(time)) { this.swing(time, tg.x); this.s.freeCaptive(tg, this.name); }
+    if (this.canSwing(time)) { this.swing(time, tg.x); this.s.rouse(tg, this.name); }
   }
   doSuppress(time) {
     const tg = this.task.target;

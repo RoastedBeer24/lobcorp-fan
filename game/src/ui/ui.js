@@ -101,12 +101,12 @@ export default class UI {
       <div class="row"><span class="day">${G.day}일차</span><span class="small9 lobTag">&nbsp;LOB ${G.lob}</span><span class="small9" style="color:${DEPTS[this.s.myFloor?.() || 0].color}">&nbsp;${(this.s.myFloor?.() || 0) + 1}층 ${DEPTS[this.s.myFloor?.() || 0].name}</span>${getSpeed() > 1 ? `<span class="small9 amber">&nbsp;×${getSpeed()}</span>` : ""}<span class="sp"></span><span class="small9 ${en >= q ? "good" : this.s.isDeployment?.() ? "amber" : "dim"}">${en >= q ? "목표 달성 — 관제실에서 퇴근" : this.s.isDeployment?.() ? "배치 단계 — 인사 관리 가능" : "에너지를 모으세요"}</span></div>
       <div class="statusRow"><span class="small9 dim">에너지</span><div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div><span class="small9">${en}/${q}</span></div>
       <div class="statusRow"><span class="small9 dim">폭주 Lv${m.level}</span><div class="bar qli"><i style="width:${(m.gauge / m.max) * 100}%"></i></div><span class="small9">${m.gauge}/${m.max}</span></div>
-      ${(this.s.units || []).filter((u) => u.data && (u.melt || u.breach || u.penalty)).map((u) => `<div class="small9 bad">${u.data.name_ko}: ${u.breach ? "탈출! 진압하세요" : u.melt ? "클리포트 폭주 — 작업을 끝까지 마쳐 진압" : `진압 실패 누적 성공률 −${Math.round(u.penalty * 100)}%`}</div>`).join("")}
+      ${(this.s.units || []).filter((u) => u.data && (u.melt || (u.breach && !u.breach.hidden) || u.penalty)).map((u) => `<div class="small9 bad">${u.data.name_ko}: ${(u.breach && !u.breach.hidden) ? "탈출! 진압하세요" : u.melt ? "클리포트 폭주 — 작업을 끝까지 마쳐 진압" : `진압 실패 누적 성공률 −${Math.round(u.penalty * 100)}%`}</div>`).join("")}
       ${(this.s.units || []).filter((u) => u.tool).map((u) => `<div class="small9" style="color:#4fc8d0">${u.data.name_ko} 사용 중 — ${u.tool.who === "me" ? `나${this.s.toolOf(u)?.status ? ` · ${this.s.toolOf(u).status(this.s, u, u.tool, G.employee)}` : ""}` : esc(u.tool.who.name || "")}</div>`).join("")}
       ${this.s.heartHeld ? `<div class="small9" style="color:#4fc8d0">열망하는 심장 사용 중 — ${this.s.heartHeld.who === "me" ? "나" : esc(this.s.heartHeld.who.name || "")}</div>` : ""}`;
     const mh = $("mHud");
     if (mh && this.s.isMobile) {
-      const fl = this.s.myFloor?.() || 0, alerts = (this.s.units || []).filter((u) => u.melt || u.breach).length;
+      const fl = this.s.myFloor?.() || 0, alerts = (this.s.units || []).filter((u) => u.melt || (u.breach && !u.breach.hidden)).length;
       mh.innerHTML = `<span class="amber">${G.day}일차</span><span class="lobTag">LOB ${G.lob}</span><span style="color:${DEPTS[fl].color}">${fl + 1}층</span>${getSpeed() > 1 ? `<span class="amber">×${getSpeed()}</span>` : ""}
         <span class="mb">에너지<div class="bar en"><i style="width:${Math.min(100, (en / q) * 100)}%"></i></div>${en}/${q}</span>
         <span class="mb">HP<div class="bar hp"><i style="width:${(e.hp / hpM) * 100}%"></i></div>${Math.ceil(e.hp)}</span>
@@ -138,7 +138,7 @@ export default class UI {
     if (!w) {
       const list = (this.s.units || []).filter((u) => u.data && !u.data.tool);
       box.innerHTML = `<div class="panelTitle">격리실</div>${list.map((u) => { const cd = this.s.cooldownLeft(u), b = this.s.roomBusyBy(u);
-        return `<div class="small9"><span class="dim">${u.slot.floor + 1}F</span> <span>${esc(u.data.name_ko)}</span> <span class="${u.breach || u.melt ? "bad" : b ? "good" : "dim"}">${u.breach ? "탈출" : u.melt ? "폭주" : b ? `${esc(b)} 작업 중` : cd > 0 ? `작업 불가 ${Math.ceil(cd / 1000)}초` : "작업 가능"}</span> <span class="dim">· PE ${u.st?.uniquePE ?? 0}</span></div>`; }).join("")}`;
+        return `<div class="small9"><span class="dim">${u.slot.floor + 1}F</span> <span>${esc(u.data.name_ko)}</span> <span class="${(u.breach && !u.breach.hidden) || u.melt ? "bad" : b ? "good" : "dim"}">${u.breach ? (u.breach.hidden ? "비어 있음" : "탈출") : u.melt ? "폭주" : b ? `${esc(b)} 작업 중` : cd > 0 ? `작업 불가 ${Math.ceil(cd / 1000)}초` : "작업 가능"}</span> <span class="dim">· PE ${u.st?.uniquePE ?? 0}</span></div>`; }).join("")}`;
       return;
     }
     box.innerHTML = `<div class="panelTitle">작업 중${w.who ? ` — ${esc(w.who)}` : ""}</div><div class="small9 dim">${esc(w.abno || "")}</div><div class="big">${w.name} 작업${w.melt ? ' <span class="bad small9">폭주 진압</span>' : ""}</div>${w.phrase ? `<div class="amber">▶ ${w.phrase}</div>` : ""}
@@ -273,7 +273,7 @@ export default class UI {
     if (D.tool) return this.openTool(u);
     const cd = s.cooldownLeft(u), busy = s.roomBusyBy(u);
     this.open(`<h2>격리실 단말기</h2>${this.abnoHead(u)}
-      ${u.breach ? '<div class="small9 bad" style="margin-top:6px">환상체가 탈출했습니다. 진압하면 다시 작업할 수 있습니다.</div>' : ""}
+      ${u.breach ? `<div class="small9 bad" style="margin-top:6px">${u.breach.hidden ? "격리실이 비어 있습니다. 어디로 갔는지는 기록에 없습니다." : "환상체가 탈출했습니다. 진압하면 다시 작업할 수 있습니다."}</div>` : ""}
       <div class="col" style="margin-top:10px">
         ${s.canTakeOver(u) ? `<button class="btn wide" data-act="takeover">${esc(busy || "NPC")} 직원 작업 취소 · 대신 작업</button>` : ""}
         <button class="btn wide" data-act="work" ${cd > 0 || busy ? "disabled" : ""}>작업 지시${busy ? ` (${esc(busy)}${u.breach ? "" : s.canTakeOver(u) ? " 직원 이동 중" : " 직원 작업 중"})` : cd > 0 ? ` (작업 불가 ${Math.ceil(cd / 1000)}초)` : ""}</button>
@@ -637,7 +637,7 @@ export default class UI {
       const btn = f === cur ? '<span class="small9 amber">현재 층</span>'
         : fl.unlocked ? `<button class="btn small" data-act="ride" data-f="${f}" data-side="${el.side}">이동</button>`
         : `<button class="btn small" data-act="unlockF" data-el="1" data-f="${f}" ${!s.isClient && prevOk && G.lob >= d.unlock ? "" : "disabled"}>개방 (${d.unlock} LOB)</button>`;
-      const melt = s.units.filter((u) => u.slot.floor === f && (u.melt || u.breach)).length;
+      const melt = s.units.filter((u) => u.slot.floor === f && (u.melt || (u.breach && !u.breach.hidden))).length;
       return `<div class="row" style="margin:3px 0"><span style="color:${d.color};min-width:90px">${f + 1}층 ${d.name}</span><span class="small9 ${fl.unlocked ? (melt ? "bad" : "dim") : "bad"}">${fl.unlocked ? (melt ? `경보 ${melt}` : "정상") : "잠김"}</span><span class="sp"></span>${btn}</div>`;
     }).reverse().join("");
     this.open(`<h2>엘리베이터</h2><div class="small9 dim">이동할 부서 층을 고르세요.</div>${rows}

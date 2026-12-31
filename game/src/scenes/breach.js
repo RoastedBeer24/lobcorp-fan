@@ -8,7 +8,14 @@
 //                 near them, and after the fuse blows up the whole room and is back in its unit (불타버린 소녀)  — phase "fuse"
 //   breach.song  { cd, ticks, gap, dmg: [min, max], type } now and then it stops and sings: every tick hurts everyone
 //                 in the room it is in (우주 속의 조각)                                                      — phase "sing"
-import { areaOf, pathTo } from "./layout.js";
+//   breach.returnOnKill  it goes home by itself once it has killed someone (뽀대)
+//   breach.ignored / hidden  employees do not go after it on their own / nothing announces it and it has no bar
+//   breach.kind "bird"  (징벌 새: peck) it flits from one employee to the next pecking lightly and leaves; struck, it
+//                 turns on the one who struck it — a bite that kills — until it lands, a minute passes, or it is put down
+//   breach.kind "dream" (공허한 꿈: dream) drifts about throwing sleep in four directions and leaves; struck, it becomes
+//                 the rooster, which stays, crows at the room (and wakes every sleeper into a panic)        — phase "crow"
+//   breach.kind "trap"  (고기 초롱: trap) buried in a corridor, it bites whoever steps on it                — phase "snap"
+import { areaOf, pathTo, floorOf as floorOf2 } from "./layout.js";
 
 export class Breacher {
   constructor(scene, unit, data) {
@@ -17,10 +24,15 @@ export class Breacher {
     this.x = unit.slot.door.x; this.y = unit.slot.door.y + (unit.slot.top ? 14 : -14); this.facing = 1;
     this.path = []; this.repath = 0; this.phase = "move"; this.t = 0; this.cd = 1.0; this.target = null;
     this.lungeCd = 3; this.staggerCd = 0; this.freeze = 0; this.dmgLog = []; this.lastHurt = 0; this.attackN = 0;
+    if (this.b.kind === "bird") { const pk = this.b.peck; this.quota = pk.total[0] + Math.floor(Math.random() * (pk.total[1] - pk.total[0] + 1)); this.done = 0; this.leaveAt = scene.time.now + pk.stay * 1000; }
+    if (this.b.kind === "dream") { const dr = this.b.dream; this.leaveAt = scene.time.now + (dr.stay[0] + Math.random() * (dr.stay[1] - dr.stay[0])) * 1000; this.orbCd = 2.5; this.crowCd = 3; }
+    if (this.b.kind === "trap") { const p = scene.randomPointIn(`corridor@${unit.slot.floor}`); this.x = p.x; this.y = p.y; }
     this.name = data.name_ko; this.songCd = (this.b.song?.cd || 0) * 0.5; this.mark = null;
   }
   destroy() { this.alive = false; }
-  speed() { return this.b.speed * 1.25 * (this.s.time.now < (this.slowUntil || 0) ? 0.5 : 1); }   // 거미줄 (적안) slows it
+  get ignored() { return !!this.b.ignored && !this.angry; }
+  get hidden() { return !!this.b.hidden; }
+  speed() { return (this.spd || this.b.speed) * 1.25 * (this.s.time.now < (this.slowUntil || 0) ? 0.5 : 1); }   // 거미줄 (적안) slows it
   strikeBox() { const r = this.b.attack.range; return { x: this.x + this.facing * (r * 0.6), y: this.y - 4, w: r * 1.3, h: 14 }; }
   // the lunge's path as a box (telegraph, guests, NPC dodging)
   lungeBox() {
@@ -30,6 +42,8 @@ export class Breacher {
   }
   // what is about to hit, for dodging: { box, id } while a strike or a lunge is being telegraphed
   threat() {
+    if (this.phase === "snap") return { box: { x: this.x, y: this.y, w: this.b.trap.r * 2, h: this.b.trap.r * 2 }, id: `${this.unit.i}:${this.attackN}`, left: this.t };
+    if (this.phase === "crow") return null;
     if (this.phase === "windup") return { box: this.strikeBox(), id: `${this.unit.i}:${this.attackN}`, left: this.t };
     if (this.phase === "fuse") return { box: this.s.areaBox(areaOf(this)), id: `${this.unit.i}:${this.attackN}`, left: this.t, room: true };
     if (this.phase === "lwind") return { box: this.lungeBox(), id: `${this.unit.i}:${this.attackN}`, left: this.t, lunge: this.lunge.dir };
@@ -49,6 +63,7 @@ export class Breacher {
     this.hitBig = !!o.big; this.hitDot = !!o.dot;
     if (this.s.settings.damageNumbers) this.s.floatTextAt(this.x + (Math.random() - 0.5) * 8, this.y - 26, `-${dmg}`, o.dot ? "#b0242a" : type === "PALE" ? "#4fc8d0" : type === "WHITE" ? "#f4f1e8" : "#e8574a", o.dot ? 0.75 : Math.min(2, 0.9 + dmg / 22 + (o.big ? 0.35 : 0)));
     if (by && by.alive !== false && this.hp > 0) { this.target = by; this.lastSeen = { x: by.x, y: by.y }; }   // turns on whoever hits it
+    if (this.hp > 0 && !this.angry && (this.b.kind === "bird" || this.b.kind === "dream")) this.s.breacherAngered(this, by);
     if (this.hp <= 0) { this.s.onBreacherDown(this, by); return dmg; }
     // hit feel: a short freeze and a nudge away from the attacker (not while lunging)
     if (by && this.phase !== "lunge") { this.freeze = o.big ? 0.12 : 0.05; const dx = this.x - by.x, dy = this.y - by.y, n = Math.hypot(dx, dy) || 1, push = o.big ? 3 : 0.8, nx = this.x + (dx / n) * push, ny = this.y + (dy / n) * push; if (areaOf({ x: nx, y: ny }) === areaOf(this)) { this.x = nx; this.y = ny; } }
@@ -88,6 +103,61 @@ export class Breacher {
       if (d <= st) { this.x = p.x; this.y = p.y; this.path.shift(); } else { this.x += (dx / d) * st; this.y += (dy / d) * st; if (Math.abs(dx) > 0.5) this.facing = dx > 0 ? 1 : -1; }
     }
   }
+  stepPath(dt) {
+    if (!this.path.length) return;
+    const p = this.path[0], dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy), st = this.speed() * dt;
+    if (d <= st) { this.x = p.x; this.y = p.y; this.path.shift(); } else { this.x += (dx / d) * st; this.y += (dy / d) * st; if (Math.abs(dx) > 0.5) this.facing = dx > 0 ? 1 : -1; }
+  }
+  goTo(time, tg, every = 400) { if (time > this.repath) { this.repath = time + every; this.path = areaOf(tg) === areaOf(this) ? [{ x: tg.x, y: tg.y }] : pathTo(this, { x: tg.x, y: tg.y }); } }
+  // 징벌 새
+  birdMind(time, dt) {
+    const s = this.s, pk = this.b.peck, near = (o) => Math.hypot(o.x - this.x, o.y - this.y);
+    if (this.angry) {
+      const foe = this.foe;
+      if (!foe || !foe.alive || time > this.angryUntil) return s.breacherGone(this, `${this.name}가 화를 가라앉히고 격리실로 돌아갔다.`);
+      if (this.phase === "windup") { this.t -= dt; if (this.t <= 0) { if (near(foe) < pk.biteReach + 5 && !s.dodged(foe)) return s.birdBite(this, foe); this.phase = "recover"; this.t = 0.9; s.sfx("swing", "sfx", 0.7); } return; }
+      if (this.phase === "recover") { this.t -= dt; if (this.t <= 0) this.phase = "move"; return; }
+      if (areaOf(foe) === areaOf(this) && near(foe) < pk.biteReach) { this.phase = "windup"; this.t = this.b.attack.windup; this.attackN++; this.path = []; this.facing = foe.x >= this.x ? 1 : -1; return; }
+      this.goTo(time, foe, 300); this.stepPath(dt); return;
+    }
+    if (this.done >= this.quota || time > this.leaveAt) return s.breacherGone(this, `${this.name}가 제 발로 격리실에 돌아갔다.`);
+    if (this.forPanic && !(this.mark?.alive && this.mark.isPanicking())) return s.breacherGone(this, `${this.name}가 제 발로 격리실에 돌아갔다.`);
+    const tg = this.mark;
+    if (this.phase === "peck") {
+      this.t -= dt; this.tick -= dt;
+      if (!tg?.alive || areaOf(tg) !== areaOf(this)) { this.phase = "move"; return; }
+      this.x += (tg.x - 6 * this.facing - this.x) * Math.min(1, dt * 8); this.y += (tg.y - this.y) * Math.min(1, dt * 8);
+      if (this.tick <= 0) { this.tick += pk.gap; s.birdPeck(this, tg); }
+      if (this.t <= 0) { this.phase = "move"; if (!this.forPanic) { this.last = tg; this.mark = null; } }
+      return;
+    }
+    if (!tg?.alive || floorOf2(tg) !== floorOf2(this)) { if (this.forPanic) return s.breacherGone(this, `${this.name}가 제 발로 격리실에 돌아갔다.`); this.mark = s.birdTarget(this); if (!this.mark) { if (time > (this._wanderT || 0)) { this._wanderT = time + 3000; this.path = pathTo(this, s.randomSpotAnywhere(this)); } this.stepPath(dt); return; } }
+    if (areaOf(this.mark) === areaOf(this) && near(this.mark) < 12) { this.phase = "peck"; this.t = pk.time; this.tick = 0.4; this.path = []; this.facing = this.mark.x >= this.x ? 1 : -1; return; }
+    this.goTo(time, this.mark); this.stepPath(dt);
+  }
+  // 공허한 꿈
+  dreamMind(time, dt) {
+    const s = this.s, dr = this.b.dream;
+    if (this.angry) {
+      this.crowCd -= dt;
+      if (this.phase === "crow") { this.t -= dt; if (this.t <= 0) { s.roosterCrow(this); this.phase = "recover"; this.t = 0.7; this.crowCd = dr.crowCd; } return; }
+      if (this.phase === "recover") { this.t -= dt; if (this.t <= 0) this.phase = "move"; return; }
+      if (this.crowCd <= 0 && s.everyone().some((o) => o.alive && s.sameArea(o, this))) { this.phase = "crow"; this.t = dr.crowWind; this.attackN++; this.path = []; return; }
+      if (time > this.repath) { this.repath = time + 900; const to = s.sleeperFor(this) || s.victimNear(this, 9999, true); if (to) this.path = areaOf(to) === areaOf(this) ? [{ x: to.x - Math.sign(to.x - this.x || 1) * 14, y: to.y }] : pathTo(this, { x: to.x, y: to.y }); else if (!this.path.length) this.path = pathTo(this, s.randomSpotAnywhere(this)); }
+      this.stepPath(dt); return;
+    }
+    if (time > this.leaveAt) return s.breacherGone(this, `${this.name}이 제 발로 격리실에 돌아갔다.`);
+    this.orbCd -= dt; if (this.orbCd <= 0) { this.orbCd = dr.orbCd[0] + Math.random() * (dr.orbCd[1] - dr.orbCd[0]); s.dreamOrbs(this, dr.orbs); }
+    if (!this.path.length && time > (this._wanderT || 0)) { this._wanderT = time + 2500; this.path = pathTo(this, s.randomSpotAnywhere(this)); }
+    this.stepPath(dt);
+  }
+  // 고기 초롱
+  trapMind(time, dt) {
+    const s = this.s, tr = this.b.trap;
+    if (this.phase === "snap") { this.t -= dt; if (this.t <= 0) { s.trapBite(this); this.phase = "recover"; this.t = tr.cd; } return; }
+    if (this.phase === "recover") { this.t -= dt; if (this.t <= 0) this.phase = "move"; return; }
+    if (s.everyone().some((o) => o.alive && Math.hypot(o.x - this.x, o.y - this.y) < tr.r - 2)) { this.phase = "snap"; this.t = tr.wind; this.attackN++; }
+  }
   update(time, dt) {
     if (!this.alive) return;
     const s = this.s, atk = this.b.attack, L = this.b.lunge;
@@ -97,6 +167,9 @@ export class Breacher {
     const rg = this.b.regen;
     if (rg && this.hp < this.hpMax && s.time.now - this.lastHurt > rg.after * 1000) this.hp = Math.min(this.hpMax, this.hp + this.hpMax * rg.pct * dt);
     this.songCd = Math.max(0, this.songCd - dt);
+    if (this.b.kind === "bird") return this.birdMind(time, dt);
+    if (this.b.kind === "dream") return this.dreamMind(time, dt);
+    if (this.b.kind === "trap") return this.trapMind(time, dt);
     if (this.phase === "stagger") { this.t -= dt; if (this.t <= 0) { this.phase = "move"; this.cd = Math.max(this.cd, 0.4); } }
     else if (this.phase === "fuse") { this.t -= dt; if (this.t <= 0) s.breacherBlast(this); }
     else if (this.phase === "sing") {

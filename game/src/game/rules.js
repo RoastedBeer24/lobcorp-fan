@@ -36,6 +36,10 @@ export const WEAPONS = {
   cherry:    { name: "벚꽃", risk: "TETH", type: "WHITE", dmg: [1, 2], speed: "매우 빠름", range: "김", kind: "부채", baseCd: 500, reach: 80, req: {} },
   match:     { name: "4번째 성냥불", risk: "TETH", type: "RED", dmg: [20, 30], speed: "매우 느림", range: "김", kind: "대포", baseCd: 2000, reach: 110, req: {} },
   fragment:  { name: "어딘가의 조각", risk: "TETH", type: "BLACK", dmg: [5, 9], speed: "빠름", range: "보통", kind: "창", baseCd: 750, reach: 22, req: {} },
+  beak:      { name: "부리", risk: "TETH", type: "RED", dmg: [2, 3], speed: "매우 빠름", range: "김", kind: "권총", baseCd: 500, reach: 90, req: {} },
+  cute:      { name: "너무 귀여워!!!", risk: "TETH", type: "RED", dmg: [4, 6], speed: "보통", range: "매우 짧음", kind: "권갑", baseCd: 900, reach: 13, req: {} },
+  dream:     { name: "황홀한 꿈", risk: "TETH", type: "WHITE", dmg: [1, 2], speed: "매우 빠름", range: "김", kind: "지팡이", baseCd: 500, reach: 85, req: {} },
+  lantern:   { name: "초롱", risk: "TETH", type: "BLACK", dmg: [12, 18], speed: "느림", range: "김", kind: "망치", baseCd: 1700, reach: 21, req: {} },
   daredevil: { name: "필사즉생", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 // combat moves (fan design): a combo of basic attacks, a heavy attack (Alt + attack), a skill (Alt + right button).
@@ -82,6 +86,11 @@ export const MOVESETS = {
   match:     { combo: [{ anim: "shot" }], ammo: { mag: 1, reload: 2400, casing: false }, trail: 0xff8a30, pierce: true },   // one gout of flame down the line, then the match is struck again
   fragment:  { combo: [{ anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "sweepL", ms: 460, gap: 1.3, mul: 1.3, side: 14, fin: true }],
                heavy: { anim: "thrust", wind: 550, mul: 2, reach: 1.5, side: 6, cd: 3200 }, trail: 0xe84a9a },
+  beak:      { combo: [{ anim: "shot" }], ammo: { mag: 10, reload: 1500 }, trail: 0xff5040 },
+  cute:      { combo: [{ anim: "diagR", ms: 300, gap: 0.8 }, { anim: "diagL", ms: 300, gap: 1.2, mul: 1.1, fin: true }], heavy: { anim: "slam", wind: 400, mul: 2, reach: 1.1, cd: 2600 }, trail: 0xf4f0ec },   // two paws, one after the other
+  dream:     { combo: [{ anim: "shot" }], ammo: { mag: 3, reload: 700, casing: false }, trail: 0xc8a0ff },
+  lantern:   { combo: [{ anim: "sweepR", ms: 520, gap: 1.1, side: 12 }, { anim: "sweepL", ms: 480, gap: 1 }, { anim: "slam", ms: 620, gap: 1.3, mul: 1.3, fin: true }],
+               heavy: { anim: "quake", wind: 750, mul: 1.8, around: true, reach: 1.4, cd: 4200, shake: 1 }, trail: 0xc8f060 },
   horn:      { combo: [{ anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "sweepR", ms: 460, gap: 1.3, mul: 1.3, side: 14, fin: true }],
                heavy: { anim: "thrust", wind: 550, mul: 2, reach: 1.5, side: 6, cd: 3200 }, trail: 0xd8c0a0 },
   wrist:     { combo: [{ anim: "diagR", ms: 240, gap: 0.8 }, { anim: "diagL", ms: 240, gap: 0.8 }, { anim: "thrust", ms: 260, gap: 1.2, mul: 1.3, side: 5, fin: true }],
@@ -115,6 +124,10 @@ export const SUITS = {
   cherry:    { name: "벚꽃", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 0.7, PALE: 2.0 }, req: { temperance: 2 } },
   match:     { name: "4번째 성냥불", risk: "TETH", resist: { RED: 0.6, WHITE: 1.0, BLACK: 1.2, PALE: 2.0 }, req: {} },
   fragment:  { name: "어딘가의 조각", risk: "TETH", resist: { RED: 1.0, WHITE: 1.2, BLACK: 0.6, PALE: 2.0 }, req: {} },
+  beak:      { name: "부리", risk: "TETH", resist: { RED: 0.7, WHITE: 0.8, BLACK: 1.2, PALE: 2.0 }, req: {} },
+  cute:      { name: "너무 귀여워!!!", risk: "TETH", resist: { RED: 0.8, WHITE: 1.5, BLACK: 0.8, PALE: 2.0 }, req: {} },
+  dream:     { name: "황홀한 꿈", risk: "TETH", resist: { RED: 1.2, WHITE: 0.8, BLACK: 0.7, PALE: 2.0 }, req: {} },
+  lantern:   { name: "초롱", risk: "TETH", resist: { RED: 0.8, WHITE: 0.7, BLACK: 1.2, PALE: 2.0 }, req: {} },
   horn:      { name: "뿔", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.5, PALE: 2.0 }, req: {} },
   wedge:     { name: "비명쐐기", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 1.0, PALE: 2.0 }, req: {} },
   expression: { name: "오늘의 표정", risk: "TETH", resist: { RED: 0.7, WHITE: 0.6, BLACK: 1.5, PALE: 2.0 }, req: { fortitude: 2 } },

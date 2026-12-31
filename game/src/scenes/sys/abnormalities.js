@@ -44,18 +44,19 @@ export class Abnormalities {
       if (u.user === who) u.user = null; u.workInfo = null;
       return true;
     };
+    u.enterAt = this.time.now;
     const ctx = { u, who, e, me, workId, kill, abort };
     for (const b of allBehaviors()) if (b.anyEnter?.(this, ctx)) return true;
     return !!behaviorOf(u.data)?.enter?.(this, ctx);
   }
   // called when a work ends (not interrupted); returns true if the worker died
   onWorkDone(u, who, workId, result, lines, pe = 0) {
-    const me = who === "me", ctx = { u, who, me, e: me ? this.G.employee : who.m, workId, result, lines, pe };
+    const me = who === "me", ctx = { u, who, me, e: me ? this.G.employee : who.m, workId, result, lines, pe, ms: this.time.now - (u.enterAt || 0) };
     for (const b of allBehaviors()) if (b.anyWorkDone?.(this, ctx)) return true;
     return !!behaviorOf(u.data)?.workDone?.(this, ctx);
   }
   // every frame, for each contained abnormality that has something to do between works
-  tickAbnos(time, delta) { this.toolsTick(time, delta); for (const u of this.units) { const b = u.data && !u.breach ? behaviorOf(u.data) : null; if (b?.tick) b.tick(this, u, time, delta); } }
+  tickAbnos(time, delta) { this.toolsTick(time, delta); this.tickOrbs(delta / 1000); for (const u of this.units) { const b = u.data && !u.breach ? behaviorOf(u.data) : null; if (b?.tick) b.tick(this, u, time, delta); } }
   // 늙은 여인's solitude on an employee: 30 s unable to act, 4–6 WHITE every 6 s
   seizeWithSolitude(who, me) {
     const until = this.time.now + 30000; if (me) this.state.heldUntil = until; else who.heldUntil = until;
@@ -88,7 +89,7 @@ export class Abnormalities {
   // a captive in sight for an NPC to wake (regular employees only)
   captiveNear(ag) {
     let best = null, bd = Infinity;
-    for (const o of this.everyone()) { if (o === ag || !this.captiveOf(o) || !this.sees(ag, o)) continue; const d = Math.hypot(o.x - ag.x, o.y - ag.y); if (d < bd) { bd = d; best = o; } }
+    for (const o of this.everyone()) { if (o === ag || !this.spellbound(o) || !this.sees(ag, o)) continue; const d = Math.hypot(o.x - ag.x, o.y - ag.y); if (d < bd) { bd = d; best = o; } }
     return best;
   }
   // me, drawn to the tree: walk the way there; every attack press pulls at it (8 of them break it)
@@ -100,6 +101,7 @@ export class Abnormalities {
     return { vx: dx / d, vy: dy / d, mul: 0.45 };
   }
   captiveStruggle() {
+    if (this.state.asleep) { this.state.capHits = (this.state.capHits || 0) + 1; if (this.state.capHits >= 8) this.wake(this.playerTarget(), "self"); return true; }
     if (!this.state.captive) return false;
     this.state.capHits = (this.state.capHits || 0) + 1; this.playFx("calm", this.player.x, this.player.y);
     if (this.state.capHits >= 8) this.freeCaptive(this.playerTarget(), "self");
@@ -125,16 +127,19 @@ export class Abnormalities {
   giftChanged(who) { this.statsChanged(who); this._rosterSig = null; }
 
   // ================= breach / suppression =================
-  startBreach(u) {
+  startBreach(u, o = {}) {
     if (u.breach || !u.data.breach) return;
     if (u.user && u.user !== "me") { if (u.user.state === "work") this.npcWorkInterrupted?.(u.user); }
     const br = new Breacher(this, u, u.data);
-    u.breach = br; this.breachers.push(br); this.tally("breaches"); this.hint("breach");
+    u.breach = br; this.breachers.push(br); this.tally("breaches");
+    if (o.panicker) { br.forPanic = true; br.mark = o.panicker; }
+    if (br.hidden) { this.ui.log(`${u.data.name_ko} 격리실이 비어 있다.`, "dim"); if (u.melt) this.clearMeltdown(u, false); this.ui.renderHud(); return; }   /* nothing announces it */
+    this.hint("breach");
     for (const o of this.everyone()) if (floorOf(o) === u.slot.floor) this.remember(o, "breach", { abno: u.data.name_ko });
     if (u.melt) this.clearMeltdown(u, false);
     this.sfx("panic", "sfx", 0.9);
     this.shake(1);
-    this.ui.log(`<b>${u.data.name_ko} 탈출!</b> 무기로 공격해 진압하세요. NPC 직원도 진압에 나섭니다.`, "bad");
+    this.ui.log(br.b.ignored ? `<b>${u.data.name_ko} 탈출!</b>` : `<b>${u.data.name_ko} 탈출!</b> 무기로 공격해 진압하세요. NPC 직원도 진압에 나섭니다.`, "bad");
     this.ui.result(`<div class="big bad">환상체 탈출</div>${u.data.name_ko} (${u.data.risk})<br><span class="small9 dim">진압하지 못한 채 퇴근하면 LOB 포인트가 줄어듭니다.</span>`, 4500);
     this.refreshAlarm(); this.ui.renderHud();
   }
@@ -145,7 +150,7 @@ export class Abnormalities {
       || (a.peer && this.sameArea(a, br) && Math.hypot(a.x - br.x, a.y - br.y) < 40)));
   }
   playerFighting(br) { return !this.state.dead && !this.state.panic && this.sameArea(this.player, br) && Math.hypot(this.player.x - br.x, this.player.y - br.y) < 40; }
-  breacherFor(ag) { return this.breachers.find((b) => b.alive && (!ag || (floorOf(b) === floorOf(ag) && this.sees(ag, b)))) || null; }
+  breacherFor(ag) { return this.breachers.find((b) => b.alive && !b.ignored && (!ag || (floorOf(b) === floorOf(ag) && this.sees(ag, b)))) || null; }
   breacherStrike(br, box) {
     const a = br.b.attack;
     this.playFx("slam", box.x, box.y + 2);
@@ -155,6 +160,7 @@ export class Abnormalities {
       if (o.isPlayer && this.state.working === "entering") continue;
       if (this.dodged(o)) continue;
       this.hitEmployee(o, a.type, amt, br.data.risk, false);
+      if (br.b.returnOnKill && (o.isPlayer ? this.state.dead : !o.alive)) return this.breacherGone(br, `<b>${br.name}가 ${o.isPlayer ? "당신" : `${o.name} 직원`}의 한 조각을 물고 격리실로 돌아갔다.</b>`);
     }
   }
   // the lunge hurts everyone it passes through, once each
@@ -190,12 +196,84 @@ export class Abnormalities {
     this.breacherGone(br);
   }
   // back in its unit without having been suppressed (no reward): the counter is reset
-  breacherGone(br) {
+  breacherGone(br, line) {
+    if (line) this.ui.log(line, "amber");
     const u = br.unit; br.destroy(); br.gone = true; this.breachers = this.breachers.filter((b) => b !== br);
     u.breach = null; u.qli = u.data.qliphoth_max; u.cd = this.time.now + 5000;
     for (const ag of this.npcs || []) if (ag.task?.target === br) { ag.task = null; ag.goHome(); }
     this.refreshAlarm(); this.ui.renderHud();
   }
+  // ---- 징벌 새 (breach.kind "bird") ----
+  birdTarget(br) { const pool = this.everyone().filter((o) => o.alive && floorOf(o) === floorOf(br) && o !== br.last && !(o.isPlayer ? this.state.working === true : o.state === "work")); return pool[Math.floor(Math.random() * pool.length)] || null; }
+  birdPeck(br, o) {
+    const pk = br.b.peck;
+    if (br.forPanic && o.isPanicking()) { this.toolHeal(o.isPlayer ? "me" : o, 0, Phaser.Math.Between(...pk.calm)); this.playFx("calm", o.x, o.y); return; }
+    const d = Phaser.Math.Between(...pk.dmg); br.done += Math.max(d, 0.5);   /* (a peck that draws no blood still counts a little: it does not peck for ever) */
+    this.playFx("hit", o.x, o.y - 14, { v: "RED", flip: br.facing < 0 }); if (d > 0) this.hitEmployee(o, "RED", d, br.data.risk, false);
+  }
+  birdBite(br, foe) {
+    const pk = br.b.peck; this.playFx("devour", foe.x, foe.y - 6); this.playFx("slam", foe.x, foe.y + 2); this.shake(1.5); this.sfx("swing", "sfx", 1);
+    this.hitEmployee(foe, "RED", Phaser.Math.Between(...pk.bite), br.data.risk, false);
+    this.breacherGone(br, `<b>${br.name}의 배가 갈라지며 ${foe.isPlayer ? "당신" : `${foe.name} 직원`}을 물었다.</b> 새는 격리실로 돌아갔다.`);
+  }
+  // struck: the bird turns on the striker; the sheep becomes the rooster
+  breacherAngered(br, by) {
+    if (br.b.kind === "bird") {
+      if (!by || by.alive === false) return;
+      br.angry = true; br.foe = by; br.hpMax = br.b.peck.angryHp; br.hp = br.hpMax; br.angryUntil = this.time.now + br.b.peck.angryMs; br.phase = "move"; br.path = []; br.repath = 0;
+      this.ui.log(`<b>${br.name}를 건드렸다. 새가 붉게 물들고, ${by.isPlayer ? "당신" : `${by.name} 직원`}만을 쫓는다 — 물리면 죽는다. 1분을 피하거나 쓰러뜨려라.</b>`, "bad"); this.shake(1); this.refreshAlarm();
+    } else {
+      br.angry = true; br.spd = br.b.dream.roosterSpeed; br.phase = "move"; br.path = []; br.repath = 0; br.crowCd = 2.5;
+      this.ui.log(`<b>${br.name}을 건드렸다. 양이 수탉으로 변했다 — 이제 스스로 돌아가지 않는다.</b>`, "bad"); this.shake(1); this.playFx("suppress", br.x, br.y);
+    }
+  }
+  // ---- 공허한 꿈 (breach.kind "dream"): sleep thrown in straight lines, the rooster's crow ----
+  dreamOrbs(br, n) {
+    const a0 = Math.random() * Math.PI * 2; this.cue?.("orb");
+    for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.5; (this.orbs ||= []).push({ x: br.x, y: br.y, vx: Math.cos(a) * 70, vy: Math.sin(a) * 34, area: areaOf(br), left: 4, by: br }); }
+  }
+  tickOrbs(dt) {
+    if (!this.orbs?.length) return;
+    for (const b of this.orbs) {
+      b.left -= dt;
+      // in small steps, so that a slow frame cannot carry it through someone or through a wall
+      for (let n = Math.max(1, Math.ceil((Math.hypot(b.vx, b.vy) * dt) / 4)), i = 0; i < n && b.left > 0; i++) {
+        b.x += (b.vx * dt) / n; b.y += (b.vy * dt) / n;
+        if (areaOf(b) !== b.area) { b.left = 0; break; }
+        const o = this.everyone().find((p) => p.alive && Math.hypot(p.x - b.x, p.y - b.y) < 8 && !this.asleep(p)); if (o) { b.left = 0; this.putToSleep(o); }
+      }
+    }
+    this.orbs = this.orbs.filter((b) => b.left > 0);
+  }
+  roosterCrow(br) {
+    const dr = br.b.dream; this.playFx("song", br.x, br.y - 16, { k: 1.8 }); this.shake(0.8); this.cue?.("crow"); this.floatTextAt(br.x, br.y - 34, "꼬끼오!", "#f4f1e8", 1.3);
+    for (const o of this.everyone()) { if (!o.alive) continue; if (this.asleep(o)) { this.wake(o, null, true); continue; } if (this.sameArea(o, br) && !(o.isPlayer && this.state.working === "entering")) this.hitEmployee(o, "WHITE", Phaser.Math.Between(...dr.crow), br.data.risk, false); }
+  }
+  sleeperFor(br) { return this.everyone().find((o) => o.alive && this.asleep(o) && floorOf(o) === floorOf(br)) || null; }
+  // asleep on a cloud (o.asleep / state.asleep): cannot act; any harm wakes them, and so does a colleague's blow (harmless)
+  asleep(o) { return o?.isPlayer ? !!this.state.asleep : !!o?.asleep; }
+  putToSleep(o) {
+    if (this.asleep(o) || this.captiveOf(o) || o.isPanicking?.()) return false;
+    if (o.isPlayer) { if (this.state.dead || this.state.working) return false; this.state.asleep = true; this.state.capHits = 0; this.ui.closeModal?.(); this.ui.log("<b>빛을 삼켰다. 구름 위에서 잠이 든다 — 공격을 연타해 깨어나라.</b>", "bad"); }
+    else { if (o.state === "work" || o.isGuest) return false; o.asleep = true; o.path = []; o.onArrive = null; o.task = null; o.wandering = false; o.state = "idle"; if (this.visibleToMe(o)) this.ui.log(`${o.name} 직원이 잠들었다.`, "dim"); }
+    this.playFx("calm", o.x, o.y); return true;
+  }
+  wake(o, by, panic = false) {
+    if (!this.asleep(o)) return false;
+    if (o.isPlayer) { this.state.asleep = false; this.ui.log(panic ? "<b>수탉 울음에 꿈에서 끌려 나왔다.</b>" : by === "self" ? "잠에서 깨어났다." : by ? `${by} 직원이 당신을 때려 깨웠다.` : "잠에서 깨어났다.", panic ? "bad" : "good"); if (panic && !this.state.dead) this.startPanic(); }
+    else { o.asleep = false; if (by) this.ui.log(`${by === "me" ? "당신이" : `${by} 직원이`} ${o.name} 직원을 때려 깨웠다.`, "good"); if (panic && o.alive) o.startPanic(); }
+    this.playFx("calm", o.x, o.y); return true;
+  }
+  // a colleague's blow on someone under a spell (captive or asleep): it breaks, no harm done
+  rouse(o, by) { return this.captiveOf(o) ? this.freeCaptive(o, by) : this.wake(o, by); }
+  spellbound(o) { return !!this.captiveOf(o) || this.asleep(o); }
+  // ---- 고기 초롱 (breach.kind "trap") ----
+  trapBite(br) {
+    const tr = br.b.trap; this.playFx("devour", br.x, br.y - 4); this.shake(1.5); this.sfx("swing", "sfx", 1);
+    for (const o of this.everyone()) { if (!o.alive || Math.hypot(o.x - br.x, o.y - br.y) > tr.r || this.dodged(o)) continue; this.hitEmployee(o, tr.type, tr.dmg, br.data.risk, false); if (!br.found) { br.found = true; this.ui.log(`<b>바닥에서 ${br.name}의 입이 솟구쳤다.</b> 복도의 꽃을 조심하라.`, "bad"); } }
+  }
+  // someone lost their mind (every abnormality may care: 징벌 새)
+  onAnyPanic(who) { if (this.isClient) return; for (const b of allBehaviors()) b.anyPanic?.(this, who); }
   // ---- 우주 속의 조각 (breach.song): every tick, everyone in the room it sings in ----
   breacherSong(br) {
     const so = br.b.song; this.playFx("song", br.x, br.y - 14, { k: 1.6 }); this.cue?.("song");
@@ -232,7 +310,7 @@ export class Abnormalities {
     for (const ag of this.npcs || []) if (ag.task?.kind === "fight" && ag.task.target === br) { ag.task = null; ag.goHome(); }
     this.refreshAlarm(); this.ui.renderHud();
   }
-  refreshAlarm() { document.getElementById("stage").classList.toggle("alarm", this.units.some((u) => u.melt || u.radio) || this.breachers.some((b) => b.alive)); }
+  refreshAlarm() { document.getElementById("stage").classList.toggle("alarm", this.units.some((u) => u.melt || u.radio) || this.breachers.some((b) => b.alive && !b.hidden)); }
 
   // ================= tool: The Heart of Aspiration =================
   useHeart(who = "me") {
