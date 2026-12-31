@@ -121,7 +121,7 @@ export class Moves {
       const near = this.everyone().filter((o) => o !== self && o.alive !== false && !(o.isPlayer && this.state.dead) && Math.hypot(o.x - p.x, o.y - p.y) <= sk.share.range).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y)).slice(0, sk.share.n);
       for (const o of near) { o.isPlayer ? this.heal(0, sk.share.sp) : o.heal?.(0, sk.share.sp); this.floatTextAt(o.x, o.y - 26, `+${sk.share.sp} SP`, "#e090ff"); this.playFx("drink", o.x, o.y, {}); }
     }
-    if (sk.id === "chiburi") { tgt = this.breachers.filter((b) => b.alive && front(b, WEAPONS[m.weapon].reach * 1.6)).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0]; if (!tgt) { if (me) this.ui.log("벨 대상이 앞에 없다.", "dim"); return false; } }
+    if (sk.id === "chiburi") { tgt = this.breachers.filter((b) => b.alive && front(b, WEAPONS[m.weapon].reach * 1.6) && this.pathClear(p, b)).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0] || null; }   // it asks for nothing (no stacks): the blade is flicked whether or not anything stands before it
     c.skillAt = now + sk.cd; if (sk.sp) { if (me) { this.G.employee.sp -= sk.sp; this.ui.renderHud(); } else a.sp -= sk.sp; }
     if (sk.id === "shove") { for (const br of this.breachers) if (br.alive && front(br, 26)) { br.hit(1, "RED", self); const nx = br.x + d.x * 10, ny = br.y + d.y * 10; if (areaOf({ x: nx, y: ny }) === areaOf(br)) { br.x = nx; br.y = ny; } if (br.phase === "windup" || br.phase === "lwind") { br.phase = "recover"; br.t = 0.6; br.tele?.setAlpha?.(0); } else br.freeze = Math.max(br.freeze || 0, 0.5); } this.fx3("burst", p.x + d.x * 12, p.y + d.y * 12, { c: 0xe8e6e0 }); }
     else if (sk.id === "devour") {   // 포식: every stack and the target's bleeding into one bite; part of it comes back as HP
@@ -135,11 +135,11 @@ export class Moves {
     }
     else if (sk.id === "guard") { c.guardUntil = now + 6000; this.playFx("stage", p.x, p.y, { c: 0xb0acc0 }); }
     else if (sk.id === "chiburi") {   // 치부리: through oneself and the target; the target's bleeding goes into the cut
-      const hv = this.moveset(m).heavy, bl = tgt.bleed || 0, raw = ((base[0] + base[1]) / 2) * (hv?.mul || 1) * this.desperateMul(me ? "me" : a) + bl * sk.perBleed, mhp = maxHp(m), cur = me ? this.G.employee.hp : a.hp, cost = Math.max(0, Math.min(cur - 1, Math.round(mhp * sk.self * 10) / 10));
+      const hv = this.moveset(m).heavy, bl = tgt?.bleed || 0, raw = ((base[0] + base[1]) / 2) * (hv?.mul || 1) * this.desperateMul(me ? "me" : a) + bl * sk.perBleed, mhp = maxHp(m), cur = me ? this.G.employee.hp : a.hp, cost = Math.max(0, Math.min(cur - 1, Math.round(mhp * sk.self * 10) / 10));
       if (me) { this.G.employee.hp = Math.round((cur - cost) * 10) / 10; this.ui.renderHud(); this.floatText(`-${cost}`, "#e8574a"); } else a.hp = Math.round((cur - cost) * 10) / 10;
       if (Math.random() < sk.selfBleed.chance) this.addStatus(me ? "me" : a, "bleed", sk.selfBleed.n, null);
-      tgt.bleed = 0; tgt.hit(Math.round(raw), WEAPONS[m.weapon].type, self, { big: true }); { const ip = this.impactPoint(p, tgt, me); this.playFx("slash", ip.x, ip.y, { c: 0xe8302a, r: -0.5, k: 1.6, h: ip.h, a: me ? 0.36 : 0 }); this.playFx("finisher", ip.x, ip.y, { c: 0xe8302a, k: 1.4, h: ip.h, a: me ? 0.46 : 0 }); } this.playFx("bleed", p.x, p.y, {}); this.cue("chiburi");
-      if (me) { this.hitAt = now; this.hitBig = true; this.shake(0.8); this.view3d?.flash("#e8302a", 0.45); }
+      if (tgt) { tgt.bleed = 0; tgt.hit(Math.round(raw), WEAPONS[m.weapon].type, self, { big: true }); const ip = this.impactPoint(p, tgt, me); this.playFx("slash", ip.x, ip.y, { c: 0xe8302a, r: -0.5, k: 1.6, h: ip.h, a: me ? 0.36 : 0 }); this.playFx("finisher", ip.x, ip.y, { c: 0xe8302a, k: 1.4, h: ip.h, a: me ? 0.46 : 0 }); } this.playFx("bleed", p.x, p.y, {}); this.cue("chiburi");
+      if (me && tgt) { this.hitAt = now; this.hitBig = true; this.shake(0.8); } if (me) this.view3d?.flash("#e8302a", tgt ? 0.45 : 0.25);
     }
     else if (sk.id === "bless") { c.blessUntil = now + 6000; c.blessT = now; this.playFx("stage", p.x, p.y, { c: 0x8af8c8 }); }
     this.sfx("swing", "sfx", 0.6); if (me) { this.skillAnim = { id: sk.id, start: now }; this.ui.log(`스킬 — ${sk.name}`, "dim"); } else if (this.visibleToMe?.(a)) this.floatTextAt(a.x, a.y - 22, sk.name, "#f0b429");

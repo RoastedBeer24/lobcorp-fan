@@ -9,10 +9,13 @@ import * as THREE from "three";
 import { weaponModel, suitOf, setWeaponStage } from "./kit.js";
 import { MOVESETS } from "../game/rules.js";
 
+/* A hammer's head is carried and brought down edge-on to the swing — its long side in the plane of the blow, as a
+   hammer is held — not laid flat on its side; across-cuts turn it level. (The models are built broad side to the front.) */
+const HAMMER = { rest: Math.PI / 2, sweepR: 0, sweepL: 0, spin: 0, cross: 0.5, diagR: Math.PI / 2 - 0.55, diagL: Math.PI / 2 + 0.55, shove: 0, guard: 0 };
 const PI = Math.PI, IDLE = [[5.4, -5.4, -8.6], [-1.72, 0.15, 0.5]], ROLL = {},
   // a blade is turned on its grip so that the edge leads every cut (the model's edge is on its +z side: left alone it
   // faced the wielder, and the sword looked held backwards). Angles about the grip: π = edge away / down.
-  EDGE = { daredevil: { rest: PI, sweepR: PI * 1.5, sweepL: PI * 0.5, spin: PI * 1.5, cross: PI * 1.5, diagR: PI + 0.8, diagL: PI - 0.8, rise: PI * 2, overhead: PI, slam: PI, iaiDown: PI, iai: PI * 0.5, thrust: PI, chiburi: PI * 0.5 } }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
+  EDGE = { daredevil: { rest: PI, sweepR: PI * 1.5, sweepL: PI * 0.5, spin: PI * 1.5, cross: PI * 1.5, diagR: PI + 0.8, diagL: PI - 0.8, rise: PI * 2, overhead: PI, slam: PI, iaiDown: PI, iai: PI * 0.5, thrust: PI, chiburi: PI * 0.5 }, redeyes: HAMMER, regret: HAMMER, wingbeat: HAMMER, penitence: HAMMER }, GUN = [[2.9, -8.2, -7.2], [0, PI + 0.06, 0]], AIM = [[0, -7.1, -7.2], [0, PI, 0]], GUN_SCALE = 1.25, MUZZLE = [0, 3.2, 6.4], PORT = [0.9, 4.2, 1.5], SCALE = 0.7;
 // guns: carried low at the right hip pointing a little inward; the right button brings the sights up to the eye (AIM).
 // Reloading and 소다's can are acted out by the left hand (LH: where it is, in view space) with a prop in it.
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], sm = (u, a, b) => { const k = Math.max(0, Math.min(1, (u - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -35,7 +38,8 @@ const K = (t, p, r, e = "out") => ({ t, p, r, e });
 const S = (t, g, tip, e = "out") => ({ t, g, tip, e }), TAN = Math.tan((72 / 2) * (Math.PI / 180));
 /* per weapon: ext — the tip is carried this much further along hand→mark (a blade lands with its middle, and is seen
    along its length instead of end-on); scale — a gun's size in the hand */
-const HOLD = { daredevil: { ext: 0.55 } };   // (the pistol is the clerks' sidearm: never in a player's hand)
+const UPRIGHT = { g: [1.02, -0.96, 9.2], tip: [0.66, 0.28] };   // a hammer at the ready: haft in the fist low on the right, head up beside the view — not laid out flat ahead
+const HOLD = { daredevil: { ext: 0.55 }, redeyes: { idle: UPRIGHT }, regret: { idle: UPRIGHT }, wingbeat: { idle: UPRIGHT } };   // (the pistol is the clerks' sidearm: never in a player's hand)
 const IDLE_S = { g: [0.95, -0.9, 8.8], tip: [-0.5, -0.32] };
 const down = (t0, t1, t2, t3) => [S(t0, [0.5, -0.3, 9.4], [0.38, 0.9]), S(t1, [0.32, -0.52, 10.6], [0.02, 0.14], "in"), S(t2, [0.25, -0.86, 10.8], [0.02, -0.5], "lin"), S(t3, [0.25, -0.84, 10.8], [0.02, -0.46])];
 const MOVES = {
@@ -81,7 +85,7 @@ function solve(k0, L, xs = 1, ext = 0) {
   const D = [sl * r[0] - P[0], sl * r[1] - P[1], sl * r[2] - P[2]], n = Math.hypot(...D) || 1, dx = D[0] / n, dy = D[1] / n, dz = D[2] / n;
   return [P, [Math.atan2(dz, dy), 0, -Math.asin(Math.max(-1, Math.min(1, dx)))]];
 }
-function compile(L, aspect = 1.6, ext = 0) { const xs = Math.min(1, Math.max(0.55, aspect / 1.62)), T = {}; for (const [name, ks] of Object.entries(MOVES)) T[name] = ks.map((k) => { const [p, r] = solve(k, L, xs, ext); return K(k.t, p, r, k.e); }); T.can = RAW_CAN; return { T, idle: solve(IDLE_S, L, Math.max(xs, 0.8)) }; }
+function compile(L, aspect = 1.6, ext = 0, idleS = IDLE_S) { const xs = Math.min(1, Math.max(0.55, aspect / 1.62)), T = {}; for (const [name, ks] of Object.entries(MOVES)) T[name] = ks.map((k) => { const [p, r] = solve(k, L, xs, ext); return K(k.t, p, r, k.e); }); T.can = RAW_CAN; return { T, idle: solve(idleS, L, Math.max(xs, 0.8)) }; }
 const RAW_CAN = [K(0.4, [1.2, -3.2, -8.6], [0.9, PI, 0]), K(0.78, [1.2, -3, -8.6], [1.1, PI, 0], "lin")];
 const SKILL_MS = { chiburi: 520, devour: 620, confess: 900, shove: 380, atone: 900, web: 460, guard: 650, bless: 850, can: 1500 };
 const EASE = { out: (u) => 1 - (1 - u) ** 3, in: (u) => u * u, lin: (u) => u, io: (u) => u * u * (3 - 2 * u) };
@@ -128,7 +132,7 @@ export class FpRig {
     this.sig = id + (e?.suit || "") + skin;
   }
   // the moves solved for this weapon's length and this view's shape
-  fit() { const a = this.v.cam.aspect; this._asp = a; const c = compile(this.tipLen * (this.gun ? GUN_SCALE : SCALE), a, HOLD[this.wid]?.ext || 0); this.T = c.T; this.idle = c.idle; }
+  fit() { const a = this.v.cam.aspect; this._asp = a; const c = compile(this.tipLen * (this.gun ? GUN_SCALE : SCALE), a, HOLD[this.wid]?.ext || 0, HOLD[this.wid]?.idle); this.T = c.T; this.idle = c.idle; }
   // pose of a track at progress u (0..1); `from` is the pose it starts in, `end` the one it ends in (skills return to idle inside the track)
   at(track, u, from, end) {
     const ks = [K(0, from[0], from[1]), ...track]; if (end) ks.push(K(1, end[0], end[1], "out")); let i = 0; u = Math.min(u, ks[ks.length - 1].t); while (i < ks.length - 2 && u > ks[i + 1].t) i++;

@@ -84,5 +84,8 @@ export default async function ({ browser, url }) {
   const ul = await g.ev(`(() => { const s=${S}, G=s.G, i=G.abno.spider_bud?.info; return [G.lob, !!G.stock.weapons.daredevil, !!G.stock.suits.redeyes, !!(i && i.basic && i.escape && i.pref.instinct), !!s.ui.consoleOpen, Object.keys(G.employee.gifts).length]; })()`);
   expect(ul[0] === 999 && ul[1] && ul[2] && ul[3] && ul[4] && ul[5] === 0, `/unlock all: every abnormality's information, every weapon and suit, LOB to the top, no gifts (${ul})`);
   await g.page.keyboard.press("Backquote"); expect(!(await g.ev(`${S}.ui.consoleOpen`)), "the console closes with the same key");
+  // 치부리 asks for nothing: it is used with nobody in front (the blade is flicked, the wielder still pays)
+  const cb = await g.ev(`(() => { const s=${S}, e=s.G.employee, br=s.breachers[0]; s.ui.console?.open(false); e.weapon='daredevil'; s._cs=null; const c=s.cs('me'); c.skillAt=0; s.heavy=null; br.x=s.player.x+400; s.heal(999,0); const h0=e.hp, b0=br.hp, ok=s.useSkill('me'); return [ok, e.hp < h0, br.hp === b0, s.skillAnim?.id]; })()`);
+  expect(cb[0] === true && cb[1] && cb[2] && cb[3] === "chiburi", `치부리 works with no target: the cost is paid, nothing is hit (${cb})`);
   await g.ctx.close(); return g.errors;
 }

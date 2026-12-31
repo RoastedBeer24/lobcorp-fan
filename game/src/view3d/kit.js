@@ -294,7 +294,8 @@ export function employeeModel(m) {
   if (g.brooch === "noise") M.box("body", mat("lampCold"), 1.4, 12.6, 2.4, 1.4, 1.4, 0.3);
   const root = M.build();
   // the weapon rides in the right hand, pointing forward
-  const w = weaponModel(m.weapon || "baton"); w.position.set(0.05, -5.9, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w; root.userData.gun = !!MOVESETS[m.weapon || "baton"]?.ammo; setSuitStage(root, 0);
+  // (a hammer hangs and swings with its head edge-on to the blow, not broad side out: turned a quarter about its haft)
+  const wm0 = weaponModel(m.weapon || "baton"), w = new THREE.Group(); w.add(wm0); w.userData = wm0.userData; if (/redeyes|regret|wingbeat|penitence/.test(m.weapon || "")) wm0.rotation.y = Math.PI / 2; root.userData.hammer = /redeyes|regret|wingbeat/.test(m.weapon || ""); w.position.set(0.05, -5.9, 0.4); w.rotation.x = Math.PI / 2; w.scale.setScalar(0.8); root.userData.parts.armR.add(w); root.userData.weapon = w; root.userData.gun = !!MOVESETS[m.weapon || "baton"]?.ammo; setSuitStage(root, 0);
   return root;
 }
 // walking / idle / swing / panic / work poses
@@ -333,7 +334,9 @@ export function poseEmployee(root, t, { walk = 0, swing = -1, anim = "", reload 
   // out along the blow. A gun hangs along the arm and points where the arm does.
   { const w = root.userData.weapon; if (w && !root.userData.gun) { const act = swing >= 0 && swing < 1 ? Math.min(1, swing / 0.2) * (1 - Math.max(0, (swing - 0.75) / 0.25)) : 0, up = panic || work ? 1 : act;
       const wr = panic || work ? Math.PI / 2 : WRIST(anim);
-      w.rotation.set(0.3 + (wr - 0.3) * up, 0, -2.3 * (1 - up)); } }
+      // a hammer is carried upright — forearm raised, head up by the shoulder — everything else hangs at the side
+      if (root.userData.hammer) { const rest = 1 - up; if (rest > 0 && !dead) { P.armR.rotation.x += (-0.95 + s * 0.1 - P.armR.rotation.x) * rest; } w.rotation.set(0.62 + (wr - 0.62) * up, 0, 0); }
+      else w.rotation.set(0.3 + (wr - 0.3) * up, 0, -2.3 * (1 - up)); } }
   if (dead) { P.armL.rotation.x = -0.3; P.armR.rotation.x = 0.2; P.legL.rotation.x = 0.15; P.legR.rotation.x = -0.1; P.body.position.y = y0; }
 }
 
