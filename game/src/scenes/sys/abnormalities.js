@@ -7,7 +7,7 @@ import { drawEmployee, previewURL, randomLook } from "../../game/sprites.js";
 import { Agent } from "../staff.js";
 import { Breacher } from "../breach.js";
 import { T, MAP, UNIT_SLOTS, SPAWN, END_TERM, areaOf, randomPointIn, pathTo, FLOORS, FLOOR_H, DEPTS, ELEVATORS, FLOOR_RECT, MAIN_F, CTRL_F, IDLE_F, REGEN_POS,
-  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase, canSee, sightPolygon } from "../layout.js";
+  floorOf, isToolSlot, randomSpotOnFloor, FLOOR_UP, CMD_UP, INFO_UP, upTable, unitOfArea, DEPT_BUFF, LEADER_MULT, deptCapBase, canSee, sightPolygon, areaBox } from "../layout.js";
 import { setSpeed, getSpeed, setBackgroundKeep } from "../../game/clock.js";
 import { employeeSight, abnoSight } from "../../game/sight.js";
 import { ABNOS, EXTRACT_POOL, GIFT_DEFS } from "../../data/abnos.js";
@@ -168,6 +168,38 @@ export class Abnormalities {
       this.playFx("slam", o.x, o.y + 2);
       this.hitEmployee(o, br.b.attack.type, Phaser.Math.Between(...L.dmg), br.data.risk, false);
     }
+  }
+  // ---- 불타버린 소녀 (breach.bomb): one marked employee, a fuse, the whole room ----
+  areaBox(a) { return areaBox(a); }
+  bombTargetOk(br, o) { return !!o && (o.isPlayer ? !this.state.dead && this.state.working !== true : o.alive && o.state !== "work" && o.state !== "gone") && floorOf(o) === floorOf(br); }
+  // someone of her own department first, then anyone on the floor (never one at work)
+  pickBombTarget(br) {
+    const pool = this.everyone().filter((o) => this.bombTargetOk(br, o)), own = pool.filter((o) => (this.personM(o).dept || 0) === br.unit.slot.floor), from = own.length ? own : pool;
+    return from[Math.floor(Math.random() * from.length)] || null;
+  }
+  onBombMark(br, o) { this.ui.log(o.isPlayer ? `<b>${br.name}이(가) 당신을 표적으로 삼았다.</b> 다가와 멈추면 5초 뒤 방 전체가 폭발한다.` : `${br.name}이(가) ${o.name} 직원을 표적으로 삼았다.`, "bad"); if (o.isPlayer) this.floatText("성냥의 표적", "#ff9a40"); }
+  bombMarkOn(o) { return this.breachers.some((b) => b.alive && b.mark === o); }
+  onFuse(br) { this.ui.log(`<b>${br.name}이(가) 멈춰 섰다 — 곧 이 방 전체가 폭발한다. 방에서 나가거나 지금 쓰러뜨려라.</b>`, "bad"); this.sfx("panic", "sfx", 0.6); this.cue?.("fuse"); }
+  // the bomber about to go off in the room this person is in
+  blastIn(o) { return this.breachers.find((b) => b.alive && b.phase === "fuse" && this.sameArea(b, o)) || null; }
+  breacherBlast(br) {
+    const bm = br.b.bomb, area = areaOf(br);
+    this.playFx("blast", br.x, br.y, { k: 2.2 }); this.shake(2.5); this.sfx("swing", "sfx", 1); this.cue?.("blast");
+    for (const o of this.everyone()) { if (!o.alive || areaOf(o) !== area) continue; if (o.isPlayer && this.state.working === "entering") continue; this.hitEmployee(o, bm.type, bm.dmg, br.data.risk, false); }
+    this.ui.log(`<b>${br.name}이(가) 폭발했다.</b> 재가 가라앉고, 그녀는 격리실로 돌아갔다.`, "bad");
+    this.breacherGone(br);
+  }
+  // back in its unit without having been suppressed (no reward): the counter is reset
+  breacherGone(br) {
+    const u = br.unit; br.destroy(); br.gone = true; this.breachers = this.breachers.filter((b) => b !== br);
+    u.breach = null; u.qli = u.data.qliphoth_max; u.cd = this.time.now + 5000;
+    for (const ag of this.npcs || []) if (ag.task?.target === br) { ag.task = null; ag.goHome(); }
+    this.refreshAlarm(); this.ui.renderHud();
+  }
+  // ---- 우주 속의 조각 (breach.song): every tick, everyone in the room it sings in ----
+  breacherSong(br) {
+    const so = br.b.song; this.playFx("song", br.x, br.y - 14, { k: 1.6 }); this.cue?.("song");
+    for (const o of this.everyone()) { if (!o.alive || !this.sameArea(o, br)) continue; if (o.isPlayer && this.state.working === "entering") continue; this.hitEmployee(o, so.type, Phaser.Math.Between(...so.dmg), br.data.risk, false); }
   }
   // dodge dash invulnerability (player: ALT; guests: their dash message; NPCs: their own sidestep)
   isDodging(o) { return this.time.now < (o.isPlayer ? this.dodgeUntil || 0 : o.dodgeUntil || 0); }

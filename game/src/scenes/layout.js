@@ -74,7 +74,7 @@ export const FURNITURE = (f) => { const o = oy(f); return [
   ...(f > 0 ? [{ kind: "table", x: 5 * T + 8, y: 4 * T + 2 + o, w: 18, d: 6 }] : []),   // department office
 ]; };
 // how much room a contained abnormality takes (nobody walks through it); default 11
-export const ABNO_RADIUS = { wellcheers: 19, mhz176: 15, spider_bud: 12, armor: 12, shy_look: 24, beauty_beast: 16, bloodbath: 14, old_lady: 13, wall_lady: 13, cherry_grave: 16 };
+export const ABNO_RADIUS = { wellcheers: 19, mhz176: 15, spider_bud: 12, armor: 12, shy_look: 24, beauty_beast: 16, bloodbath: 14, old_lady: 13, wall_lady: 13, cherry_grave: 16, scorched_girl: 9, universe_fragment: 13 };
 export const REGEN_POS = (f) => ({ x: 18 * T + 4, y: 1 * T + 10 + oy(f) });
 // elevators at both ends of each corridor (interaction point and where you step out)
 export const ELEVATORS = Array.from({ length: FLOORS }, (_, f) => [{ floor: f, side: 0, x: 1.4 * T, y: 11 * T + oy(f), door: P(0.5, 11, f) }, { floor: f, side: 1, x: (MAP_W - 1.4) * T, y: 11 * T + oy(f), door: P(MAP_W - 0.5, 11, f) }]).flat();
@@ -97,6 +97,12 @@ export function areaOf(p) {
   return `corridor@${f}`;
 }
 const kind = (a) => a.split("@")[0];
+/** the floor rectangle of an area as a centred box { x, y, w, h } (room-wide telegraphs) */
+export function areaBox(area) {
+  const [k, fs] = area.split("@"), f = +fs || 0, o = oy(f), u = k[0] === "u" ? UNIT_SLOTS[+k.slice(1)] : null;
+  const r = k === "main" ? MAIN_F(f) : k === "ctrl" ? CTRL_F(f) : u ? u.rect : { x1: T, x2: (MAP_W - 1) * T, y1: 8 * T + 4 + o, y2: 13 * T + 12 + o };
+  return { x: (r.x1 + r.x2) / 2, y: (r.y1 + r.y2) / 2, w: r.x2 - r.x1, h: r.y2 - r.y1 };
+}
 export const unitOfArea = (a) => (a && a[0] === "u" ? UNIT_SLOTS[+kind(a).slice(1)] : null);
 
 // path from a point to a target on the same floor, through the room doors (safe nodes only)

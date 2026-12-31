@@ -304,6 +304,65 @@ function cherryGrave() {
   for (let i = 0; i < 16; i++) { const a = R() * Math.PI * 2, r = 4 + R() * 20; M.box("fall", C[i % 2], Math.cos(a) * r, R() * 26, Math.sin(a) * r, 0.9, 0.2, 0.9); }
   return M.build();
 }
+// 불타버린 소녀: a small figure burnt black and scored with pale scratches — a big square head with scribbled white
+// eyes and mouth, one bun of ash-grey hair, stick legs — run through by a match as long as she is, its head still
+// alight behind her. Loose, the eyes are red.
+function scorchedGirl(loose = false) {
+  const M = new Model(), ch = mat("sg_char", { base: "#3a363c", pat: "hair", amt: 0.24 }), chD = mat("sg_charD", { base: "#141214", amt: 0.1 }), ash = mat("sg_ash", { base: "#9a989c", pat: "hair", amt: 0.2 }), wood = mat("sg_wood", { base: "#5a3a24", pat: "wood", amt: 0.1 }),
+    eye = mat(loose ? "sg_eyeR" : "sg_eyeW", { base: loose ? "#ff3020" : "#f0f0f0", emissive: true }), tip = mat("sg_tip", { base: "#c83020", amt: 0.06 }), f1 = mat("sg_f1", { base: "#ff8a20", emissive: true }), f2 = mat("sg_f2", { base: "#ffe07a", emissive: true });
+  M.part("body", [0, 5, 0]).part("head", [0, 13, 0], "body").part("legL", [-1.6, 5, 0]).part("legR", [1.6, 5, 0]).part("flame", [-4.9, 11.5, -7], "body");
+  M.box("legL", chD, -2, 0, -0.4, 0.8, 5.4, 0.8).box("legR", chD, 1.2, 0, -0.4, 0.8, 5.4, 0.8);
+  M.box("body", ch, -3.6, 5, -2.6, 7.2, 3.4, 5.2).box("body", ch, -3.1, 8.2, -2.3, 6.2, 3, 4.6).box("body", ch, -2.5, 11, -2, 5, 2.4, 4).box("body", chD, -4, 4.6, -2.9, 8, 1, 5.8)
+    .box("body", ch, -4.6, 8.4, -1, 1.2, 3.6, 2).box("body", ch, 3.4, 8.4, -1, 1.2, 3.6, 2);
+  // the match: through the chest from behind her left to before her right
+  M.box("body", wood, -0.7, 8.9, -8, 1.4, 1.4, 16, { r: [0, 35, 0] }).box("body", wood, 3.7, 8.6, 5.4, 2, 2, 2.4, { r: [0, 35, 0] }).box("body", tip, -6.2, 8.3, -8.3, 2.6, 2.6, 2.6, { r: [0, 35, 0] });
+  M.box("flame", f1, -6.2, 10.6, -8.2, 2.6, 2.4, 2.6).box("flame", f1, -5.7, 12.8, -7.7, 1.6, 2, 1.6).box("flame", f2, -5.6, 10.9, -7.6, 1.4, 2.2, 1.4).box("flame", f2, -5.3, 14.4, -7.3, 0.8, 1.2, 0.8);
+  M.box("head", ch, -5, 13, -4.4, 10, 8.6, 8.8).box("head", ch, -4.2, 21.4, -3.6, 8.4, 1.4, 7.2).box("head", chD, -4.2, 12.4, -3.6, 8.4, 0.8, 7.2)
+    .box("head", eye, -3.6, 17, 4.4, 2.2, 2.4, 0.25).box("head", eye, 1.4, 17, 4.4, 2.2, 2.4, 0.25).box("head", eye, -1.5, 14.4, 4.4, 3, 1.1, 0.25).box("head", chD, -0.9, 14.7, 4.5, 1.8, 0.5, 0.25);
+  ball(M, "head", ash, -7.4, 16.4, -0.6, 2.7); M.box("head", chD, -5.6, 16, -0.9, 0.8, 0.8, 0.8);
+  return M.build();
+}
+// 우주 속의 조각: a black ball with three bright hearts on it, held up on four long thin legs, a stalk on top bearing
+// one more heart. Loose, the hearts go dark crimson and the top one splits into a spiked mouth full of eyes.
+function fragment(loose = false) {
+  const M = new Model(), bk = mat("uf_body", { base: "#141018", pat: "hair", amt: 0.12 }), bkD = mat("uf_leg", { base: "#0c0a10", amt: 0.06 }), red = mat("uf_tip", { base: "#e02830", emissive: true }),
+    H = loose ? [mat("uf_h0", { base: "#8a1420", emissive: true }), mat("uf_h1", { base: "#a01838", emissive: true }), mat("uf_h2", { base: "#6a1048", emissive: true })] : [mat("uf_a0", { base: "#f08a20", emissive: true }), mat("uf_a1", { base: "#e8287c", emissive: true }), mat("uf_a2", { base: "#a040e0", emissive: true })],
+    hot = mat("uf_hot", { base: "#ff5a8a", emissive: true }), wh = mat("uf_wh", { base: "#fff4f0", emissive: true }), dk = mat("dark");
+  M.part("body", [0, 22, 0]).part("top", [0, 31, 0], "body");
+  for (const [n, sx, sz] of [["l0", -1, 1], ["l1", 1, 1], ["l2", -1, -1], ["l3", 1, -1]]) { M.part(n, [sx * 5, 25, sz * 3.5], "body");
+    for (let i = 0; i < 5; i++) M.box(n, bkD, sx * (5 + i * 1.5) - 0.5, 25 + i * 0.9, sz * (3.5 + i * 0.5) - 0.5, 1.6, 1.3, 1);   // out and up from the shoulder
+    M.box(n, bkD, sx * 12.4 - 0.45, 12, sz * 5.8 - 0.45, 0.9, 17.4, 0.9).box(n, bkD, sx * 13 - 0.4, 0.6, sz * 6.4 - 0.4, 0.8, 12, 0.8).box(n, red, sx * 13 - 0.5, 0, sz * 6.4 - 0.5, 1, 1, 1.6); }
+  ball(M, "body", bk, 0, 22, 0, 8.2);
+  const heart = (p, m, x, y, z, s) => M.box(p, m, x - 1.7 * s, y + 0.5 * s, z, 1.6 * s, 1.6 * s, 0.5).box(p, m, x + 0.1 * s, y + 0.5 * s, z, 1.6 * s, 1.6 * s, 0.5).box(p, m, x - 1.7 * s, y - 0.6 * s, z, 3.4 * s, 1.3 * s, 0.5).box(p, m, x - 1 * s, y - 1.6 * s, z, 2 * s, 1.1 * s, 0.5).box(p, m, x - 0.4 * s, y - 2.3 * s, z, 0.8 * s, 0.8 * s, 0.5);
+  heart("body", H[0], -3.6, 25.6, 8.3, 1); heart("body", H[1], 2.6, 22.2, 8.3, 1.6); heart("body", H[2], -2.6, 18.8, 8.3, 1.2);
+  M.box("top", bkD, -0.4, 29.6, -0.4, 0.8, 4.4, 0.8);
+  if (!loose) heart("top", H[1], 0.2, 37, -0.25, 1.5);
+  else {   // the mouth: a ragged star of red with pale eyes crowded in it
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, L = i % 2 ? 4.4 : 6.6; M.box("top", i % 3 ? H[1] : hot, Math.cos(a) * L * 0.5 - 1.2, 36.4 + Math.sin(a) * L * 0.42 - 1, -0.5, 2.4, 2, 1, { r: [0, 0, (a * 180) / Math.PI] }).box("top", hot, Math.cos(a) * L - 0.6, 36.4 + Math.sin(a) * L * 0.7 - 0.6, -0.4, 1.2, 1.2, 0.8, { r: [0, 0, 45] }); }
+    M.box("top", H[0], -3.6, 34.4, -0.6, 7.2, 4, 1.2);
+    for (const [x, y] of [[-2.6, 36.6], [-0.6, 35.2], [1.4, 36.8], [2.8, 35.4], [-1.4, 37.6]]) M.box("top", wh, x, y, 0.6, 1.3, 1.1, 0.2).box("top", dk, x + 0.45, y + 0.3, 0.75, 0.45, 0.5, 0.1);
+  }
+  return M.build();
+}
+function poseScorched(r, t, ph = "idle", k = 0, loose = false) {
+  const P = r.userData.parts, walk = ph === "move" ? 1 : 0, fuse = ph === "fuse" ? k : 0;
+  P.legL.rotation.x = Math.sin(t * 7) * 0.5 * walk; P.legR.rotation.x = -Math.sin(t * 7) * 0.5 * walk;
+  P.body.position.y = y0(P.body) + Math.abs(Math.sin(t * 7)) * 0.5 * walk; P.body.rotation.z = Math.sin(t * (walk ? 7 : 1.1)) * (walk ? 0.06 : 0.02) + (fuse ? Math.sin(t * 40) * 0.05 * (0.4 + fuse) : 0);
+  P.body.rotation.x = ph === "stagger" ? 0.3 : 0; P.head.rotation.x = (loose ? 0.12 : 0.05) + Math.sin(t * 0.8) * 0.04; P.head.rotation.z = Math.sin(t * 0.6) * 0.05;
+  const fl = 1 + Math.sin(t * 17) * 0.12 + Math.sin(t * 29) * 0.08 + fuse * 2.2; P.flame.scale.set(1 + fuse * 1.2, fl, 1 + fuse * 1.2);
+}
+function poseFragment(r, t, ph = "idle", k = 0) {
+  const P = r.userData.parts, walk = ph === "move" ? 1 : 0, wind = ph === "windup" ? k : ph === "recover" ? 1 - k : 0, sing = ph === "sing" ? 1 : 0;
+  P.body.position.y = y0(P.body) + Math.sin(t * (walk ? 6 : 1.3)) * (walk ? 0.6 : 0.3) - wind * 1.2; P.body.rotation.z = ph === "stagger" ? Math.sin(t * 14) * 0.15 : Math.sin(t * 0.9) * 0.02 + sing * Math.sin(t * 5) * 0.08;
+  P.body.rotation.x = wind * -0.25 + (ph === "recover" ? 0.3 * (1 - k) : 0);
+  ["l0", "l1", "l2", "l3"].forEach((n, i) => { const front = i < 2, sw = Math.sin(t * 6 + (i % 3 ? Math.PI : 0)) * 0.16 * walk; P[n].rotation.x = sw + (front ? -wind * 0.9 + (ph === "recover" ? 0.5 * (1 - k) : 0) : 0); P[n].rotation.z = (i % 2 ? -1 : 1) * (Math.sin(t * 1.3 + i) * 0.02 + sing * 0.08 * Math.sin(t * 5 + i)); });
+  P.top.rotation.z = Math.sin(t * 1.7) * 0.08 + sing * Math.sin(t * 9) * 0.12; P.top.scale.setScalar(1 + Math.max(0, Math.sin(t * 5.2)) ** 4 * 0.08 + sing * (0.25 + 0.15 * Math.sin(t * 12)));
+}
+/** escaped abnormalities walking the facility: { make, pose(root, t, phase, k, breacher), h (height: where its bar sits) } — none: the murderer's */
+export const BREACH3D = {
+  scorched_girl: { make: () => scorchedGirl(true), pose: (r, t, ph, k) => poseScorched(r, t, ph, k, true), h: 24 },
+  universe_fragment: { make: () => fragment(true), pose: poseFragment, h: 41 },
+};
 const y0 = (o) => (o.userData.y0 ??= o.position.y);
 const sway = (o, t, a = 0.04, sp = 0.9) => { o.rotation.z = Math.sin(t * sp) * a; o.rotation.x = Math.cos(t * sp * 0.8) * a * 0.7; };
 export const ABNO3D = {
@@ -323,6 +382,8 @@ export const ABNO3D = {
     const b = u?.vis?.burstAt && s ? Math.max(0, 1 - (s.time.now - u.vis.burstAt) / 2500) : 0;
     P.tree.rotation.z = Math.sin(t * 0.5) * 0.012; P.s3.scale.setScalar(1 + Math.sin(t * 0.9) * 0.012 + b * 0.25); P.s2.scale.setScalar(1 + b * 0.2);
     P.fall.position.y = 8 - ((t * (3 + b * 14)) % 8); P.fall.rotation.y = t * 0.25; } },
+  scorched_girl: { make: () => scorchedGirl(false), pose(r, t) { poseScorched(r, t, "idle", 0, false); } },
+  universe_fragment: { make: () => fragment(false), pose(r, t) { poseFragment(r, t, "idle", 0); } },
   shy_look: { make: shyLook, pose(r, t, u) { const P = r.userData.parts, f = u?.vis?.face ?? 2; for (let i = 0; i < 5; i++) P[`g${i}`].visible = i === f;
     const h = P.hider; h.userData.x = (h.userData.x ?? SHY_X[f]) + (SHY_X[f] - (h.userData.x ?? SHY_X[f])) * 0.12; h.position.x = h.userData.x; h.rotation.z = Math.sin(t * 1.3) * 0.03; P.sheet.rotation.x = Math.sin(t * 0.9) * 0.02; } },
   bloodbath: { make: bloodbath, pose(r, t, u) { const P = r.userData.parts, n = u?.vis?.hands || 0; P.blood.position.y = y0(P.blood) + Math.sin(t * 1.3) * 0.15; P.arm.rotation.z = Math.sin(t * 0.9) * 0.05; for (let i = 0; i < 3; i++) { const h = P[`h${i}`]; h.visible = i < n; h.position.y = y0(h) + Math.sin(t * 1.5 + i * 2) * 0.5; h.rotation.z = Math.sin(t * 1.1 + i) * 0.12; } } },

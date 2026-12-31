@@ -7,7 +7,7 @@ import { employeeModel, poseEmployee, murdererModel, poseMurderer, weaponModel, 
 import "./icons.js";
 import { initSoftCursor } from "../ui/softcursor.js";
 import { DEPT_PAL } from "./tex.js";
-import { ABNO3D } from "./abnos.js";
+import { ABNO3D, BREACH3D } from "./abnos.js";
 import { FpRig, streakMesh } from "./fp.js";
 import { T, FLOOR_H, MAP, MAP_W, UNIT_SLOTS, UNITS_PER_FLOOR, floorOf, MAIN_F } from "../scenes/layout.js";
 import { FXDEF, FX_VARIANTS } from "../scenes/consts.js";
@@ -309,6 +309,8 @@ export class View3D {
       if (pt) { const [txt, col] = { fortitude: ["살인", "#e8443c"], prudence: ["자살", "#f4f1e8"], temperance: ["배회", "#b07ae8"], justice: ["격리실 개방", "#4fc8d0"] }[pt] || ["패닉", "#e8574a"], p = textPlane(`! ${txt}`, 16, 4.4, col, "#14141acc", 9);
         r.pan = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthWrite: false })); r.pan.scale.set(16, 4.4, 1); r.pan.position.y = 33; r.o.add(r.pan); } }
     if (r.pan) r.pan.position.y = 33 + Math.sin(t * 9) * 0.4;
+    const bm = !dead && !!(a.bombMark ?? this.s.bombMarkOn?.(a));   // 불타버린 소녀's mark: she is coming for this one
+    if (bm !== !!r.bmk) { if (r.bmk) { r.o.remove(r.bmk); r.bmk = null; } if (bm) { const p = textPlane("! 성냥의 표적", 20, 4.4, "#ff9a40", "#14141acc", 9); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthWrite: false })); sp.scale.set(20, 4.4, 1); r.bmk = new THREE.Group(); r.bmk.position.y = 38; const g = this.glow(0xff7a20, 16); g.position.y = -4; r.bmk.add(g, sp); r.o.add(r.bmk); } }
     const cp = !dead && !!a.captive;   // 벚꽃의 무덤: a blossom over the head of the one it draws — strike them to wake them
     if (cp !== !!r.cap) { if (r.cap) { r.o.remove(r.cap); r.cap = null; } if (cp) { r.cap = new THREE.Group(); const g = this.glow(0xff6aa8, 20), b = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.blossomTex(), transparent: true, depthWrite: false })); b.scale.set(9, 9, 1); r.cap.add(g, b); r.cap.position.y = 37; r.o.add(r.cap); } }
     if (r.cap) { r.cap.position.y = 37 + Math.sin(t * 3 + r.h) * 0.8; r.cap.children[1].material.rotation = Math.sin(t * 1.4 + r.h) * 0.3; r.cap.children[0].material.opacity = 0.5 + Math.sin(t * 5) * 0.2; }
@@ -364,10 +366,10 @@ export class View3D {
       if (b.alive === false) continue; seen.add(b);
       let r = this.brs.get(b);
       if (!r) {
-        const o = murdererModel(), zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.4, depthWrite: false })); zone.rotation.x = -Math.PI / 2; zone.renderOrder = 4;
-        const ex = textPlane("!", 5, 7, "#ff5040", "none", 10), mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: ex.material.map, transparent: true, depthTest: false })); mark.scale.set(5, 7, 1); mark.position.y = 38; o.add(mark);
-        const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xe8574a, depthTest: false })); bar.position.y = 33.5; o.add(bar);
-        this.dyn.add(o); this.dyn.add(zone); r = { o, zone, mark, bar, x: b.x, z: b.y, h: 0, ph: "", at: 0 }; this.brs.set(b, r);
+        const B = BREACH3D[b.data?.id || b.an] || null, o = B ? B.make() : murdererModel(), zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.4, depthWrite: false })); zone.rotation.x = -Math.PI / 2; zone.renderOrder = 4;
+        const ex = textPlane("!", 5, 7, "#ff5040", "none", 10), mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: ex.material.map, transparent: true, depthTest: false })); mark.scale.set(5, 7, 1); mark.position.y = (B?.h || 33.5) + 4.5; o.add(mark);
+        const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xe8574a, depthTest: false })); bar.position.y = B?.h || 33.5; o.add(bar);
+        this.dyn.add(o); this.dyn.add(zone); r = { o, zone, mark, bar, B, x: b.x, z: b.y, h: 0, ph: "", at: 0 }; this.brs.set(b, r);
       }
       const vis = floorOf(b) === f && Math.hypot(b.x - s.player.x, b.y - s.player.y) > 6; r.o.visible = vis; if (!vis) { r.zone.visible = false; continue; }
       const ph = b.phase ?? b.ph ?? "move", dx = b.x - r.x, dz = b.y - r.z; r.x = b.x; r.z = b.y;
@@ -375,14 +377,14 @@ export class View3D {
       const box = b.threat ? b.threat()?.box : b.box, dir = b.lunge?.dir || b.dir;
       let want = r.h; if (Math.hypot(dx, dz) > 0.05) want = Math.atan2(dx, dz); if ((ph === "lwind" || ph === "lunge") && dir) want = Math.atan2(dir.x, dir.y); else if (ph === "windup" || ph === "recover") want = (b.facing ?? b.f ?? 1) > 0 ? Math.PI / 2 : -Math.PI / 2;
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 12);
-      const dur = { windup: 0.6, recover: 0.35, lwind: 0.75 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
-      poseMurderer(r.o, t, ph === "move" ? (moving ? "move" : "idle") : ph, Math.min(1, (t - r.at) / dur));
+      const dur = { windup: 0.6, recover: 0.35, lwind: 0.75, fuse: b.fuseT || b.tt || 5 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
+      (r.B ? r.B.pose : poseMurderer)(r.o, t, ph === "move" ? (moving ? "move" : "idle") : ph, Math.min(1, (t - r.at) / dur), b);
       if (b.hitT && b.hitT !== r.hitT) { r.hitT = b.hitT; r.flash = 1; } if (b.hitT && b.hitT !== r.hitT2) { r.hitT2 = b.hitT; if (!b.hitDot) { r.flinch = b.hitBig ? 1 : 0.5; const pl = s.player; r.fa = Math.atan2(b.x - pl.x, b.y - pl.y); } }
       r.flash = Math.max(0, (r.flash || 0) - 0.09); r.flinch = Math.max(0, (r.flinch || 0) - dt * 4.5); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
       // struck: it rocks away from the blow and is shoved a little (the picture only), then comes back
       { const f = Math.sin(r.flinch * Math.PI) * (0.6 + r.flinch * 0.4), sx = Math.sin(r.fa || 0), sz = Math.cos(r.fa || 0); r.o.position.set(b.x + sx * f * 2.2, 0, b.y + sz * f * 2.2); r.o.rotation.set(-f * 0.22 * Math.cos((r.fa || 0) - r.h), r.h, f * 0.22 * Math.sin((r.fa || 0) - r.h), "YXZ"); }
       { const bl = (b.bleed || 0) * 10000 + (b.sink || 0) * 100 + (b.tremor || 0); if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 30, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(30, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set([b.bleed > 0 ? `출혈 ${b.bleed}` : "", b.sink > 0 ? `침잠 ${b.sink}` : "", b.tremor > 0 ? `진동 ${b.tremor}` : ""].filter(Boolean).join(" · "), b.bleed > 0 ? "#ff5a50" : b.sink > 0 ? "#a890f0" : "#d0cce8"); r.bleedTag.visible = bl > 0; } }
-      const warn = (ph === "windup" || ph === "lwind") && box; r.zone.visible = r.mark.visible = !!warn;
+      const warn = (ph === "windup" || ph === "lwind" || ph === "fuse") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
       const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis"); r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
     }
@@ -425,4 +427,4 @@ export class View3D {
 }
 void WALL_H; void T;
 // tools/render-sprites.mjs draws the 2D sprites from these same models
-if (typeof window !== "undefined") window.__view3d = { THREE, ABNO3D, employeeModel, poseEmployee, setWeaponStage, weaponModel, giftModel, murdererModel, poseMurderer };
+if (typeof window !== "undefined") window.__view3d = { THREE, ABNO3D, BREACH3D, employeeModel, poseEmployee, setWeaponStage, weaponModel, giftModel, murdererModel, poseMurderer };

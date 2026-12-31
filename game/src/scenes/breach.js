@@ -3,6 +3,11 @@
 // Fan combat (data breach.lunge / stagger / regen): a telegraphed lunge at someone keeping their distance, a stagger
 // when a group hits it hard in a short time, slow recovery when nobody has hurt it for a while.
 // Phases: move → windup → recover | move → lwind → lunge → recover | any → stagger → move
+// What it does while loose is data (breach.*): attack / lunge / stagger / regen as above, and
+//   breach.bomb  { near, fuse: [min, max], dmg, type }   it does not fight: it walks to one marked employee, stops
+//                 near them, and after the fuse blows up the whole room and is back in its unit (불타버린 소녀)  — phase "fuse"
+//   breach.song  { cd, ticks, gap, dmg: [min, max], type } now and then it stops and sings: every tick hurts everyone
+//                 in the room it is in (우주 속의 조각)                                                      — phase "sing"
 import { areaOf, pathTo } from "./layout.js";
 
 export class Breacher {
@@ -12,7 +17,7 @@ export class Breacher {
     this.x = unit.slot.door.x; this.y = unit.slot.door.y + (unit.slot.top ? 14 : -14); this.facing = 1;
     this.path = []; this.repath = 0; this.phase = "move"; this.t = 0; this.cd = 1.0; this.target = null;
     this.lungeCd = 3; this.staggerCd = 0; this.freeze = 0; this.dmgLog = []; this.lastHurt = 0; this.attackN = 0;
-    this.name = data.name_ko;
+    this.name = data.name_ko; this.songCd = (this.b.song?.cd || 0) * 0.5; this.mark = null;
   }
   destroy() { this.alive = false; }
   speed() { return this.b.speed * 1.25 * (this.s.time.now < (this.slowUntil || 0) ? 0.5 : 1); }   // 거미줄 (적안) slows it
@@ -26,6 +31,7 @@ export class Breacher {
   // what is about to hit, for dodging: { box, id } while a strike or a lunge is being telegraphed
   threat() {
     if (this.phase === "windup") return { box: this.strikeBox(), id: `${this.unit.i}:${this.attackN}`, left: this.t };
+    if (this.phase === "fuse") return { box: this.s.areaBox(areaOf(this)), id: `${this.unit.i}:${this.attackN}`, left: this.t, room: true };
     if (this.phase === "lwind") return { box: this.lungeBox(), id: `${this.unit.i}:${this.attackN}`, left: this.t, lunge: this.lunge.dir };
     return null;
   }
@@ -56,12 +62,32 @@ export class Breacher {
   }
   startStagger() {
     const st = this.b.stagger;
+    if (this.phase === "fuse") return;   /* nothing stops the match once she has stopped walking — only putting her down */
     this.phase = "stagger"; this.t = st.ms; this.staggerCd = st.cd; this.dmgLog = []; this.path = []; this.lunge = null;
     this.s.playFx("daze", this.x, this.y - 22, { depth: 10001 });
     this.s.floatTextAt(this.x, this.y - 30, "휘청!", "#f5c030");
     this.s.sfx("swing", "sfx", 0.4);
   }
 
+  // 불타버린 소녀: straight to the one she has marked, past everyone else; no one left to mark → the main room
+  bombWalk(time, dt) {
+    const s = this.s, bm = this.b.bomb;
+    if (time > this.repath) {
+      this.repath = time + 500;
+      if (!s.bombTargetOk(this, this.mark)) { this.mark = s.pickBombTarget(this); if (this.mark) s.onBombMark(this, this.mark); }
+      const to = this.mark ? { x: this.mark.x, y: this.mark.y } : (this.fallback ||= s.randomPointIn(`main@${this.unit.slot.floor}`));
+      this.path = areaOf(to) === areaOf(this) ? [to] : pathTo(this, to);
+    }
+    const to = this.mark || this.fallback;
+    if (to && areaOf(to) === areaOf(this) && Math.hypot(to.x - this.x, to.y - this.y) < bm.near) {
+      this.phase = "fuse"; this.t = bm.fuse[0] + Math.random() * (bm.fuse[1] - bm.fuse[0]); this.fuseT = this.t; this.path = []; this.attackN++;
+      s.onFuse(this); return;
+    }
+    if (this.path.length) {
+      const p = this.path[0], dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy), st = this.speed() * dt;
+      if (d <= st) { this.x = p.x; this.y = p.y; this.path.shift(); } else { this.x += (dx / d) * st; this.y += (dy / d) * st; if (Math.abs(dx) > 0.5) this.facing = dx > 0 ? 1 : -1; }
+    }
+  }
   update(time, dt) {
     if (!this.alive) return;
     const s = this.s, atk = this.b.attack, L = this.b.lunge;
@@ -70,7 +96,15 @@ export class Breacher {
     // out of combat for a while: slowly recovers (fan rule)
     const rg = this.b.regen;
     if (rg && this.hp < this.hpMax && s.time.now - this.lastHurt > rg.after * 1000) this.hp = Math.min(this.hpMax, this.hp + this.hpMax * rg.pct * dt);
+    this.songCd = Math.max(0, this.songCd - dt);
     if (this.phase === "stagger") { this.t -= dt; if (this.t <= 0) { this.phase = "move"; this.cd = Math.max(this.cd, 0.4); } }
+    else if (this.phase === "fuse") { this.t -= dt; if (this.t <= 0) s.breacherBlast(this); }
+    else if (this.phase === "sing") {
+      const so = this.b.song; this.t -= dt; this.tick -= dt;
+      if (this.tick <= 0) { this.tick += so.gap; s.breacherSong(this); }
+      if (this.t <= 0) { this.phase = "recover"; this.t = 0.5; this.songCd = so.cd; }
+    }
+    else if (this.b.bomb && this.phase === "move") this.bombWalk(time, dt);
     else if (this.phase === "windup") {
       this.t -= dt; const bx = this.strikeBox();
       if (this.t <= 0) {
@@ -102,7 +136,10 @@ export class Breacher {
         if (this.lastSeen) { this.path = pathTo(this, this.lastSeen); this.lastSeen = null; }
         else { this._wanderT = time + 2500 + Math.random() * 2500; this.path = pathTo(this, s.randomSpotAnywhere(this)); }
       }
-      if (tg && tg.alive) {
+      const so = this.b.song;
+      if (so && this.songCd <= 0 && this.cd <= 0 && s.everyone().some((o) => o.alive && s.sameArea(o, this))) {   // someone to hear it: it stops and sings
+        this.phase = "sing"; this.t = so.gap * so.ticks; this.tick = so.gap * 0.6; this.path = []; this.attackN++; s.floatTextAt(this.x, this.y - 34, "♪", "#e84a9a", 1.4);
+      } else if (tg && tg.alive) {
         const dx = tg.x - this.x, dy = tg.y - this.y, d = Math.hypot(dx, dy), same = areaOf(tg) === areaOf(this);
         if (same && d < atk.range + 4 && this.cd <= 0) {
           this.facing = tg.x >= this.x ? 1 : -1; this.phase = "windup"; this.t = atk.windup; this.path = []; this.attackN++;

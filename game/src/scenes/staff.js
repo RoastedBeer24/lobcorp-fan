@@ -139,7 +139,9 @@ export class Agent {
       return;
     }
     if (this.state === "work" && !this.isGuest && !this.panic) { this.actWork(time, dt); return; }
-    if (this.panic) this.updatePanic(time, dt);
+    const bomb = !this.panic && !this.captive && this.alive && !this.isGuest ? this.s.blastIn?.(this) : null;
+    if (bomb) { if (time > (this._bombT || 0)) { this._bombT = time + 600; this.wandering = false; this.runFrom(bomb); } }   /* the match is lit in this room: out, whatever I was doing */
+    else if (this.panic) this.updatePanic(time, dt);
     else if (this.captive) { if (!this.path.length && time > (this._capT || 0)) { this._capT = time + 500; this.go(cherrySpot(this.captive)); } }   /* drawn to 벚꽃의 무덤: nothing else on their mind */
     else if (this.state === "idle" || (this.state === "move" && this.wandering)) this.think(time);
     if (!this.panic && !this.captive && this.alive && (this.task?.kind === "fight" || this.task?.kind === "flee" || this.isClerk)) this.tryDodge(time);
@@ -247,13 +249,17 @@ export class Agent {
     if (clear) { this.task = null; if (!br.alive || areaOf(br) !== `main@${floorOf(this)}`) this.goHome(); return; }
     if (time < this.task.repath) return;
     this.task.repath = time + 700;
-    const f = floorOf(this), far = [`corridor@${f}`, `ctrl@${f}`, `main@${f}`].filter((a) => a !== areaOf(br))
+    this.runFrom(br);
+  }
+  // to another part of the floor, as far from it as there is
+  runFrom(br) {
+    const s = this.s, f = floorOf(this), far = [`corridor@${f}`, `ctrl@${f}`, `main@${f}`].filter((a) => a !== areaOf(br))
       .map((a) => s.randomPointIn(a)).filter(Boolean).sort((p, q) => Math.hypot(q.x - br.x, q.y - br.y) - Math.hypot(p.x - br.x, p.y - br.y))[0];
     if (far) { this.path = pathTo(this, far); this.onArrive = null; }
   }
   // sees a telegraphed attack it stands in: after a short reaction, maybe sidesteps out (chance by Justice)
   tryDodge(time) {
-    const th = this.s.threatTo?.(this); if (!th || th.id === this._dodgeId) return;
+    const th = this.s.threatTo?.(this); if (!th || th.room || th.id === this._dodgeId) return;   /* (a whole room about to go up is not sidestepped: see runFrom) */
     const full = th.lunge ? th.br.b.lunge.windup : th.br.b.attack.windup;
     if (full - th.left < 0.15) return;   // reaction time
     this._dodgeId = th.id;

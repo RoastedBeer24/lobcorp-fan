@@ -34,6 +34,8 @@ export const WEAPONS = {
   horn:      { name: "뿔", risk: "TETH", type: "RED", dmg: [5, 9], speed: "빠름", range: "보통", kind: "창", baseCd: 750, reach: 22, req: {} },
   wrist:     { name: "손목긋개", risk: "TETH", type: "WHITE", dmg: [2, 3], speed: "매우 빠름", range: "매우 짧음", kind: "단검", baseCd: 500, reach: 13, req: {} },
   cherry:    { name: "벚꽃", risk: "TETH", type: "WHITE", dmg: [1, 2], speed: "매우 빠름", range: "김", kind: "부채", baseCd: 500, reach: 80, req: {} },
+  match:     { name: "4번째 성냥불", risk: "TETH", type: "RED", dmg: [20, 30], speed: "매우 느림", range: "김", kind: "대포", baseCd: 2000, reach: 110, req: {} },
+  fragment:  { name: "어딘가의 조각", risk: "TETH", type: "BLACK", dmg: [5, 9], speed: "빠름", range: "보통", kind: "창", baseCd: 750, reach: 22, req: {} },
   daredevil: { name: "필사즉생", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 // combat moves (fan design): a combo of basic attacks, a heavy attack (Alt + attack), a skill (Alt + right button).
@@ -77,6 +79,9 @@ export const MOVESETS = {
   expression: { combo: [{ anim: "shot" }], ammo: { mag: 10, reload: 1500 }, trail: 0xa070d0 },
   wedge:     { combo: [{ anim: "shot" }], ammo: { mag: 1, reload: 1100, casing: false }, trail: 0xf4f1e8, pierce: true, selfSp: { below: 2, chance: 0.5, sp: 5 } },   // a bolt at a time; it goes through what it hits
   cherry:    { combo: [{ anim: "shot" }], ammo: { mag: 3, reload: 700, casing: false }, trail: 0xff9ac0 },   // three petals to a sweep of the fan, then it is spread again
+  match:     { combo: [{ anim: "shot" }], ammo: { mag: 1, reload: 2400, casing: false }, trail: 0xff8a30, pierce: true },   // one gout of flame down the line, then the match is struck again
+  fragment:  { combo: [{ anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "sweepL", ms: 460, gap: 1.3, mul: 1.3, side: 14, fin: true }],
+               heavy: { anim: "thrust", wind: 550, mul: 2, reach: 1.5, side: 6, cd: 3200 }, trail: 0xe84a9a },
   horn:      { combo: [{ anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "sweepR", ms: 460, gap: 1.3, mul: 1.3, side: 14, fin: true }],
                heavy: { anim: "thrust", wind: 550, mul: 2, reach: 1.5, side: 6, cd: 3200 }, trail: 0xd8c0a0 },
   wrist:     { combo: [{ anim: "diagR", ms: 240, gap: 0.8 }, { anim: "diagL", ms: 240, gap: 0.8 }, { anim: "thrust", ms: 260, gap: 1.2, mul: 1.3, side: 5, fin: true }],
@@ -108,6 +113,8 @@ export const SUITS = {
   standard:  { name: "정장", risk: "ZAYIN", resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, req: {} },
   solitude:  { name: "외로움", risk: "TETH", resist: { RED: 1.5, WHITE: 0.8, BLACK: 0.8, PALE: 2.0 }, req: {} },
   cherry:    { name: "벚꽃", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 0.7, PALE: 2.0 }, req: { temperance: 2 } },
+  match:     { name: "4번째 성냥불", risk: "TETH", resist: { RED: 0.6, WHITE: 1.0, BLACK: 1.2, PALE: 2.0 }, req: {} },
+  fragment:  { name: "어딘가의 조각", risk: "TETH", resist: { RED: 1.0, WHITE: 1.2, BLACK: 0.6, PALE: 2.0 }, req: {} },
   horn:      { name: "뿔", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.5, PALE: 2.0 }, req: {} },
   wedge:     { name: "비명쐐기", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 1.0, PALE: 2.0 }, req: {} },
   expression: { name: "오늘의 표정", risk: "TETH", resist: { RED: 0.7, WHITE: 0.6, BLACK: 1.5, PALE: 2.0 }, req: { fortitude: 2 } },

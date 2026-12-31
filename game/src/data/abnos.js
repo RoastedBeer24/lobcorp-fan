@@ -298,6 +298,61 @@ export const ABNOS = {
     },
     flavor: { 0: ["꽃잎 하나가 떨어진다."], 2: ["가지가 바람도 없이 흔들린다."], 4: ["밑동의 구멍이 조금 넓어진 것 같다."], 6: ["꽃향기가 짙다."], 8: ["아름답다고 생각했다."] },
   },
+  scorched_girl: {
+    id: "scorched_girl", code: "F-01-02", name_ko: "불타버린 소녀", name_en: "Scorched Girl", risk: "TETH", escape: true, qliphoth_max: 2,
+    portrait: "scorched_girl_portrait", work_damage: { type: "RED", min: 2, max: 4 }, pe_box_max: 12, box_speed: 0.33, work_cooldown_ms: 15000,
+    outcome: { good: [8, 12], normal: [5, 7], bad: [0, 4] },
+    work_preference: { instinct: P([C, C, C, C, C], [40, 40, 40, 40, 40]), insight: P([H, H, C, C, C], [60, 60, 50, 50, 50]),
+      attachment: P([L, L, L, L, L], [30, 15, 0, -40, -50]), repression: P([C, C, C, C, C], [50, 50, 40, 40, 40]) },
+    extract_line: "똑같이 재가 되어 버릴 너에게 가고 있어.",
+    special: "scorched", info_cost: { basic: 12, pref_each: 4, tips_each: 4, escape: 12 },
+    observation_bonus: [{ level: 1, success_rate: 0.05 }, { level: 2, work_speed: 5, unlock: "gift" }, { level: 3, success_rate: 0.05, unlock: "suit" }, { level: 4, work_speed: 5, unlock: "weapon" }],
+    gift_unlock: 2,
+    // she does not fight: one marked employee, a fuse once she stands near them, the whole room (original: RED 300)
+    breach: { sight: 7, hp: 120, speed: 26, resist: { RED: 0.5, WHITE: 2.0, BLACK: 1.0, PALE: 2.0 }, model: "scorched_girl",
+      bomb: { near: 30, fuse: [4.5, 5.5], dmg: 300, type: "RED" } },
+    guidelines: ["작업 결과가 보통이면 50%, 나쁨이면 70% 확률로 클리포트 카운터가 줄어든다.",
+      "탈출하면 직원 한 명을 표적으로 삼아 곧장 걸어간다. 가는 길의 다른 직원은 건드리지 않는다.",
+      "표적 가까이에서 멈춰 서고, 약 5초 뒤 폭발한다. 그 방에 있는 모두가 큰 RED 피해를 입는다. 폭발 뒤에는 격리실로 돌아간다."],
+    story: [{ obs: 0, text: "재가 된 소녀. 몸을 꿰뚫은 성냥은 아직 타고 있다." },
+      { obs: 1, text: "타 버린 몸은 부서진 희망이고, 꺼지지 않는 불꽃은 애정에 대한 집착이다." },
+      { obs: 2, text: "그녀는 가장 가까운 사람을 지나쳐, 정해 둔 한 사람에게만 걸어갔다." },
+      { obs: 3, text: "따뜻해지고 싶었을 뿐이다. 함께." }],
+    ego: {
+      weapon: { id: "match", name: "4번째 성냥불", risk: "TETH", type: "RED", damage: [20, 30], speed: "매우 느림", range: "김", kind: "대포", cost: 35, stock: 1, req: {}, special: "불길이 닿는 줄의 모든 대상을 태운다. 한 발을 쏘면 다시 불을 붙여야 한다." },
+      suit: { id: "match", name: "4번째 성냥불", risk: "TETH", resist: { RED: 0.6, WHITE: 1.0, BLACK: 1.2, PALE: 2.0 }, cost: 25, stock: 2, req: {} },
+      gift: { id: "match", name: "4번째 성냥불", slot: "입 2", chance: 0.05, bonus: { fortitude: 4 } },
+    },
+    flavor: { 0: ["성냥 타는 냄새가 난다."], 2: ["재가 조금 떨어진다."], 4: ["그녀가 이쪽을 본다. 눈이 없는데도."], 6: ["불꽃이 흔들린다."], 8: ["방이 조금 따뜻해졌다."] },
+  },
+  universe_fragment: {
+    id: "universe_fragment", code: "O-03-60", name_ko: "우주 속의 조각", name_en: "Fragment of the Universe", risk: "TETH", escape: true, qliphoth_max: 2,
+    portrait: "universe_fragment_portrait", work_damage: { type: "BLACK", min: 1, max: 3 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 15000,
+    outcome: { good: [8, 12], normal: [4, 7], bad: [0, 3] },
+    work_preference: { instinct: P([L, L, L, L, L], [30, 30, 20, 20, 20]), insight: P([C, C, L, L, L], [40, 40, 30, 30, 30]),
+      attachment: P([H, H, C, C, C], [60, 60, 50, 50, 50]), repression: P([C, C, C, C, C], [50, 50, 40, 40, 40]) },
+    extract_line: "우주에 우연은 없다.",
+    special: "fragment", info_cost: { basic: 12, pref_each: 4, tips_each: 4, escape: 12 },
+    observation_bonus: [{ level: 1, work_speed: 5 }, { level: 2, success_rate: 0.05, unlock: "gift" }, { level: 3, work_speed: 5, unlock: ["suit", "weapon"] }, { level: 4, success_rate: 0.05 }],
+    gift_unlock: 2,
+    // a tentacle for whoever is near (BLACK), and now and then a song for the whole room (WHITE × 3)
+    breach: { sight: 7, hp: 230, speed: 34, resist: { RED: 1.0, WHITE: 1.5, BLACK: 1.0, PALE: 2.0 }, model: "universe_fragment",
+      attack: { type: "BLACK", min: 2, max: 4, windup: 0.6, cd: 1.5, range: 18 }, song: { cd: 13, ticks: 3, gap: 1.1, dmg: [2, 4], type: "WHITE" },
+      stagger: { pct: 0.15, win: 3, ms: 1.4, cd: 7 }, regen: { after: 8, pct: 0.02 } },
+    guidelines: ["작업 결과가 보통이면 50%, 나쁨이면 70% 확률로 클리포트 카운터가 줄어든다.",
+      "격리실 안에서 직원이 패닉에 빠지면 카운터가 줄어든다.",
+      "탈출하면 직원에게 다가가 촉수로 BLACK 피해를 입힌다. 이따금 멈춰 서서 노래하는데, 같은 방의 모든 직원이 WHITE 피해를 세 번 입는다."],
+    story: [{ obs: 0, text: "아이의 낙서 같은 검은 공. 다리가 넷, 머리 위에는 하트가 하나." },
+      { obs: 1, text: "지식을 나누러 왔다고 한다. 우리가 받아들일 수 있는 형태는 아니었다." },
+      { obs: 2, text: "그 노래는 들리는 것이 아니라 보인다. 다가올수록 색이 늘어난다." },
+      { obs: 3, text: "노래를 끝까지 본 직원은 그 뒤로 아무것도 먹지 않았다." }],
+    ego: {
+      weapon: { id: "fragment", name: "어딘가의 조각", risk: "TETH", type: "BLACK", damage: [5, 9], speed: "빠름", range: "보통", kind: "창", cost: 20, stock: 3, req: {} },
+      suit: { id: "fragment", name: "어딘가의 조각", risk: "TETH", resist: { RED: 1.0, WHITE: 1.2, BLACK: 0.6, PALE: 2.0 }, cost: 25, stock: 2, req: {} },
+      gift: { id: "fragment", name: "어딘가의 조각", slot: "브로치", chance: 0.05, bonus: { rate: 2, work: 2 } },
+    },
+    flavor: { 0: ["하트가 천천히 뛴다."], 2: ["다리 하나가 바닥을 두드린다."], 4: ["색이 하나 더 보인다."], 6: ["무언가를 가르쳐 주려는 것 같다."], 8: ["거의 이해할 뻔했다."] },
+  },
   shy_look: {
     id: "shy_look", code: "O-01-92", name_ko: "수줍은 오늘의 표정", name_en: "Today's Shy Look", risk: "TETH", escape: false, qliphoth_max: null,
     portrait: "shy_look_portrait", work_damage: { type: "BLACK", min: 2, max: 3 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 15000,
@@ -349,7 +404,7 @@ export const ABNOS = {
   },
 };
 
-export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath", "cherry_grave"];
+export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath", "cherry_grave", "scorched_girl", "universe_fragment"];
 
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {
@@ -360,6 +415,8 @@ export const GIFT_DEFS = {
   expression: { name: "오늘의 표정", slot: "eye", abno: "shy_look", stats: { prudence: -2 }, sub: { rate: 4, work: 4 } },
   wrist: { name: "손목긋개", slot: "hand", abno: "bloodbath", stats: {}, sub: { rate: 2, work: 2 } },   // Korean wiki: +2 / +2
   cherry: { name: "벚꽃", slot: "hat", abno: "cherry_grave", stats: { prudence: 2 }, sub: { move: 2, atk: 2 } },
+  match: { name: "4번째 성냥불", slot: "mouth2", abno: "scorched_girl", stats: { fortitude: 4 }, sub: {} },
+  fragment: { name: "어딘가의 조각", slot: "brooch", abno: "universe_fragment", stats: {}, sub: { rate: 2, work: 2 } },
   regret: { name: "후회", slot: "mouth", abno: "murderer", stats: { fortitude: 2, prudence: 2 }, sub: {} },
   wingbeat: { name: "날갯짓", slot: "hand", abno: "fairy_festival", stats: {}, sub: { rate: 2, work: 2 } },
   soda: { name: "소다", slot: "mouth2", abno: "wellcheers", stats: { fortitude: 2 }, sub: {} },
