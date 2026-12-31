@@ -233,16 +233,16 @@ export const hostMethods = {
       const e = this.G.employee, b = this.player.body;
       return { i: "h", x: r1(this.player.x), y: r1(this.player.y), f: this.facing, st: this.state.dead ? "dead" : this.state.panic ? "panic" : "normal",
         mv: this.state.working === "entering" || Math.abs(b.velocity.x) + Math.abs(b.velocity.y) > 1, sw: this.swingN || 0,
-        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, bm: this.bombMarkOn(this.playerTarget()) ? 1 : 0, cp: this.state.captive ? 1 : 0, sl: this.state.asleep ? 1 : 0, wk: this.state.working === true, rn: !!this._running, rs: this._cs?.res || 0 };
+        hp: r1(e.hp), sp: r1(e.sp), pn: this.state.panic?.type || null, bm: this.bombMarkOn(this.playerTarget()) ? 1 : 0, cp: this.state.captive ? (this.state.captive.data?.special === "shoes" ? 2 : 1) : 0, sl: this.state.asleep ? 1 : 0, wk: this.state.working === true, rn: !!this._running, rs: this._cs?.res || 0 };
     }
     return { i: o.isGuest ? `g${o.m.id}` : `n${o.id}`, x: r1(o.x), y: r1(o.y), f: o.facing, st: o.state === "dead" ? "dead" : o.panic ? "panic" : "normal",
-      mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null, cp: o.captive ? 1 : 0, sl: o.asleep ? 1 : 0, bm: this.bombMarkOn(o) ? 1 : 0, rs: o._cs?.res || 0, dr: o.drawn ? 1 : 0,
+      mv: o.isGuest && !o.hostDriven() ? o.netPos.mv : o.path.length > 0, sw: o.swingN || 0, hp: r1(o.hp), sp: r1(o.sp), pn: o.panic?.type || null, cp: o.captive ? (o.captive.data?.special === "shoes" ? 2 : 1) : 0, sl: o.asleep ? 1 : 0, bm: this.bombMarkOn(o) ? 1 : 0, rs: o._cs?.res || 0, dr: o.drawn ? 1 : 0,
       wk: o.state === "work", tk: o.task?.kind || null, dp: !!o.disposed, rn: !!(o.isGuest && !o.hostDriven() && o.netPos.rn) };
   },
   sendSnapshots() {
     const all = [this.playerTarget(), ...this.agents];
     const snaps = all.map((o) => [o, this.entitySnap(o)]);
-    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, an: b.data.id, ag: b.angry ? 1 : 0, hd: b.hidden ? 1 : 0, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, tr: b.tremor || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : b.phase === "fuse" || b.phase === "snap" || b.phase === "flurry" || b.phase === "aim" || b.phase === "swarm" ? b.threat()?.box || null : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.phase === "fuse" ? b.fuseT : b.phase === "snap" ? b.b.trap.wind : b.b.attack?.windup, dir: b.lunge?.dir || null }));
+    const brs = this.breachers.filter((b) => b.alive).map((b) => ({ i: `b${b.unit.i}`, an: b.data.id, hm: b.host || undefined, ag: b.angry ? 1 : 0, hd: b.hidden ? 1 : 0, x: r1(b.x), y: r1(b.y), f: b.facing, hp: b.hp, hpM: b.hpMax, bl: b.bleed || 0, sk: b.sink || 0, tr: b.tremor || 0, ph: b.phase, mv: b.path.length > 0, box: b.phase === "windup" ? b.strikeBox() : b.phase === "lwind" ? b.lungeBox() : b.phase === "fuse" || b.phase === "snap" || b.phase === "flurry" || b.phase === "aim" || b.phase === "swarm" || b.phase === "saw" ? b.threat()?.box || null : null, tl: Math.round((b.t || 0) * 100) / 100, tt: b.phase === "lwind" ? b.b.lunge?.windup : b.phase === "fuse" ? b.fuseT : b.phase === "snap" ? b.b.trap.wind : b.b.attack?.windup, dir: b.lunge?.dir || null }));
     const roster = this.rosterList();
     const sig = JSON.stringify(roster);
     const rosterChanged = sig !== this._rosterSig; this._rosterSig = sig;

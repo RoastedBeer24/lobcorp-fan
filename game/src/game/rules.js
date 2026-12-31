@@ -47,6 +47,9 @@ export const WEAPONS = {
   harvest:   { name: "수확", risk: "HE", type: "BLACK", dmg: [6, 12], speed: "빠름", range: "보통", kind: "갈퀴", baseCd: 750, reach: 21, req: {} },
   lament:    { name: "엄숙한 애도", risk: "WAW", type: "WHITE", dmg: [2, 2], speed: "매우 빠름", range: "김", kind: "쌍권총", baseCd: 300, reach: 90, req: { justice: 3 }, special: "WHITE와 BLACK 피해가 번갈아 들어간다." },
   pleasure:  { name: "쾌락", risk: "HE", type: "BLACK", dmg: [1, 4], speed: "빠름", range: "보통", kind: "가시", baseCd: 750, reach: 21, req: { temperance: 3 }, special: "찔린 대상에게 침잠이 쌓인다." },
+  gaze:      { name: "시선", risk: "HE", type: "RED", dmg: [1, 4], speed: "보통", range: "보통", kind: "원형톱", baseCd: 1100, reach: 21, req: { prudence: 2, temperance: 2 }, special: "한 번 휘두를 때마다 네 번 적중한다." },
+  desire:    { name: "피의 욕망", risk: "HE", type: "RED", dmg: [5, 7], speed: "매우 빠름", range: "매우 짧음", kind: "도끼", baseCd: 500, reach: 13, req: {}, lowTemperance: { max: 3, mul: 1.2, sp: 0.04 },
+               special: "절제 III 이하인 직원이 들면 공격력 +20%, 최대 정신력 −4%." },
   daredevil: { name: "필사즉생", risk: "HE", type: "PALE", dmg: [7, 9], speed: "빠름", range: "보통", kind: "검", baseCd: 750, reach: 18, req: { justice: 2 } },
 };
 // combat moves (fan design): a combo of basic attacks, a heavy attack (Alt + attack), a skill (Alt + right button).
@@ -109,6 +112,9 @@ export const MOVESETS = {
   lament:    { combo: [{ anim: "shot" }], ammo: { mag: 14, reload: 1600 }, trail: 0xf4f1e8, altType: "BLACK", altTrail: 0x6a5a8a },   // every other shot is the black pistol's
   pleasure:  { combo: [{ anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "sweepR", ms: 460, gap: 1.3, mul: 1.3, side: 14, fin: true }],
                heavy: { anim: "thrust", wind: 550, mul: 2, reach: 1.5, side: 6, cd: 3200 }, trail: 0xe83a4a, onHit: { sink: { chance: 0.6, n: 2 } } },
+  gaze:      { combo: [{ anim: "thrust", ms: 480, gap: 1, reach: 1.1, side: 7, hits: 4, hitGap: 100 }, { anim: "sweepL", ms: 520, gap: 1.2, side: 14, hits: 4, hitGap: 100, fin: true }],
+               heavy: { anim: "thrust", wind: 550, mul: 1.5, reach: 1.3, side: 7, cd: 3400, hits: 6 }, trail: 0x8a2a2a },
+  desire:    { combo: [{ anim: "diagR", ms: 240, gap: 0.8 }, { anim: "diagL", ms: 240, gap: 0.8 }, { anim: "overhead", ms: 300, gap: 1.2, mul: 1.3, fin: true }], heavy: { anim: "overhead", wind: 320, mul: 2, reach: 1.1, cd: 2400 }, trail: 0xe82030 },
   horn:      { combo: [{ anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "thrust", ms: 360, gap: 0.9, reach: 1.25, side: 5 }, { anim: "sweepR", ms: 460, gap: 1.3, mul: 1.3, side: 14, fin: true }],
                heavy: { anim: "thrust", wind: 550, mul: 2, reach: 1.5, side: 6, cd: 3200 }, trail: 0xd8c0a0 },
   wrist:     { combo: [{ anim: "diagR", ms: 240, gap: 0.8 }, { anim: "diagL", ms: 240, gap: 0.8 }, { anim: "thrust", ms: 260, gap: 1.2, mul: 1.3, side: 5, fin: true }],
@@ -152,6 +158,8 @@ export const SUITS = {
   harvest:   { name: "수확", risk: "HE", resist: { RED: 0.6, WHITE: 0.8, BLACK: 1.3, PALE: 1.5 }, req: { prudence: 2 } },
   lament:    { name: "엄숙한 애도", risk: "HE", resist: { RED: 1.2, WHITE: 0.8, BLACK: 0.5, PALE: 1.5 }, req: { justice: 3 } },
   pleasure:  { name: "쾌락", risk: "HE", resist: { RED: 1.2, WHITE: 0.8, BLACK: 0.8, PALE: 1.5 }, req: {} },
+  gaze:      { name: "시선", risk: "HE", resist: { RED: 1.0, WHITE: 0.8, BLACK: 1.0, PALE: 1.5 }, req: {} },
+  desire:    { name: "피의 욕망", risk: "HE", resist: { RED: 0.5, WHITE: 1.2, BLACK: 0.8, PALE: 1.5 }, req: { temperance: 3 } },
   horn:      { name: "뿔", risk: "TETH", resist: { RED: 0.8, WHITE: 0.8, BLACK: 1.5, PALE: 2.0 }, req: {} },
   wedge:     { name: "비명쐐기", risk: "TETH", resist: { RED: 1.2, WHITE: 0.6, BLACK: 1.0, PALE: 2.0 }, req: {} },
   expression: { name: "오늘의 표정", risk: "TETH", resist: { RED: 0.7, WHITE: 0.6, BLACK: 1.5, PALE: 2.0 }, req: { fortitude: 2 } },
@@ -171,7 +179,8 @@ export const GIFTS = GIFT_DEFS;
 // weapon damage with the day's 오래전의 믿음과 약속 boost (×1.2 / 1.4 / 1.7 / 2.0, original)
 export const FAITH_BOOST = [1, 1.2, 1.4, 1.7, 2.0];
 export function weaponDmg(emp) {
-  const w = WEAPONS[emp?.weapon || "baton"], b = emp?.weaponBoost, k = b && b.weapon === emp.weapon ? FAITH_BOOST[b.lv] || 1 : 1;
+  const w = WEAPONS[emp?.weapon || "baton"], b = emp?.weaponBoost, lt = w.lowTemperance,   // 피의 욕망: stronger in intemperate hands
+    k = (b && b.weapon === emp.weapon ? FAITH_BOOST[b.lv] || 1 : 1) * (lt && rankIndex(eff(emp).temperance) + 1 <= lt.max ? lt.mul : 1);
   return k === 1 ? w.dmg : [Math.round(w.dmg[0] * k), Math.round(w.dmg[1] * k)];
 }
 // the active definition of a worn gift (Crumbling Armor's piece changes with its stage)
@@ -179,7 +188,7 @@ export function giftDef(emp, id) {
   const g = GIFT_DEFS[id]; if (!g) return null;
   if (g.stages) { const st = g.stages[Math.min(g.stages.length - 1, emp.armorStage || 0)]; return { ...g, ...st, name: st.name }; }
   // set bonus: worn together with the named suit, the extra stats/sub-stats add on (1.76 MHz 노이즈)
-  if (g.set && emp.suit === g.set.suit) {
+  if (g.set && (g.set.suit ? emp.suit === g.set.suit : emp.weapon === g.set.weapon)) {
     const add = (a = {}, b = {}) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = (o[k] || 0) + v; return o; };
     return { ...g, stats: add(g.stats, g.set.stats), sub: add(g.sub, g.set.sub), setOn: true };
   }
@@ -220,7 +229,7 @@ export function employeeLevel(stats) {
 }
 
 export function maxHp(emp) { return Math.floor(eff(emp).fortitude); }
-export function maxSp(emp) { return Math.floor(eff(emp).prudence); }
+export function maxSp(emp) { const lt = WEAPONS[emp?.weapon]?.lowTemperance, e = eff(emp); return Math.floor(e.prudence * (lt && rankIndex(e.temperance) + 1 <= lt.max ? 1 - lt.sp : 1)); }
 
 export function meetsReq(emp, req = {}) {
   const e = eff(emp); return Object.entries(req).every(([stat, lv]) => rankNum(e[stat]) >= lv);

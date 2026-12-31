@@ -3,7 +3,7 @@
 // anything without one falls back to its 2D picture (see view.js). Models face +z and stand on y = 0; the unit's
 // ceiling is at WALL_H (42), so hanging ones start there.
 import * as THREE from "three";
-import { Model, murdererModel, poseMurderer } from "./kit.js";
+import { Model, murdererModel, poseMurderer, employeeModel, poseEmployee } from "./kit.js";
 import { mat } from "./tex.js";
 
 const TOP = 42;
@@ -501,6 +501,47 @@ function porccubus(loose = false) {
   const g = M.build(); g.userData.parts.bulb.visible = loose; return g;
 }
 function posePorccubus(r, t, ph = "idle", k = 0, b = null) { const P = r.userData.parts, wind = ph === "windup" ? k : 0, rec = ph === "recover" ? 1 - k : 0; P.stem.rotation.z = Math.sin(t * 0.9) * 0.06; P.stem.rotation.x = -wind * 0.3 + rec * 0.45; P.head.rotation.z = Math.sin(t * 1.3) * 0.12; P.head.scale.setScalar(1 + wind * 0.2); if (b) P.bulb.scale.setScalar(1 + Math.sin(t * 4) * 0.08); }
+// 샤덴프로이데: an iron strongbox, a keyhole in its face with a grey eye behind it, two lenses. Loose: raw red flesh
+// hanging beneath, four jointed iron legs ending in drills, a sawblade arm at each side.
+function schaden(loose = false) {
+  const M = new Model(), ir = mat("sf_iron", { base: "#5a5e68", pat: "iron", amt: 0.1 }), id = mat("sf_ironD", { base: "#34363e", amt: 0.07 }), dk = dark(), eye = mat("sf_eye", { base: "#c8ccd4", emissive: true }), gl = mat("sf_lens", { base: "#7ab0d0", emissive: true }), fl = mat("sf_flesh", { base: "#c02830", pat: "wrap", amt: 0.1 }), st = steel(), bl = mat("w_lg_b", { base: "#a01c1c", amt: 0.07 });
+  const by = loose ? 18 : 0;
+  M.part("box", [0, by + 7, 0]).part("lid", [0, by + 9.2, 5.3], "box").part("sawL", [-7.4, by + 7, 0], "box").part("sawR", [7.4, by + 7, 0], "box");
+  M.box("box", ir, -7, by, -6, 14, 14, 12).box("box", id, -7.3, by, -6.3, 14.6, 1.4, 12.6).box("box", id, -7.3, by + 12.6, -6.3, 14.6, 1.4, 12.6).box("box", id, -7.3, by, -6.3, 1.4, 14, 12.6).box("box", id, 5.9, by, -6.3, 1.4, 14, 12.6)
+    .box("box", dk, -1.6, by + 7.4, 6, 3.2, 3.6, 0.3).box("box", dk, -0.8, by + 3.6, 6, 1.6, 4.2, 0.3).box("box", eye, -1, by + 8, 6.2, 2, 2.2, 0.2).box("box", dk, -0.4, by + 8.6, 6.4, 0.8, 1, 0.1)
+    .box("box", id, 2.8, by + 9.6, 6, 3.2, 3.2, 1).box("box", gl, 3.4, by + 10.2, 7, 2, 2, 0.3).box("box", id, -5.4, by + 1.8, 6, 2.2, 2.2, 0.8).box("box", gl, -5, by + 2.2, 6.8, 1.4, 1.4, 0.3);
+  M.box("lid", id, -1.6, by + 9.2, 6.3, 3.2, 1.8, 0.2);   // the eyelid: comes down when it blinks
+  if (loose) {
+    for (const [x, y, z, w, h, d] of [[-5.4, 13, -4.6, 10.8, 5.4, 9.2], [-3.6, 9.4, -3, 7.2, 4, 6], [-1.6, 7, -1.4, 3.2, 2.8, 2.8]]) M.box("box", fl, x, y, z, w, h, d);
+    for (const [n, sx, sz] of [["l0", -1, 1], ["l1", 1, 1], ["l2", -1, -1], ["l3", 1, -1]]) { M.part(n, [sx * 6, by + 2, sz * 5], "box"); M.box(n, st, sx * 6 - 0.6, by + 1.4, sz * 5 - 0.6, sx > 0 ? 8 : 1.2, 1.2, 1.2).box(n, st, sx > 0 ? 6 : -14, by + 1.4, sz * 5 - 0.6, 8, 1.2, 1.2).box(n, id, sx * 13.4 - 0.9, by + 0.8, sz * 5 - 0.9, 1.8, 2.4, 1.8).box(n, st, sx * 13.4 - 0.5, 3, sz * 5 - 0.5, 1, by - 1.4, 1).box(n, id, sx * 13.4 - 0.3, 0, sz * 5 - 0.3, 0.6, 3.2, 0.6); }
+    for (const [n, sx] of [["sawL", -1], ["sawR", 1]]) { M.box(n, st, sx > 0 ? 7 : -13, by + 6.6, -0.5, 6, 1, 1).box(n, st, sx * 12.6 - 0.5, by + 6.6, -0.5, 1, 1, 9); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; M.box(n, i % 2 ? st : bl, sx * 12.6 - 0.3, by + 7 + Math.sin(a) * 3.4 - 0.7, 10 + Math.cos(a) * 3.4 - 0.7, 0.6, 1.4, 1.4, { r: [45 - (a * 180) / Math.PI, 0, 0] }); } M.box(n, id, sx * 12.6 - 0.4, by + 4.6, 7.6, 0.8, 4.8, 4.8); }
+  }
+  return M.build();
+}
+function poseSchaden(r, t, ph = "idle", k = 0, b = null, u = null) {
+  const P = r.userData.parts, seen = b ? b.seen !== false : !!u?.vis?.seen, blink = Math.max(0, Math.sin(t * 0.9 + 1)) ** 30;
+  P.lid.position.y = y0(P.lid) + (seen ? blink * -1.8 : -1.8) + 1.8;   // open while it is looked at
+  if (!b) return;
+  if (!seen) return;   // frozen as it stood
+  const walk = ph === "move" ? 1 : 0, saw = ph === "saw" ? 1 : 0, wind = ph === "windup" ? k : 0;
+  P.box.position.y = y0(P.box) + Math.abs(Math.sin(t * 9)) * 0.8 * walk; ["l0", "l1", "l2", "l3"].forEach((n, i) => { P[n].rotation.y = Math.sin(t * 9 + (i % 3 ? Math.PI : 0)) * 0.35 * walk; });
+  P.sawL.rotation.x = saw ? t * 30 : -wind * 1.2; P.sawR.rotation.x = saw ? -t * 30 : 0; P.sawL.rotation.y = saw ? 0.5 : 0; P.sawR.rotation.y = saw ? -0.5 : 0;
+}
+// 빨간 구두: a pair of glossy red high heels on a lilac cushion on a white stand
+function redShoes() {
+  const M = new Model(), wh = mat("rs_wh", { base: "#f0eeea", amt: 0.03 }), li = mat("rs_li", { base: "#c8b8e8", pat: "cloth", amt: 0.05 }), rd = mat("rs_rd", { base: "#e01828", amt: 0.04 }), hi = mat("rs_hi", { base: "#ff8a98", emissive: true }), dk = mat("rs_dk", { base: "#5a0810", amt: 0.05 });
+  M.part("shoes", [0, 16, 0]);
+  M.box("root", wh, -6, 0, -6, 12, 1.4, 12).box("root", wh, -3, 1.4, -3, 6, 10, 6).box("root", wh, -5.4, 11.4, -5.4, 10.8, 1.6, 10.8).box("root", li, -6.4, 13, -5.6, 12.8, 2.6, 11.2).box("root", li, -5.6, 15.4, -4.8, 11.2, 0.8, 9.6);
+  for (const sx of [-1, 1]) { const x = sx * 2.6; M.box("shoes", rd, x - 1.3, 16.4, 0, 2.6, 1.2, 4.4).box("shoes", rd, x - 1.3, 17.4, -2.6, 2.6, 1.2, 3.4).box("shoes", rd, x - 1.3, 18.4, -3.6, 2.6, 2.4, 1.6).box("shoes", dk, x - 0.4, 16.2, -3.4, 0.8, 2.4, 0.8).box("shoes", dk, x - 1, 17.7, -2.2, 2, 0.4, 2.6).box("shoes", hi, x - 0.9, 17.7, 2.2, 0.8, 0.15, 1.4); }
+  return M.build();
+}
+// the one who put them on: their own body, red shoes and a red axe (the model is built from the wearer's look)
+function shoesWearer(b) {
+  const h = b?.host || {}, g = employeeModel({ look: h.look || {}, suit: h.suit, gifts: {}, weapon: "desire" }), red = new THREE.MeshBasicMaterial({ color: 0xe01828 });
+  for (const n of ["legL", "legR"]) { const m = new THREE.Mesh(new THREE.BoxGeometry(3.3, 2, 4.6), red); m.position.set(0, -9.4, 0.6); g.userData.parts[n]?.add(m); }
+  return g;
+}
+function poseWearer(r, t, ph = "idle", k = 0) { poseEmployee(r, t, { walk: ph === "move" ? 1 : 0, swing: ph === "windup" ? k * 0.45 : ph === "recover" ? 0.5 + k * 0.5 : -1, anim: "overhead", panic: true }); }
 // the tank the worn tools float in: an emitter plate on the floor and one hung from the ceiling, blue-lit
 function tank(M) {
   const sd = steelD(), st = steel(), blue = mat("h_blue", { base: "#4aa8f0", emissive: true });
@@ -616,6 +657,7 @@ function poseFragment(r, t, ph = "idle", k = 0) {
 /** escaped abnormalities walking the facility: { make, pose(root, t, phase, k, breacher), h (height: where its bar sits) } — none: the murderer's */
 export const BREACH3D = {
   scorched_girl: { make: () => scorchedGirl(true), pose: (r, t, ph, k) => poseScorched(r, t, ph, k, true), h: 24 },
+  schadenfreude: { make: () => schaden(true), pose: poseSchaden, h: 36 }, red_shoes: { make: shoesWearer, pose: poseWearer, h: 31 },
   woodsman: { make: () => woodsman(true), pose: poseWoodsman, h: 43 }, helper: { make: () => helper(true), pose: poseHelper, h: 30 }, rudolta: { make: rudolta, pose: poseRudolta, h: 36 },
   scarecrow: { make: () => scarecrow(true), pose: poseScarecrow, h: 38 }, butterfly: { make: butterflyFuneral, pose: poseButterfly, h: 43 }, porccubus: { make: () => porccubus(true), pose: posePorccubus, h: 36 },
   punishing_bird: { make: birdLoose, pose: poseBird, h: 26, fly: true }, ppodae: { make: () => ppodae(true), pose: posePpodae, h: 40 },
@@ -655,6 +697,8 @@ export const ABNO3D = {
   helper: { make: () => helper(false), pose(r, t) { poseHelper(r, t, "idle", 0, null); } }, rudolta: { make: rudolta, pose(r, t) { poseRudolta(r, t, "idle", 0, null); } },
   scarecrow: { make: () => scarecrow(false), pose(r, t) { poseScarecrow(r, t, "idle", 0, null); } }, butterfly: { make: butterflyFuneral, pose(r, t) { poseButterfly(r, t, "idle", 0, null); } },
   porccubus: { make: () => porccubus(false), pose(r, t) { posePorccubus(r, t, "idle", 0, null); } },
+  schadenfreude: { make: () => schaden(false), pose(r, t, u) { poseSchaden(r, t, "idle", 0, null, u); } },
+  red_shoes: { make: redShoes, pose(r, t, u) { const s = r.userData.parts.shoes; s.rotation.y = Math.sin(t * 0.7) * 0.15; s.position.y = y0(s) + (u && u.qli === 0 ? Math.abs(Math.sin(t * 6)) * 1.2 : 0); } },
   shy_look: { make: shyLook, pose(r, t, u) { const P = r.userData.parts, f = u?.vis?.face ?? 2; for (let i = 0; i < 5; i++) P[`g${i}`].visible = i === f;
     const h = P.hider; h.userData.x = (h.userData.x ?? SHY_X[f]) + (SHY_X[f] - (h.userData.x ?? SHY_X[f])) * 0.12; h.position.x = h.userData.x; h.rotation.z = Math.sin(t * 1.3) * 0.03; P.sheet.rotation.x = Math.sin(t * 0.9) * 0.02; } },
   bloodbath: { make: bloodbath, pose(r, t, u) { const P = r.userData.parts, n = u?.vis?.hands || 0; P.blood.position.y = y0(P.blood) + Math.sin(t * 1.3) * 0.15; P.arm.rotation.z = Math.sin(t * 0.9) * 0.05; for (let i = 0; i < 3; i++) { const h = P[`h${i}`]; h.visible = i < n; h.position.y = y0(h) + Math.sin(t * 1.5 + i * 2) * 0.5; h.rotation.z = Math.sin(t * 1.1 + i) * 0.12; } } },

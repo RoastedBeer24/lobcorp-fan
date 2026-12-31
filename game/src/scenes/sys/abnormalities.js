@@ -132,6 +132,7 @@ export class Abnormalities {
     if (u.user && u.user !== "me") { if (u.user.state === "work") this.npcWorkInterrupted?.(u.user); }
     const br = new Breacher(this, u, u.data);
     u.breach = br; this.breachers.push(br); this.tally("breaches");
+    if (o.host) { br.host = o.host; br.b = { ...br.b, hp: o.hp, resist: o.resist }; br.hpMax = br.hp = o.hp; br.x = o.at.x; br.y = o.at.y; br.name = `빨간 구두 (${o.host.name})`; }
     if (o.panicker && floorOf(o.panicker) === u.slot.floor) { br.forPanic = true; br.mark = o.panicker; }   /* (on another floor: it is simply out, pecking whoever is here) */
     if (br.hidden) { this.ui.log(`${u.data.name_ko} 격리실이 비어 있다.`, "dim"); if (u.melt) this.clearMeltdown(u, false); this.ui.renderHud(); return; }   /* nothing announces it */
     this.hint("breach");
@@ -151,6 +152,31 @@ export class Abnormalities {
   }
   playerFighting(br) { return !this.state.dead && !this.state.panic && this.sameArea(this.player, br) && Math.hypot(this.player.x - br.x, this.player.y - br.y) < 40; }
   breacherFor(ag) { return this.breachers.find((b) => b.alive && !b.ignored && (!ag || (floorOf(b) === floorOf(ag) && this.sees(ag, b)))) || null; }
+  // is the player looking at this point? (first person: inside the view and not behind a wall; the old flat view: on the
+  // same floor and near). Nobody alive to look: it counts as seen, so that nothing is frozen for good.
+  watched(p) {
+    if (this.state.dead) return true;
+    const me = this.player, dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy); if (floorOf(p) !== floorOf(me) || d > 190) return false;
+    if (d < 8) return true;
+    const f = this.fpDir?.(); if (f && (dx * f.x + dy * f.y) / d < 0.55) return false;   // outside the view (about 57° to either side)
+    return this.sameArea(me, p) || canSee(me, p, 190);
+  }
+  breacherSaw(br) {
+    const sw = br.b.saw; this.playFx("hit", br.x + (Math.random() - 0.5) * 16, br.y - 8, { v: "RED" });
+    for (const o of this.everyone()) { if (!o.alive || Math.hypot(o.x - br.x, o.y - br.y) > sw.r || !this.sameArea(o, br)) continue; if (o.isPlayer && this.state.working === "entering") continue; if (this.isDodging(o)) continue; this.breacherHit(br, o, "RED", Phaser.Math.Between(...sw.dmg)); }
+  }
+  // 빨간 구두: this one puts them on. They are gone — what walks out is the shoes' (a breacher with their look, their
+  // suit's resistances, 450% of their HP), and it has to be put down.
+  wearShoes(u, o) {
+    if (u.breach) return false;
+    const m = this.personM(o), pos = { x: o.x, y: o.y }, hp = Math.max(45, Math.min(1000, Math.round(maxHp(m) * 4.5)));
+    if (this.captiveOf(o)) { if (o.isPlayer) this.state.captive = null; else { o.captive = null; o.task = null; } }
+    this.ui.log(`<b>${o.isPlayer ? "당신은" : `${o.name} 직원이`} 빨간 구두를 신었다. 이제 구할 수 없다 — 쓰러뜨려야 한다.</b>`, "bad");
+    if (o.isPlayer) { this.G.employee.hp = 0; this.die("빨간 구두를 신고"); } else { o.hp = 0; o.die(); }
+    const c = this.corpses?.find((x) => x.who === o); if (c) this.corpses = this.corpses.filter((x) => x !== c);   // (no body: they are still walking)
+    u.qli = 0; this.startBreach(u, { host: { look: m.look, suit: m.suit, name: m.name }, at: pos, hp, resist: (SUITS[m.suit] || SUITS.standard).resist });
+    return true;
+  }
   // one blow of an escaped abnormality on one employee: SP emptied by a `spDeath` one kills instead of breaking the mind
   breacherHit(br, o, type, amt) {
     const was = o.isPanicking?.();
@@ -189,10 +215,12 @@ export class Abnormalities {
     this.playFx("slam", box.x, box.y + 2);
     for (const o of this.everyone()) {
       if (!o.alive || Math.abs(o.x - box.x) > box.w / 2 + 4 || Math.abs(o.y - box.y) > box.h / 2 + 6) continue;
-      const amt = dmg ? Phaser.Math.Between(...dmg) : Phaser.Math.Between(a.min, a.max);
+      const crit = !dmg && br.b.crit && Math.random() < br.b.crit.chance;
+      const amt = dmg ? Phaser.Math.Between(...dmg) : crit ? Phaser.Math.Between(...br.b.crit.dmg) : Phaser.Math.Between(a.min, a.max);
       if (o.isPlayer && this.state.working === "entering") continue;
       if (this.dodged(o)) continue;
       this.breacherHit(br, o, a.type, amt);
+      if (br.b.killHeal && br.alive && (o.isPlayer ? this.state.dead : !o.alive)) { br.hp = Math.min(br.hpMax, br.hp + Math.round(br.hpMax * br.b.killHeal)); this.playFx("devour", br.x, br.y - 8); }
       if (br.b.feed && br.alive && (o.isPlayer ? this.state.dead : !o.alive)) { br.startFeed(); this.ui.log(`${br.name}이(가) 쓰러진 직원의 머리에 빨대를 꽂았다.`, "bad"); }
       if (br.b.returnOnKill && (o.isPlayer ? this.state.dead : !o.alive)) return this.breacherGone(br, `<b>${br.name}가 ${o.isPlayer ? "당신" : `${o.name} 직원`}의 한 조각을 물고 격리실로 돌아갔다.</b>`);
     }

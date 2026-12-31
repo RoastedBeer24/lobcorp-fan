@@ -630,6 +630,61 @@ export const ABNOS = {
     },
     flavor: { 0: ["꽃이 이쪽으로 기운다."], 2: ["가시 끝에 무언가 맺혔다."], 4: ["기분이 좋아진다."], 6: ["한 번만 더."], 8: ["믿어도 될 것 같다."] },
   },
+  schadenfreude: {
+    id: "schadenfreude", code: "O-05-76", name_ko: "샤덴프로이데", name_en: "Schadenfreude", risk: "HE", escape: true, qliphoth_max: 2,
+    portrait: "schadenfreude_portrait", work_damage: { type: "RED", min: 3, max: 6 }, pe_box_max: 18, box_speed: 0.3, work_cooldown_ms: 15000,
+    outcome: { good: [11, 18], normal: [6, 10], bad: [0, 5] },
+    work_preference: { instinct: P([L, L, L, L, L], [0, 0, 0, 0, 0]), insight: P([L, C, C, C, C], [30, 40, 40, 50, 50]),
+      attachment: P([C, C, C, L, L], [40, 40, 40, 30, 20]), repression: P([C, C, C, H, H], [40, 45, 50, 55, 60]) },
+    extract_line: "열쇠 구멍 너머에서 누군가 이쪽을 보고 있다.",
+    special: "schaden", info_cost: { basic: 16, pref_each: 5, tips_each: 6, escape: 16 },
+    observation_bonus: [{ level: 1, success_rate: 0.04 }, { level: 2, work_speed: 4, unlock: "gift" }, { level: 3, success_rate: 0.04, unlock: "suit" }, { level: 4, work_speed: 4, unlock: "weapon" }],
+    gift_unlock: 2,
+    breach: { sight: 7, hp: 800, speed: 36, resist: { RED: 1.2, WHITE: 0.5, BLACK: 1.0, PALE: 1.5 }, resistUnseen: { RED: 0.6, WHITE: 0.2, BLACK: 0.5, PALE: 0.7 }, model: "schadenfreude", gaze: true,
+      attack: { type: "RED", min: 5, max: 7, windup: 0.6, cd: 1.4, range: 18 }, saw: { cd: 9, time: [1.5, 3], gap: 0.1, dmg: [2, 3], r: 24 } },
+    guidelines: ["누군가 작업하는 동안 당신이 그것을 보고 있으면, 만들어지는 상자는 모두 실패하고 5초마다 클리포트 카운터가 줄어든다. 작업하는 동안에는 시선을 돌려라.",
+      "탈출한 뒤에도 마찬가지다. 당신이 보고 있지 않으면 그것은 완전히 멈추고, 받는 피해도 크게 줄어든다.",
+      "보고 있는 동안에는 톱날로 주변을 한동안 갈아 낸다. 범위에서 벗어나거나 시선을 돌려라."],
+    story: [{ obs: 0, text: "열쇠 구멍이 난 철제 금고. 구멍 안쪽에서 회색 눈이 깜빡인다." },
+      { obs: 1, text: "보는 사람이 있을 때만 그것은 무언가를 한다." },
+      { obs: 2, text: "안대를 쓴 직원은 무사했다. 안대를 벗은 직원은 자기 눈을 찔렀다." },
+      { obs: 3, text: "남의 불행을 보는 기쁨. 그것은 우리를 보고 있고, 우리는 그것을 본다." }],
+    ego: {
+      weapon: { id: "gaze", name: "시선", risk: "HE", type: "RED", damage: [1, 4], speed: "보통", range: "보통", kind: "원형톱", cost: 45, stock: 1, req: { prudence: 2, temperance: 2 }, special: "톱날이 닿아 있는 동안 계속 갈아 낸다: 한 번 휘두를 때마다 네 번 적중한다." },
+      suit: { id: "gaze", name: "시선", risk: "HE", resist: { RED: 1.0, WHITE: 0.8, BLACK: 1.0, PALE: 1.5 }, cost: 30, stock: 3, req: {} },
+      gift: { id: "gaze", name: "시선", slot: "손 2", chance: 0.04, bonus: { fortitude: 4 } },
+    },
+    flavor: { 0: ["눈이 깜빡인다."], 2: ["시선이 느껴진다."], 4: ["금고 안에서 무언가 긁는다."], 6: ["보지 마라."], 8: ["눈이 웃고 있다."] },
+  },
+  red_shoes: {
+    id: "red_shoes", code: "O-04-08", name_ko: "빨간 구두", name_en: "The Red Shoes", risk: "HE", escape: true, qliphoth_max: 1,
+    portrait: "red_shoes_portrait", work_damage: { type: "RED", min: 4, max: 6 }, pe_box_max: 16, box_speed: 0.3, work_cooldown_ms: 15000,
+    outcome: { good: [12, 16], normal: [8, 11], bad: [0, 7] },
+    work_preference: { instinct: P([C, C, C, C, H], [50, 50, 45, 50, 60]), insight: P([C, H, H, H, H], [50, 60, 55, 55, 55]),
+      attachment: P([H, H, C, C, L], [99, 99, 50, 40, 30]), repression: P([L, L, L, L, L], [0, 0, 0, 0, 0]) },
+    extract_line: "발목을 잘라도 구두는 춤을 멈추지 않았다.",
+    special: "shoes", info_cost: { basic: 16, pref_each: 5, tips_each: 6, escape: 16 },
+    observation_bonus: [{ level: 1, success_rate: 0.04 }, { level: 2, work_speed: 4, unlock: "gift" }, { level: 3, success_rate: 0.04, unlock: ["weapon", "suit"] }, { level: 4, work_speed: 4 }],
+    gift_unlock: 2,
+    // (its HP and resistances are the wearer's: scene.wearShoes)
+    breach: { sight: 7, hp: 200, speed: 44, resist: { RED: 1.0, WHITE: 1.0, BLACK: 1.5, PALE: 2.0 }, model: "red_shoes",
+      attack: { type: "RED", min: 3, max: 4, windup: 0.45, cd: 0.9, range: 16 }, crit: { chance: 0.3, dmg: [10, 15] }, killHeal: 0.12 },
+    guidelines: ["작업 결과가 보통이면 50%, 나쁨이면 70% 확률로 클리포트 카운터가 줄어든다.",
+      "절제 II 이하인 직원이 작업을 마치면 구두를 신는다.",
+      "카운터가 0이 되면 절제 II 이하인 직원 한 명을 격리실로 부른다. 불린 직원은 때리면 깨어난다(피해 없음). 격리실에 닿으면 구두를 신는다.",
+      "구두를 신은 직원은 구할 수 없다. 체력이 4.5배가 되고, 입고 있던 방호복의 내성을 그대로 가진 채 도끼로 직원들을 공격한다. 쓰러뜨리면 구두는 격리실로 돌아간다.",
+      "구두가 누군가를 부르는 동안에는 작업할 수 없다."],
+    story: [{ obs: 0, text: "연보랏빛 방석 위에 놓인 빨간 하이힐 한 켤레. 낡았는데도 이상하게 윤이 난다." },
+      { obs: 1, text: "신고 싶다는 생각이 든다. 신어서는 안 된다는 것도 안다." },
+      { obs: 2, text: "한 번 신으면 벗을 수 없다. 구두 안쪽에는 이가 나 있다." },
+      { obs: 3, text: "눌러 둔 욕망이 클수록 구두는 잘 맞는다." }],
+    ego: {
+      weapon: { id: "desire", name: "피의 욕망", risk: "HE", type: "RED", damage: [5, 7], speed: "매우 빠름", range: "매우 짧음", kind: "도끼", cost: 40, stock: 2, req: {}, special: "절제 III 이하인 직원이 들면 공격력이 20% 오르고, 최대 정신력이 4% 줄어든다." },
+      suit: { id: "desire", name: "피의 욕망", risk: "HE", resist: { RED: 0.5, WHITE: 1.2, BLACK: 0.8, PALE: 1.5 }, cost: 50, stock: 1, req: { temperance: 3 } },
+      gift: { id: "desire", name: "피의 욕망", slot: "입 2", chance: 0.04, bonus: { fortitude: 4 }, special: "같은 환상체의 무기를 들면 성공률 −10, 작업 속도 −10, 공격 속도 +10" },
+    },
+    flavor: { 0: ["구두가 반짝인다."], 2: ["굽이 바닥을 두드린 것 같다."], 4: ["발이 간지럽다."], 6: ["한 번만 신어 볼까."], 8: ["춤을 추고 싶다."] },
+  },
   shy_look: {
     id: "shy_look", code: "O-01-92", name_ko: "수줍은 오늘의 표정", name_en: "Today's Shy Look", risk: "TETH", escape: false, qliphoth_max: null,
     portrait: "shy_look_portrait", work_damage: { type: "BLACK", min: 2, max: 3 }, pe_box_max: 12, box_speed: 0.3, work_cooldown_ms: 15000,
@@ -681,7 +736,7 @@ export const ABNOS = {
   },
 };
 
-export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath", "cherry_grave", "scorched_girl", "universe_fragment", "punishing_bird", "ppodae", "void_dream", "meat_lantern", "woodsman", "helper", "rudolta", "scarecrow", "butterfly", "porccubus", "bracelet", "adjust", "prophecy", "theresia"];
+export const EXTRACT_POOL = ["spider_bud", "murderer", "armor", "mhz176", "fairy_festival", "wellcheers", "heart", "old_faith", "old_lady", "beauty_beast", "wall_lady", "shy_look", "bloodbath", "cherry_grave", "scorched_girl", "universe_fragment", "punishing_bird", "ppodae", "void_dream", "meat_lantern", "woodsman", "helper", "rudolta", "scarecrow", "butterfly", "porccubus", "schadenfreude", "red_shoes", "bracelet", "adjust", "prophecy", "theresia"];
 
 // GIFT definitions by slot. `stats` add to virtues (so they can move ranks), `sub` adds sub-stats (rate %, work speed, attack/move speed).
 export const GIFT_DEFS = {
@@ -704,6 +759,8 @@ export const GIFT_DEFS = {
   harvest: { name: "수확", slot: "neck", abno: "scarecrow", stats: { prudence: 4 }, sub: {} },
   lament: { name: "엄숙한 애도", slot: "back", abno: "butterfly", stats: { fortitude: 1, prudence: 1 }, sub: { rate: 1, work: 1, move: 1, atk: 1 } },
   pleasure: { name: "쾌락", slot: "neck", abno: "porccubus", stats: { prudence: 10 }, sub: { rate: -6, work: -6 } },
+  gaze: { name: "시선", slot: "hand2", abno: "schadenfreude", stats: { fortitude: 4 }, sub: {} },
+  desire: { name: "피의 욕망", slot: "mouth2", abno: "red_shoes", stats: { fortitude: 4 }, sub: {}, set: { weapon: "desire", stats: {}, sub: { rate: -10, work: -10, atk: 10 } } },
   regret: { name: "후회", slot: "mouth", abno: "murderer", stats: { fortitude: 2, prudence: 2 }, sub: {} },
   wingbeat: { name: "날갯짓", slot: "hand", abno: "fairy_festival", stats: {}, sub: { rate: 2, work: 2 } },
   soda: { name: "소다", slot: "mouth2", abno: "wellcheers", stats: { fortitude: 2 }, sub: {} },
@@ -717,4 +774,4 @@ export const GIFT_DEFS = {
     { name: "무모해진 용기 (빨간색 오라)", stats: { fortitude: -20 }, sub: { atk: 20, move: 20 }, color: "#e8574a", aura: "red" },
   ] },
 };
-export const SLOT_KO = { hat: "모자", eye: "눈", mouth: "입", brooch: "브로치", hand: "손", mouth2: "입 2", neck: "목", back: "등" };
+export const SLOT_KO = { hat: "모자", eye: "눈", mouth: "입", brooch: "브로치", hand: "손", mouth2: "입 2", neck: "목", back: "등", hand2: "손 2" };

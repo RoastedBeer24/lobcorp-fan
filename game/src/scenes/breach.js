@@ -16,6 +16,9 @@
 //   breach.eatCorpse  HP healed by a body it walks over (나무꾼) · breach.spDeath  SP emptied by it kills (no panic)
 //   breach.meleeOnly  nothing hurts it from beyond `near` · lunge.toWall  the lunge runs to the end of the room (도와드립니다)
 //   breach.kind "roam" wanders, never attacks (루돌타) · "plant" rooted in a corridor, strikes one in reach (포큐버스)
+//   breach.gaze   it moves, strikes and takes full harm only while the player is looking at it (샤덴프로이데); unseen it
+//                 stands frozen and is hurt by resistUnseen · breach.saw { cd, time, gap, dmg, r }  a held grind — phase "saw"
+//   breach.crit { chance, dmg }  some blows are the heavy one · breach.killHeal  share of max HP healed by a kill (빨간 구두)
 //   breach.returnOnKill  it goes home by itself once it has killed someone (뽀대)
 //   breach.ignored / hidden  employees do not go after it on their own / nothing announces it and it has no bar
 //   breach.kind "bird"  (징벌 새: peck) it flits from one employee to the next pecking lightly and leaves; struck, it
@@ -55,6 +58,7 @@ export class Breacher {
   aimDir(tg) { const dx = tg.x - this.x, dy = tg.y - this.y, d = Math.hypot(dx, dy) || 1, ax = dx / d, ay = Math.max(-0.6, Math.min(0.6, dy / d)), n = Math.hypot(ax, ay) || 1; return { x: ax / n, y: ay / n }; }
   // what is about to hit, for dodging: { box, id } while a strike or a lunge is being telegraphed
   threat() {
+    if (this.phase === "saw") return { box: { x: this.x, y: this.y, w: this.b.saw.r * 2, h: this.b.saw.r * 2 }, id: `${this.unit.i}:${this.attackN}`, left: 0.3 };
     if (this.phase === "flurry") return { box: this.strikeBox(), id: `${this.unit.i}:${this.attackN}:${this.hitsLeft}`, left: this.t };
     if (this.phase === "aim") return { box: this.laneBox(this.dirv, this.b.ranged.range, this.b.ranged.width || 10), id: `${this.unit.i}:${this.attackN}`, left: this.t, lunge: this.dirv };
     if (this.phase === "swarm") return { box: this.laneBox(this.dirv, this.b.swarm.len, this.b.swarm.width || 14), id: `${this.unit.i}:${this.attackN}`, left: 0.3, lunge: this.dirv };
@@ -70,7 +74,8 @@ export class Breacher {
   hit(amount, type, by, o = {}) {
     if (!this.alive) return 0;
     if (this.b.meleeOnly && by && Math.hypot(by.x - this.x, by.y - this.y) > this.b.meleeOnly) { if (this.s.time.now > (this._immT || 0)) { this._immT = this.s.time.now + 600; this.s.floatTextAt(this.x, this.y - 30, "닿지 않는다", "#c8c4b8"); } return 0; }
-    const dmg = Math.max(1, Math.round(amount * (this.b.resist[type] ?? 1) * (this.s.time.now < (this.vulnUntil || 0) ? 1.3 : 1)));
+    const res = this.b.gaze && !this.s.watched(this) ? this.b.resistUnseen : this.b.resist;
+    const dmg = Math.max(1, Math.round(amount * (res[type] ?? 1) * (this.s.time.now < (this.vulnUntil || 0) ? 1.3 : 1)));
     this.hp -= dmg;
     if (this.sink > 0 && !o.dot) {   // 침잠: one stack spent, WHITE damage on top of the blow (rules.SINK)
       const ex = Math.max(1, Math.round(Math.max(1, Math.floor(this.sink / 4)) * (this.b.resist.WHITE ?? 1))); this.sink--; this.hp -= ex;
@@ -197,6 +202,9 @@ export class Breacher {
     const rg = this.b.regen;
     if (rg && this.hp < this.hpMax && s.time.now - this.lastHurt > rg.after * 1000) this.hp = Math.min(this.hpMax, this.hp + this.hpMax * rg.pct * dt);
     this.songCd = Math.max(0, this.songCd - dt);
+    if (this.b.gaze) { this.seen = s.watched(this); if (!this.seen) return; }   // nobody looking: it does not so much as finish a blow
+    this.sawCd = Math.max(0, (this.sawCd ?? 4) - dt);
+    if (this.phase === "saw") { const sw = this.b.saw; this.t -= dt; this.tick -= dt; if (this.tick <= 0) { this.tick += sw.gap; s.breacherSaw(this); } if (this.t <= 0) { this.phase = "recover"; this.t = 0.8; this.sawCd = sw.cd; this.cd = atk.cd; } return; }
     if (this.b.aura) { this.auraT -= dt; if (this.auraT <= 0) { this.auraT += this.b.aura.every; s.breacherAura(this); } }
     if (this.b.eatCorpse && time > this._eatT) { this._eatT = time + 300; s.breacherEat(this); }
     this.swarmCd = Math.max(0, this.swarmCd - dt); this.flurryCd = Math.max(0, this.flurryCd - dt);
@@ -254,7 +262,9 @@ export class Breacher {
       } else if (tg && tg.alive) {
         const dx = tg.x - this.x, dy = tg.y - this.y, d = Math.hypot(dx, dy), same = areaOf(tg) === areaOf(this);
         const fl = this.b.flurry, rg = this.b.ranged, sw = this.b.swarm;
-        if (sw && same && this.swarmCd <= 0 && this.cd <= 0) { this.phase = "swarm"; this.t = sw.time; this.tick = 0.5; this.dirv = this.aimDir(tg); this.hitAt = new Map(); this.facing = dx >= 0 ? 1 : -1; this.path = []; this.attackN++; }
+        const saw = this.b.saw;
+        if (saw && same && d < saw.r - 4 && this.sawCd <= 0 && this.cd <= 0) { this.phase = "saw"; this.t = saw.time[0] + Math.random() * (saw.time[1] - saw.time[0]); this.tick = 0.45; this.path = []; this.attackN++; s.floatTextAt(this.x, this.y - 36, "!!", "#ff5040", 1.3); }
+        else if (sw && same && this.swarmCd <= 0 && this.cd <= 0) { this.phase = "swarm"; this.t = sw.time; this.tick = 0.5; this.dirv = this.aimDir(tg); this.hitAt = new Map(); this.facing = dx >= 0 ? 1 : -1; this.path = []; this.attackN++; }
         else if (fl && same && d < atk.range + 4 && this.flurryCd <= 0 && this.cd <= 0) { this.phase = "flurry"; this.hitsLeft = fl.hits; this.t = fl.wind; this.facing = dx >= 0 ? 1 : -1; this.path = []; this.attackN++; s.floatTextAt(this.x, this.y - 36, "!!", "#ff5040", 1.3); }
         else if (rg && same && d <= rg.range && this.cd <= 0 && s.sees(this, tg)) { this.phase = "aim"; this.t = rg.windup; this.dirv = this.aimDir(tg); this.facing = dx >= 0 ? 1 : -1; this.path = []; this.attackN++; }
         else if (same && d < atk.range + 4 && this.cd <= 0) {

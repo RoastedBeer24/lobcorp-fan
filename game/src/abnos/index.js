@@ -8,6 +8,7 @@
 //   npcRules(s, e, u, banned) add works an NPC must never pick to `banned`; return false to keep NPCs out entirely
 //   anyNpcRules(s, e, u, banned, ag) same, for every unit (ag: the NPC, when known)
 //   rateMod(s, u, e, workId) added to this unit's success rate (a fraction) · hurtMul(s, u) × the hurt of a failed box
+//   boxFail(s, u, who)       true: this box fails whatever was done (샤덴프로이데 watched)
 //   peBox(s, u, who)         a PE-box was made on this unit · tick(s, u, time, delta) every frame (host / single)
 // Tools described by their module (tool: { kind: "equip" | "single" | "channel", on, off (button labels),
 //   put / take(s, u, who, e, held, why) · use (single) · tick(s, u, held, time, delta) · panic(s, u, who, e) → true if it
@@ -39,11 +40,13 @@ import rudolta from "./rudolta.js";
 import scarecrow from "./scarecrow.js";
 import butterfly from "./butterfly.js";
 import porccubus from "./porccubus.js";
+import schaden from "./schaden.js";
+import shoes from "./shoes.js";
 import bracelet from "./bracelet.js";
 import adjust from "./adjust.js";
 import prophecy from "./prophecy.js";
 import theresia from "./theresia.js";
 
-export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith, shy, beast, bath, wall, oldlady, cherry, scorched, fragment, bird, ppodae, dream, lantern, woodsman, helper, rudolta, scarecrow, butterfly, porccubus, bracelet, adjust, prophecy, theresia };
+export const BEHAVIORS = { spider, murderer, armor, radio, fairy, soda, faith, shy, beast, bath, wall, oldlady, cherry, scorched, fragment, bird, ppodae, dream, lantern, woodsman, helper, rudolta, scarecrow, butterfly, porccubus, schaden, shoes, bracelet, adjust, prophecy, theresia };
 export const behaviorOf = (D) => (D?.special ? BEHAVIORS[D.special] : null);
 export const allBehaviors = () => Object.values(BEHAVIORS);

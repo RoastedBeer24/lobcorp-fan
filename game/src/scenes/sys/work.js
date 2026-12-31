@@ -91,7 +91,7 @@ export class Work {
         ? { cleared: await this.workAct.play(workId, diff, label, phrase, melt, null, subj) }
         : await this.guestRound(who, { workId, diff, label, phrase, melt, subj });
       if (!live()) { interrupted = true; break; }
-      if (cleared) { pe++; cells[i] = 1; this.spawnPeBox(u); behaviorOf(D)?.peBox?.(this, u, who); }
+      if (cleared && !behaviorOf(D)?.boxFail?.(this, u, who)) { pe++; cells[i] = 1; this.spawnPeBox(u); behaviorOf(D)?.peBox?.(this, u, who); }
       else { cells[i] = -1; this.workHurt(u, who); }
       u.workInfo.pe = pe; u.workInfo.ne = i + 1 - pe;
       u.workEnd = this.time.now + avgBox * (max - i - 1);

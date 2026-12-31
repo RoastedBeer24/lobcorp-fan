@@ -134,7 +134,7 @@ export const clientMethods = {
       p.tx = s.x; p.ty = s.y; p.facing = s.f; p.mv = s.mv; p.rn = s.rn; p.disposed = !!s.dp; p.hp = s.hp; p.sp = s.sp; p.task = s.tk ? { kind: s.tk } : null;
       p._st = s.st; p.resN = s.rs || 0; p.drawn = !!s.dr;
       p.state = s.st === "dead" ? "dead" : s.wk ? "work" : s.mv ? "move" : "idle";
-      p.panic = s.pn ? { type: s.pn } : null; p.captive = !!s.cp; p.asleep = !!s.sl; p.bombMark = !!s.bm;
+      p.panic = s.pn ? { type: s.pn } : null; p.captive = s.cp ? { data: { special: s.cp === 2 ? "shoes" : "cherry" } } : null; p.asleep = !!s.sl; p.bombMark = !!s.bm;
       if (p._sw !== undefined && s.sw !== p._sw) p.swing(now);
       p._sw = s.sw;
     }
@@ -145,7 +145,7 @@ export const clientMethods = {
       seen.add(b.i);
       let p = this.brPuppets.get(b.i);
       if (!p) {
-        p = { an: b.an, x: b.x, y: b.y, alive: true, isBreacher: true };
+        p = { an: b.an, host: b.hm, x: b.x, y: b.y, alive: true, isBreacher: true };
         this.brPuppets.set(b.i, p);
       }
       Object.assign(p, { angry: !!b.ag, hidden: !!b.hd, tx: b.x, ty: b.y, f: b.f, hp: b.hp, hpM: b.hpM, bleed: b.bl || 0, sink: b.sk || 0, tremor: b.tr || 0, ph: b.ph, mv: b.mv, box: b.box, tl: b.tl, tt: b.tt, dir: b.dir, tlAt: this.time.now });

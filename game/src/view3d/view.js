@@ -292,6 +292,13 @@ export class View3D {
   }
   // a soft round glow (auras, fairies)
   glowTex() { if (!this._glow) { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 32; const gr = g.createRadialGradient(16, 16, 1, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.5, "rgba(255,255,255,0.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); this._glow = new THREE.CanvasTexture(c); } return this._glow; }
+  shoeTex() {
+    if (this._shoe) return this._shoe;
+    const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 64;
+    g.fillStyle = "#e01828"; g.strokeStyle = "#5a0810"; g.lineWidth = 3; g.beginPath(); g.moveTo(8, 40); g.quadraticCurveTo(20, 22, 40, 30); g.lineTo(56, 18); g.lineTo(58, 26); g.lineTo(52, 34); g.lineTo(52, 54); g.lineTo(47, 54); g.lineTo(46, 40); g.quadraticCurveTo(30, 50, 8, 48); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = "#ff8a98"; g.fillRect(16, 36, 12, 3);
+    const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace; return (this._shoe = tx);
+  }
   blossomTex() {
     if (this._blossom) return this._blossom;
     const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 64; g.translate(32, 32);
@@ -315,7 +322,8 @@ export class View3D {
     if (zz !== !!r.zz) { if (r.zz) { r.o.remove(r.zz); r.zz = null; } if (zz) { const p = textPlane("Zzz", 10, 4.6, "#c8b0ff", "#14141acc", 9), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.material.map, transparent: true, depthWrite: false })); sp.scale.set(10, 4.6, 1); r.zz = new THREE.Group(); const cl = this.glow(0xe0e0ff, 15); cl.material.opacity = 0.5; cl.position.y = -33; r.zz.add(cl, sp); r.zz.position.y = 36; r.o.add(r.zz); } }
     if (r.zz) r.zz.position.y = 36 + Math.sin(t * 2 + r.h) * 0.8;
     const cp = !dead && !!a.captive;   // 벚꽃의 무덤: a blossom over the head of the one it draws — strike them to wake them
-    if (cp !== !!r.cap) { if (r.cap) { r.o.remove(r.cap); r.cap = null; } if (cp) { r.cap = new THREE.Group(); const g = this.glow(0xff6aa8, 20), b = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.blossomTex(), transparent: true, depthWrite: false })); b.scale.set(9, 9, 1); r.cap.add(g, b); r.cap.position.y = 37; r.o.add(r.cap); } }
+    const ck = cp ? (a.captive?.data?.special === "shoes" ? 2 : 1) : 0;   // (빨간 구두's call: a red shoe in a pink cloud)
+    if (ck !== (r.capK || 0)) { r.capK = ck; if (r.cap) { r.o.remove(r.cap); r.cap = null; } if (cp) { r.cap = new THREE.Group(); const g = this.glow(ck === 2 ? 0xff3a7a : 0xff6aa8, ck === 2 ? 26 : 20), b = new THREE.Sprite(new THREE.SpriteMaterial({ map: ck === 2 ? this.shoeTex() : this.blossomTex(), transparent: true, depthWrite: false })); b.scale.set(9, 9, 1); r.cap.add(g, b); r.cap.position.y = 37; r.o.add(r.cap); } }
     if (r.cap) { r.cap.position.y = 37 + Math.sin(t * 3 + r.h) * 0.8; r.cap.children[1].material.rotation = Math.sin(t * 1.4 + r.h) * 0.3; r.cap.children[0].material.opacity = 0.5 + Math.sin(t * 5) * 0.2; }
     const st = !dead && a.m?.gifts?.hat === "armor" ? Math.min(3, a.m.armorStage || 0) : -1;
     if (st !== r.auraSt) { r.auraSt = st; if (r.aura) { r.o.remove(r.aura); r.aura = null; } if (st >= 0) { r.aura = this.glow([0x3a6ae8, 0x7ac8f0, 0xf09a29, 0xe8574a][st], 30); r.aura.position.set(0, 13, -1.5); r.o.add(r.aura); } }
@@ -376,7 +384,7 @@ export class View3D {
       if (b.alive === false) continue; seen.add(b);
       let r = this.brs.get(b);
       if (!r) {
-        const B = BREACH3D[b.data?.id || b.an] || null, o = B ? B.make() : murdererModel(), zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.4, depthWrite: false })); zone.rotation.x = -Math.PI / 2; zone.renderOrder = 4;
+        const B = BREACH3D[b.data?.id || b.an] || null, o = B ? B.make(b) : murdererModel(), zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.4, depthWrite: false })); zone.rotation.x = -Math.PI / 2; zone.renderOrder = 4;
         const ex = textPlane("!", 5, 7, "#ff5040", "none", 10), mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: ex.material.map, transparent: true, depthTest: false })); mark.scale.set(5, 7, 1); mark.position.y = (B?.h || 33.5) + 4.5; o.add(mark);
         const bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xe8574a, depthTest: false })); bar.position.y = B?.h || 33.5; o.add(bar);
         this.dyn.add(o); this.dyn.add(zone); r = { o, zone, mark, bar, B, x: b.x, z: b.y, h: 0, ph: "", at: 0 }; this.brs.set(b, r);
@@ -387,14 +395,14 @@ export class View3D {
       const box = b.threat ? b.threat()?.box : b.box, dir = b.lunge?.dir || b.dir;
       let want = r.h; if (Math.hypot(dx, dz) > 0.05) want = Math.atan2(dx, dz); if ((ph === "lwind" || ph === "lunge") && dir) want = Math.atan2(dir.x, dir.y); else if (ph === "windup" || ph === "recover") want = (b.facing ?? b.f ?? 1) > 0 ? Math.PI / 2 : -Math.PI / 2;
       let d = want - r.h; d = Math.atan2(Math.sin(d), Math.cos(d)); r.h += d * Math.min(1, dt * 12);
-      const dur = { windup: b.b?.attack?.windup || b.tt || 0.6, recover: 0.35, lwind: 0.75, fuse: b.fuseT || b.tt || 5, snap: 0.45, crow: 1, lwind: b.b?.lunge?.windup || 0.75, aim: b.b?.ranged?.windup || 0.8 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
+      const dur = { windup: b.b?.attack?.windup || b.tt || 0.6, recover: 0.35, lwind: 0.75, fuse: b.fuseT || b.tt || 5, snap: 0.45, crow: 1, saw: 2, lwind: b.b?.lunge?.windup || 0.75, aim: b.b?.ranged?.windup || 0.8 }[ph] || 1, moving = ph === "move" && Math.hypot(dx, dz) > 0.02;
       (r.B ? r.B.pose : poseMurderer)(r.o, t, ph === "move" ? (moving ? "move" : "idle") : ph, Math.min(1, (t - r.at) / dur), b);
       if (b.hitT && b.hitT !== r.hitT) { r.hitT = b.hitT; r.flash = 1; } if (b.hitT && b.hitT !== r.hitT2) { r.hitT2 = b.hitT; if (!b.hitDot) { r.flinch = b.hitBig ? 1 : 0.5; const pl = s.player; r.fa = Math.atan2(b.x - pl.x, b.y - pl.y); } }
       r.flash = Math.max(0, (r.flash || 0) - 0.09); r.flinch = Math.max(0, (r.flinch || 0) - dt * 4.5); r.o.scale.setScalar(1 + 0.07 * r.flash); r.hp = b.hp;
       // struck: it rocks away from the blow and is shoved a little (the picture only), then comes back
       { const f = Math.sin(r.flinch * Math.PI) * (0.6 + r.flinch * 0.4), sx = Math.sin(r.fa || 0), sz = Math.cos(r.fa || 0); r.o.position.set(b.x + sx * f * 2.2, 0, b.y + sz * f * 2.2); r.o.rotation.set(-f * 0.22 * Math.cos((r.fa || 0) - r.h), r.h, f * 0.22 * Math.sin((r.fa || 0) - r.h), "YXZ"); }
       { const bl = (b.bleed || 0) * 10000 + (b.sink || 0) * 100 + (b.tremor || 0); if (bl !== r.bl) { r.bl = bl; if (!r.bleedTag) { const tp = textPlane("", 30, 4.2, "#ff5a50", "none", 9); r.bleedTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tp.material.map, transparent: true, depthTest: false })); r.bleedTag.userData.set = tp.userData.set; r.bleedTag.scale.set(30, 4.2, 1); r.bleedTag.position.y = 44; r.bleedTag.renderOrder = 9; r.o.add(r.bleedTag); } r.bleedTag.userData.set([b.bleed > 0 ? `출혈 ${b.bleed}` : "", b.sink > 0 ? `침잠 ${b.sink}` : "", b.tremor > 0 ? `진동 ${b.tremor}` : ""].filter(Boolean).join(" · "), b.bleed > 0 ? "#ff5a50" : b.sink > 0 ? "#a890f0" : "#d0cce8"); r.bleedTag.visible = bl > 0; } }
-      const warn = (ph === "windup" || ph === "lwind" || ph === "fuse" || ph === "snap" || ph === "flurry" || ph === "aim" || ph === "swarm") && box; r.zone.visible = r.mark.visible = !!warn;
+      const warn = (ph === "windup" || ph === "lwind" || ph === "fuse" || ph === "snap" || ph === "flurry" || ph === "aim" || ph === "swarm" || ph === "saw") && box; r.zone.visible = r.mark.visible = !!warn;
       if (warn) { r.zone.position.set(box.x, 0.6, box.y); r.zone.scale.set(box.w, box.h, 1); r.zone.material.opacity = 0.3 + 0.25 * Math.abs(Math.sin(time / 60)) + 0.25 * Math.min(1, (t - r.at) / dur); }
       const hm = b.hpMax ?? b.hpM ?? 1; r.bar.visible = !!s.infoLevel("govis") && !b.hidden; r.bar.scale.set(Math.max(0.01, (b.hp / hm) * 12), 0.8, 1);
     }
