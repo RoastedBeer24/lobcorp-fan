@@ -38,7 +38,7 @@ function oneSin() {
 }
 // 거미봉오리: a dark mass hanging from the ceiling, staring out of bloodshot eyes; black legs and white cocoons around it
 function spiderBud() {
-  const M = new Model(), pu = mat("a_bud", { base: "#241a34", pat: "iron", amt: 0.1 }), pd = mat("a_budD", { base: "#120c1c", amt: 0.08 }), wh = mat("a_eyeW", { base: "#eeeae4", amt: 0.03 }), eye = mat("lampRed"), rd = mat("a_eyeR", { base: "#8a1418" }), web = mat("a_web", { base: "#d8d4c8", pat: "wrap", amt: 0.05 });
+  const M = new Model(), pu = mat("a_bud", { base: "#241a34", pat: "iron", amt: 0.1 }), pd = mat("a_budD", { base: "#120c1c", amt: 0.08 }), wh = mat("a_budEye", { base: "#58c8a8", amt: 0.04 }), eye = mat("lampRed"), rd = mat("a_eyeR", { base: "#8a1418" }),   /* the eyes: green-blue, a red rose for an iris (after the original) */ web = mat("a_web", { base: "#d8d4c8", pat: "wrap", amt: 0.05 });
   M.part("bud", [0, TOP, 0]).part("c0", [-13, TOP, -4]).part("c1", [12, TOP, -6]).part("c2", [9, TOP, 9]).part("c3", [-10, TOP, 10]).part("c4", [-1, TOP, -13]);
   const L = [[7, 2.5, 5], [9.5, 3.5, 10], [13, 5, 15], [18, 5, 17.5], [23, 4.5, 16], [27.5, 4, 13], [31.5, 4.5, 10], [36, TOP - 36, 7]];
   for (const [y, h, w] of L) M.box("bud", pu, -w / 2, y, -w / 2, w, h, w);
@@ -100,8 +100,8 @@ function fairy() {
     .box("body", tl, -7.4, 22.4, -0.7, 5.4, 1.4, 1.4, { r: [0, 0, -14] }).box("body", tl, 2, 22.4, -0.7, 5.4, 1.4, 1.4, { r: [0, 0, 14] }).box("body", gold, -6.9, 21.5, -0.9, 0.8, 1.8, 1.8, { r: [0, 0, -14] }).box("body", gold, 6.1, 21.5, -0.9, 0.8, 1.8, 1.8, { r: [0, 0, 14] });
   for (const [p, s] of [["wingL", -1], ["wingR", 1]]) { const X = (a, wd) => (s < 0 ? -1.6 - a - wd : 1.6 + a);
     // upper wing sweeps up and out, lower wing down; long ovals built from three strips each, with veins
-    [[0, 24, 6, 4], [5, 25, 6, 6.5], [10, 27, 5, 6]].forEach(([a, y, wd, h]) => M.box(p, w, X(a, wd), y, -1.9, wd, h, 0.3)); [[0, 17.5, 5, 5], [4, 14.5, 5, 7], [8, 12.5, 4, 6]].forEach(([a, y, wd, h]) => M.box(p, w, X(a, wd), y, -1.9, wd, h, 0.3));
-    M.box(p, wv, X(0, 14), 27.4, -1.6, 14, 0.4, 0.15, { r: [0, 0, s * 12], p: [s * 1.6, 27.4, -1.6] }).box(p, wv, X(0, 11), 18, -1.6, 11, 0.4, 0.15, { r: [0, 0, s * -22], p: [s * 1.6, 18, -1.6] }).box(p, wv, X(6, 0.4), 25.4, -1.6, 0.4, 6, 0.15).box(p, wv, X(11, 0.4), 27.4, -1.6, 0.4, 5.2, 0.15).box(p, wv, X(5, 0.4), 15, -1.6, 0.4, 6, 0.15); }
+    [[0, 23, 8, 6], [7, 24, 9, 10], [15, 27, 8, 9]].forEach(([a, y, wd, h]) => M.box(p, w, X(a, wd), y, -1.9, wd, h, 0.3)); [[0, 15, 7, 7], [6, 10.5, 8, 10], [13, 8, 6, 8]].forEach(([a, y, wd, h]) => M.box(p, w, X(a, wd), y, -1.9, wd, h, 0.3));
+    M.box(p, wv, X(0, 22), 27.4, -1.6, 22, 0.4, 0.15, { r: [0, 0, s * 12], p: [s * 1.6, 27.4, -1.6] }).box(p, wv, X(0, 18), 18, -1.6, 18, 0.4, 0.15, { r: [0, 0, s * -22], p: [s * 1.6, 18, -1.6] }).box(p, wv, X(8, 0.4), 24.4, -1.6, 0.4, 9, 0.15).box(p, wv, X(16, 0.4), 27.4, -1.6, 0.4, 8, 0.15).box(p, wv, X(7, 0.4), 11, -1.6, 0.4, 9, 0.15).box(p, wv, X(14, 0.4), 8.6, -1.6, 0.4, 7, 0.15); }
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2, x = Math.cos(a) * 14, z = Math.sin(a) * 14, y = 20 + [4, -5, 7][i]; M.box("orbit", tl, x - 1, y, z - 1, 2, 2, 2).box("orbit", td, x - 0.6, y - 2.6, z - 0.6, 1.2, 2.6, 1.2).box("orbit", w, x + 0.8, y - 1.4, z - 0.2, 3.4, 3, 0.25).box("orbit", w, x - 4.2, y - 1.4, z - 0.2, 3.4, 3, 0.25); }
   for (let i = 0; i < 8; i++) { const a = i * 2.4, r = 8 + (i % 3) * 4, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 10 + ((i * 5) % 22); M.box("orbit", sp, x - 0.25, y - 1, z - 0.25, 0.5, 2, 0.5).box("orbit", sp, x - 1, y - 0.25, z - 0.25, 2, 0.5, 0.5); }
   return M.build();
@@ -195,40 +195,64 @@ function beast() {
   M.box("wound", red, -4.2, 22.25, -2, 4.4, 0.2, 0.8, { r: [0, 20, 0] }).box("wound", red, 0.6, 22.25, 1, 3.4, 0.2, 0.7, { r: [0, -24, 0] });
   return M.build();
 }
-// 벽을 보는 여인: a pale woman on her knees with her palms flat on a stained stretch of wall, long black hair hanging
-// down her back and over her face — she is turned away from the door
+// 벽을 보는 여인: a bare, pale woman kneeling upright, arms held straight out with her palms on the wall, her head bowed
+// and her long black hair falling in front of her to the thighs. She is turned away from the door: what is seen is her
+// back — the shoulder blades, the line of the spine, the waist, the hips — her calves and soles laid back on the floor.
 function wallLady() {
-  const M = new Model(), skin = mat("w_skin", { base: "#c8b490", amt: 0.04 }), skinD = mat("w_skinD", { base: "#a8946e", amt: 0.04 }), hair = mat("w_hair", { base: "#0c0c10", pat: "wrap", amt: 0.06 }), wall = mat("w_wall", { base: "#3a3c44", pat: "plate", amt: 0.1 }), stain = mat("w_stain", { base: "#1e1e24", amt: 0.08 });
-  M.part("torso", [0, 9, 0]).part("head", [0, 24, -4], "torso").part("hair", [0, 26, -3], "head");
-  M.box("root", wall, -10, 0, -19.4, 20, 34, 1.6).box("root", stain, -4.4, 15, -17.8, 3, 9, 0.15).box("root", stain, 1.6, 12, -17.8, 2.6, 12, 0.15).box("root", stain, -1.4, 4, -17.8, 3.4, 7, 0.15).box("root", stain, -8, 0, -17.9, 16, 2.4, 0.2);
-  // folded legs, the soles turned up behind her
-  M.box("root", skin, -3.6, 0, -4, 3.2, 3.2, 13).box("root", skin, 0.4, 0, -4, 3.2, 3.2, 13).box("root", skinD, -3.4, 2.4, 6.4, 2.8, 1.6, 4.4).box("root", skinD, 0.6, 2.4, 6.4, 2.8, 1.6, 4.4).box("root", skin, -3.8, 3, -4.4, 7.6, 6.6, 6.6);
-  M.box("torso", skin, -3.2, 9.4, -4.6, 6.4, 12.6, 4.6, { r: [-12, 0, 0] }).box("torso", skin, -3.6, 9.4, -3.6, 7.2, 4, 5).box("torso", skin, -4.2, 19.6, -7, 8.4, 2.6, 4.6);
-  for (const sx of [-1, 1]) M.box("torso", skin, sx * 3.8 - 0.85, 20, -17, 1.7, 1.7, 11).box("torso", skinD, sx * 3.8 - 1.1, 19.2, -17.7, 2.2, 3.6, 0.9);
-  M.box("head", skin, -2.4, 21.8, -8.8, 4.8, 5.4, 4.8);
-  M.box("hair", hair, -3.1, 24.2, -9.4, 6.2, 3.6, 6.2).box("hair", hair, -3.2, 5, -4.4, 6.4, 20.4, 2.4).box("hair", hair, -3.4, 9, -10, 1.5, 17, 5.8).box("hair", hair, 1.9, 9, -10, 1.5, 17, 5.8).box("hair", hair, -2.8, 7, -10.8, 5.6, 18, 1.4);
-  for (let i = 0; i < 6; i++) M.box("hair", hair, -3.2 + i * 1.1, 1.6 + (i % 3) * 1.2, -4.2 - (i % 2) * 0.6, 0.8, 4.4, 0.8);
+  const M = new Model(), skin = mat("w_skin", { base: "#cdb48c", amt: 0.03 }), sh = mat("w_skinD", { base: "#a88e66", amt: 0.03 }), sh2 = mat("w_skinDD", { base: "#8a7250", amt: 0.03 }), hair = mat("w_hair", { base: "#0c0c10", pat: "wrap", amt: 0.06 }), wall = mat("w_wall", { base: "#3a3c44", pat: "plate", amt: 0.1 }), stain = mat("w_stain", { base: "#1e1e24", amt: 0.08 });
+  M.part("torso", [0, 12, -2]).part("head", [0, 23, -5], "torso").part("hair", [0, 26, -6], "head");
+  M.box("root", wall, -11, 0, -16.6, 22, 36, 1.6).box("root", stain, -5.4, 17, -15, 2.4, 8, 0.15).box("root", stain, 3, 17, -15, 2.4, 8, 0.15).box("root", stain, -8, 0, -15.1, 16, 2.6, 0.2);
+  for (const sx of [-1, 1]) { const x = sx < 0 ? -3.3 : 0.3;
+    // shin and calf laid back, the heel and the sole turned up; the thigh rising from the knee
+    M.box("root", skin, x + 0.2, 0, -4, 2.6, 2.4, 12.6).box("root", skin, x, 0.6, -1, 3, 2.6, 6).box("root", sh, x + 0.4, 0.4, 8.4, 2.2, 2.6, 2.2).box("root", skin, x + 0.3, 1.2, 9.8, 2.4, 3, 1.4, { r: [-18, 0, 0] }).box("root", sh, x + 0.5, 3.6, 10.2, 2, 0.5, 1.2);
+    for (let t = 0; t < 4; t++) M.box("root", sh, x + 0.4 + t * 0.55, 4, 10.6, 0.45, 0.5, 0.7);
+    M.box("root", skin, x, 1.6, -5, 3, 9.6, 3.8).box("root", skin, x - 0.1, 6, -5.2, 3.2, 5, 4.4);
+    // the hip and buttock: two rounded masses with the cleft between them
+    M.box("torso", skin, x - 0.15, 9.6, -4.4, 3.3, 4.6, 5.6).box("torso", skin, x, 10.2, 0.8, 3, 3.6, 1).box("torso", skin, x + 0.2, 9.9, 1.2, 2.6, 2.6, 0.7).box("torso", sh, x + 0.1, 9.3, -3.6, 2.8, 0.5, 4.8); }
+  M.box("torso", sh2, -0.3, 9.6, -2.4, 0.6, 4.2, 3.9).box("torso", sh, -0.3, 13.8, -1, 0.6, 1, 1.6);
+  // waist, the long back leaning a little toward the wall, the groove of the spine, shoulder blades, shoulders
+  M.box("torso", skin, -2.9, 13.6, -4.6, 5.8, 3.6, 4.2, { r: [-6, 0, 0] }).box("torso", skin, -3.3, 16.8, -5.6, 6.6, 5.4, 4.4, { r: [-10, 0, 0] }).box("torso", skin, -4.1, 20.6, -6.6, 8.2, 2.4, 4, { r: [-10, 0, 0] });
+  M.box("torso", sh, -0.22, 13.8, -0.55, 0.44, 8.6, 0.3, { r: [-9, 0, 0] });
+  for (const sx of [-1, 1]) M.box("torso", sh, sx * 1.9 - 0.9, 18.2, -1.5, 1.8, 2.6, 0.3, { r: [-10, 0, sx * 8] }).box("torso", sh, sx * 3 - 0.2, 14, -4.4, 0.4, 3, 3.6);
+  // arms straight out to the wall, the hands flat on it
+  for (const sx of [-1, 1]) M.box("torso", skin, sx * 4 - 0.85, 20.7, -11.6, 1.7, 1.9, 5.4).box("torso", skin, sx * 4 - 0.75, 20.9, -14.6, 1.5, 1.6, 3.2).box("torso", sh, sx * 4 - 0.8, 20.6, -11.8, 1.6, 0.4, 0.5).box("torso", skin, sx * 4 - 1.1, 20.4, -15, 2.2, 3.4, 0.7);
+  M.box("head", skin, -1.1, 22.4, -7.4, 2.2, 1.6, 2.2).box("head", skin, -2.3, 23.4, -9.6, 4.6, 5, 4.8, { r: [-22, 0, 0] });
+  // hair: a cap over the skull, then a curtain down the front, past the face and the breast to the thighs; little on the back
+  M.box("hair", hair, -2.8, 24.6, -10.4, 5.6, 4.4, 6, { r: [-22, 0, 0] }).box("hair", hair, -2.6, 22.6, -6.4, 5.2, 3, 1.2).box("hair", hair, -3, 8, -12.4, 6, 18, 1.6).box("hair", hair, -3.2, 11, -11.2, 1.2, 14.6, 3.4).box("hair", hair, 2, 11, -11.2, 1.2, 14.6, 3.4);
+  for (let k = 0; k < 6; k++) M.box("hair", hair, -3 + k * 1.05, 4.6 + (k % 3) * 1.3, -12.4 - (k % 2) * 0.5, 0.8, 4.4, 0.8);
   return M.build();
 }
-// 수줍은 오늘의 표정: a thin figure of dark scrawl on stick legs, holding a face of skin up before its own with both hands;
-// the faces it is not wearing hang from its waist. Five faces, one shown at a time (u.vis.face)
+// 수줍은 오늘의 표정: a long sheet of skin stretched between two stained posts, its edges ragged and red, five faces
+// side by side on it — a toothy grin, a smile, a blank look, a frown, bared teeth. Something small in a dark red robe
+// hides behind the sheet, only its hem and its red feet showing: it stands behind today's face (u.vis.face) and that
+// face is the one lit.
+const SHY_X = [-17.2, -8.6, 0, 8.6, 17.2];
 function shyLook() {
-  const M = new Model(), body = mat("s_body", { base: "#1e1a24", pat: "wrap", amt: 0.12 }), bodyL = mat("s_bodyL", { base: "#3a3444", pat: "wrap", amt: 0.1 }), skin = mat("s_mask", { base: "#e8c8a8", amt: 0.04 }), skinD = mat("s_maskD", { base: "#c8a080", amt: 0.04 }), dk = dark(), red = mat("lampRed"), blush = mat("s_blush", { base: "#e89090" });
-  M.part("body", [0, 0, 0]).part("arms", [0, 21, 0], "body");
-  for (const sx of [-1, 1]) M.box("body", body, sx * 1.8 - 0.6, 0, -0.6, 1.2, 9, 1.2).box("body", body, sx * 2 - 1.2, 0, -0.4, 2.4, 0.8, 3);
-  M.box("body", body, -3, 8.4, -2, 6, 9, 4).box("body", bodyL, -3.8, 14, -2.6, 7.6, 7.4, 5.2).box("body", body, -4.6, 18.6, -2.2, 9.2, 2.6, 4.4).box("body", body, -2.4, 21, -2.2, 4.8, 6.6, 4.4).box("body", bodyL, -2.8, 26, -2.4, 5.6, 2, 4.8);
-  const R = rnd(13); for (let i = 0; i < 14; i++) M.box("body", i % 2 ? body : bodyL, -4.4 + R() * 8, 9 + R() * 17, 2 + R() * 0.6, 0.5, 2 + R() * 3, 0.4, { r: [0, 0, (R() - 0.5) * 50] });
-  for (const sx of [-1, 1]) M.box("arms", body, sx * 5 - 0.7, 18.2, -0.6, 1.4, 1.6, 8.4, { r: [-12, 0, 0] }).box("arms", skinD, sx * 4.8 - 0.8, 19.6, 6.6, 1.6, 1.8, 1.8);
-  const feats = [
-    { m: [[-2.6, 18.6, 5.2, 0.9], [-3.2, 19.4, 0.9, 0.9], [2.3, 19.4, 0.9, 0.9]], brow: 0, c: blush }, { m: [[-2, 18.8, 4, 0.8], [-2.6, 19.4, 0.8, 0.7], [1.8, 19.4, 0.8, 0.7]], brow: 0, c: null },
-    { m: [[-1.8, 19, 3.6, 0.7]], brow: 0, c: null }, { m: [[-2, 19.2, 4, 0.8], [-2.6, 18.6, 0.8, 0.7], [1.8, 18.6, 0.8, 0.7]], brow: 14, c: null }, { m: [[-2.4, 18.4, 4.8, 1.6]], brow: -22, c: red }];
-  feats.forEach((f, i) => { const p = `f${i}`; M.part(p, [0, 0, 0], "arms");
-    M.box(p, skin, -4.8, 16.4, 7.6, 9.6, 11.6, 1).box(p, skinD, -5.2, 17.4, 7.5, 0.6, 9, 1).box(p, skinD, 4.6, 17.4, 7.5, 0.6, 9, 1).box(p, skinD, -4, 15.8, 7.5, 8, 0.7, 1).box(p, dk, -3.3, 22.8, 8.6, 2.1, i === 4 ? 1.2 : 2, 0.2).box(p, dk, 1.2, 22.8, 8.6, 2.1, i === 4 ? 1.2 : 2, 0.2);
-    for (const [x, y, w, h] of f.m) M.box(p, f.c === red ? red : dk, x, y, 8.6, w, h, 0.2);
-    if (f.brow) for (const sx of [-1, 1]) M.box(p, dk, sx * 2.2 - 1.2, 25.4, 8.6, 2.4, 0.5, 0.2, { r: [0, 0, sx * f.brow] });
-    if (f.c === blush) for (const sx of [-1, 1]) M.box(p, blush, sx * 3.2 - 0.8, 20.6, 8.6, 1.6, 1, 0.15); });
-  // the spare faces, strung at the waist
-  for (const [x, r] of [[-5.4, 18], [-2.6, -8], [1.4, 10], [4.2, -16]]) { M.box("body", dk, x + 1.1, 12.6, 2.7, 0.2, 2.4, 0.2).box("body", skinD, x, 8.6, 2.8, 2.6, 3.8, 0.4, { r: [0, 0, r] }).box("body", dk, x + 0.5, 10.8, 3.2, 0.5, 0.5, 0.1, { r: [0, 0, r] }).box("body", dk, x + 1.6, 10.8, 3.2, 0.5, 0.5, 0.1, { r: [0, 0, r] }); }
+  const M = new Model(), skin = mat("s_sheet", { base: "#e8c0b8", amt: 0.05 }), skinL = mat("s_sheetL", { base: "#f4dcd4", amt: 0.03 }), raw = mat("s_raw", { base: "#b02828", amt: 0.07 }), rawD = mat("s_rawD", { base: "#6a1418", amt: 0.07 }), post = mat("s_post", { base: "#5a3a34", pat: "wood", amt: 0.1 }), dk = dark(), tooth = mat("s_tooth", { base: "#e8dca0", amt: 0.03 }), robe = mat("s_robe", { base: "#4a1a16", pat: "cloth", amt: 0.08 }), robeD = mat("s_robeD", { base: "#2e0e0c", amt: 0.06 }), red = mat("lampRed");
+  M.part("sheet", [0, 22, 0]).part("hider", [0, 0, -3]);
+  for (const sx of [-1, 1]) M.box("root", post, sx * 23.4 - 0.9, 2, -0.9, 1.8, 27, 1.8).box("root", rawD, sx * 23.4 - 2.4, 0, -2.4, 4.8, 1.6, 4.8).box("root", post, sx * 23.4 - 1.6, 1.4, -1.6, 3.2, 1.4, 3.2).box("root", rawD, sx * 23.4 - 1.1, 28.6, -1.1, 2.2, 1, 2.2).box("root", rawD, sx * 23.4 - 1, 12, -1, 2, 0.8, 2).box("root", rawD, sx * 23.4 - 1, 20, -1, 2, 0.8, 2);
+  // the sheet, and its torn edges: a rim of raw red, ragged above and below
+  M.box("sheet", skin, -22.4, 16.4, -0.3, 44.8, 11.6, 0.6).box("sheet", skinL, -21, 18, 0.3, 42, 8.4, 0.12).box("sheet", raw, -22.6, 27.4, -0.4, 45.2, 1, 0.8).box("sheet", raw, -22.6, 16, -0.4, 45.2, 1, 0.8).box("sheet", raw, -22.8, 16.4, -0.4, 0.9, 11.6, 0.8).box("sheet", raw, 21.9, 16.4, -0.4, 0.9, 11.6, 0.8);
+  const R = rnd(21); for (let k = 0; k < 22; k++) { const x = -22 + k * 2.05, a = 0.8 + R() * 1.6, bt = 0.8 + R() * 1.8; M.box("sheet", k % 2 ? raw : rawD, x, 28.2, -0.35, 1.5, a, 0.7).box("sheet", k % 2 ? rawD : raw, x + 0.3, 16 - bt, -0.35, 1.4, bt, 0.7); }
+  for (const x of [-13, -4.3, 4.3, 13]) M.box("sheet", raw, x - 0.15, 16.8, 0.32, 0.3, 10.8, 0.1);   // seams between the faces
+  // the five faces (z just proud of the sheet)
+  const Z = 0.44, eye = (p, x, y, w = 1, h = 1.3) => M.box(p, dk, x - w / 2, y, Z, w, h, 0.12);
+  SHY_X.forEach((cx, i) => { const p = `f${i}`; M.part(p, [cx, 22, 0], "sheet"); M.part(`g${i}`, [cx, 22, 0], "sheet"); M.box(`g${i}`, skinL, cx - 4.1, 17, 0.36, 8.2, 10.4, 0.1); });
+  // 1 — a wide grin full of teeth, eyes squeezed to arcs
+  M.box("f0", dk, SHY_X[0] - 2.8, 19.2, Z, 5.6, 2.4, 0.12).box("f0", tooth, SHY_X[0] - 2.4, 19.6, Z + 0.1, 4.8, 1.6, 0.1); for (let t = 0; t < 5; t++) M.box("f0", dk, SHY_X[0] - 1.45 + t * 0.96, 19.6, Z + 0.2, 0.14, 1.6, 0.06);
+  M.box("f0", dk, SHY_X[0] - 2.8, 21.4, Z, 0.7, 0.9, 0.12).box("f0", dk, SHY_X[0] + 2.1, 21.4, Z, 0.7, 0.9, 0.12); for (const sx of [-1, 1]) M.box("f0", dk, SHY_X[0] + sx * 1.7 - 0.9, 24.4, Z, 1.8, 0.5, 0.12).box("f0", dk, SHY_X[0] + sx * 1.7 - 1.2, 24, Z, 0.5, 0.5, 0.12).box("f0", dk, SHY_X[0] + sx * 1.7 + 0.7, 24, Z, 0.5, 0.5, 0.12);
+  // 2 — a small closed smile
+  M.box("f1", dk, SHY_X[1] - 1.8, 19.4, Z, 3.6, 0.5, 0.12).box("f1", dk, SHY_X[1] - 2.4, 19.9, Z, 0.7, 0.6, 0.12).box("f1", dk, SHY_X[1] + 1.7, 19.9, Z, 0.7, 0.6, 0.12); for (const sx of [-1, 1]) { eye("f1", SHY_X[1] + sx * 1.7, 23.4, 0.8, 1.6); M.box("f1", dk, SHY_X[1] + sx * 1.7 - 0.2, 22.6, Z, 1, 0.4, 0.12); }
+  // 3 — nothing: two dots and a line
+  M.box("f2", dk, SHY_X[2] - 1.4, 19.8, Z, 2.8, 0.45, 0.12); for (const sx of [-1, 1]) eye("f2", SHY_X[2] + sx * 1.6, 23.2, 0.8, 1.1); M.box("f2", dk, SHY_X[2] - 0.25, 21.2, Z, 0.5, 0.9, 0.12);
+  // 4 — a frown, eyes wet
+  M.box("f3", dk, SHY_X[3] - 1.8, 19.9, Z, 3.6, 0.5, 0.12).box("f3", dk, SHY_X[3] - 2.4, 19.3, Z, 0.7, 0.6, 0.12).box("f3", dk, SHY_X[3] + 1.7, 19.3, Z, 0.7, 0.6, 0.12); for (const sx of [-1, 1]) { eye("f3", SHY_X[3] + sx * 1.7, 23.2, 0.9, 1.4); M.box("f3", raw, SHY_X[3] + sx * 1.7 - 0.2, 21.4, Z, 0.4, 1.8, 0.1).box("f3", dk, SHY_X[3] + sx * 1.7 - 0.9, 25, Z, 1.8, 0.4, 0.12, { r: [0, 0, sx * 16] }); }
+  // 5 — teeth bared, brows drawn down
+  M.box("f4", dk, SHY_X[4] - 2.9, 18.8, Z, 5.8, 3, 0.12).box("f4", tooth, SHY_X[4] - 2.5, 19.2, Z + 0.1, 5, 0.9, 0.1).box("f4", tooth, SHY_X[4] - 2.5, 20.5, Z + 0.1, 5, 0.9, 0.1); for (let t = 0; t < 6; t++) M.box("f4", dk, SHY_X[4] - 1.7 + t * 0.84, 19.2, Z + 0.2, 0.14, 2.2, 0.06);
+  for (const sx of [-1, 1]) { eye("f4", SHY_X[4] + sx * 1.8, 23, 1.1, 1.2); M.box("f4", red, SHY_X[4] + sx * 1.8 - 0.2, 23.3, Z + 0.1, 0.4, 0.5, 0.06).box("f4", dk, SHY_X[4] + sx * 1.9 - 1.2, 24.8, Z, 2.4, 0.6, 0.12, { r: [0, 0, sx * -24] }); }
+  // the one hiding: a robe to the floor, red feet, fingers over the top of the sheet
+  M.box("hider", robe, -3, 1, -4.4, 6, 15, 3.4).box("hider", robeD, -3.4, 1, -4.6, 6.8, 2.4, 3.8).box("hider", robe, -2.4, 16, -4.2, 4.8, 9, 3).box("hider", robeD, -1.2, 1, -2.9, 0.5, 14, 0.2).box("hider", robeD, 1, 1, -2.9, 0.4, 14, 0.2);
+  for (const sx of [-1, 1]) M.box("hider", red, sx * 1.4 - 0.9, 0, -4, 1.8, 1.2, 3.4).box("hider", robe, sx * 2.6 - 0.5, 27.6, -1.8, 1, 1.2, 2.6).box("hider", rawD, sx * 2.6 - 0.6, 27, 0.5, 1.2, 1.6, 0.5);
   return M.build();
 }
 // 피의 욕조: a flesh-coloured tub on four small legs, brimming with blood; a raw arm reaches up beside it, and the hands
@@ -263,7 +287,8 @@ export const ABNO3D = {
   old_lady: { make: oldLady, pose(r, t, u) { const P = r.userData.parts; P.rock.rotation.x = Math.sin(t * 1.1) * 0.07; P.head.rotation.x = 0.12 + Math.sin(t * 0.7) * 0.04; P.sol.visible = !!u?.vis?.sol; P.sol.rotation.y = t * 0.15; } },
   beauty_beast: { make: beast, pose(r, t, u) { const P = r.userData.parts, w = !!u?.vis?.weak; P.body.rotation.y = 0.95; P.head.rotation.x = (w ? 0.5 : 0.18) + Math.sin(t * 0.9) * 0.04; P.body.position.y = y0(P.body) + (w ? -1.6 : 0) + Math.sin(t * 1.6) * 0.25; P.wound.visible = w; } },
   wall_lady: { make: wallLady, pose(r, t, u) { const P = r.userData.parts; P.head.rotation.x = Math.sin(t * 0.5) * 0.03; const sc = u?.vis?.scream; P.torso.rotation.x = Math.sin(t * 0.8) * 0.015; } },
-  shy_look: { make: shyLook, pose(r, t, u) { const P = r.userData.parts, f = u?.vis?.face ?? 2; for (let i = 0; i < 5; i++) P[`f${i}`].visible = i === f; P.arms.position.y = y0(P.arms) + Math.sin(t * 1.4) * 0.3; P.body.rotation.z = Math.sin(t * 0.8) * 0.02; } },
+  shy_look: { make: shyLook, pose(r, t, u) { const P = r.userData.parts, f = u?.vis?.face ?? 2; for (let i = 0; i < 5; i++) P[`g${i}`].visible = i === f;
+    const h = P.hider; h.userData.x = (h.userData.x ?? SHY_X[f]) + (SHY_X[f] - (h.userData.x ?? SHY_X[f])) * 0.12; h.position.x = h.userData.x; h.rotation.z = Math.sin(t * 1.3) * 0.03; P.sheet.rotation.x = Math.sin(t * 0.9) * 0.02; } },
   bloodbath: { make: bloodbath, pose(r, t, u) { const P = r.userData.parts, n = u?.vis?.hands || 0; P.blood.position.y = y0(P.blood) + Math.sin(t * 1.3) * 0.15; P.arm.rotation.z = Math.sin(t * 0.9) * 0.05; for (let i = 0; i < 3; i++) { const h = P[`h${i}`]; h.visible = i < n; h.position.y = y0(h) + Math.sin(t * 1.5 + i * 2) * 0.5; h.rotation.z = Math.sin(t * 1.1 + i) * 0.12; } } },
   heart: { make: heart, pose(r, t, u, s) { const h = r.userData.parts.heart; h.position.y = 20 + Math.sin(t * 1.3) * 0.5; const b = Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.5 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6; h.scale.setScalar(1 + b * 0.09); h.visible = !s?.heartHeld; } },
 };
