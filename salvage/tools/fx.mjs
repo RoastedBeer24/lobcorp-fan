@@ -1,0 +1,6 @@
+// Renders assets/fx/sv-*.js with PixelFX (vendor/pixelfx) into public/assets/fx/*.png and src/view/fx.json.
+import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process";
+const root = path.resolve(import.meta.dirname, ".."), px = path.resolve(root, "../vendor/pixelfx"), dst = path.join(px, "src/fx/impacts"), out = path.join(root, "node_modules/.fx"), all = {};
+const L = fs.readdirSync(path.join(root, "assets/fx")).filter((f) => f.endsWith(".js")); for (const f of L) fs.copyFileSync(path.join(root, "assets/fx", f), path.join(dst, f));
+execFileSync("node", ["tools/render.mjs", ...L.map((f) => "impacts/" + f.replace(".js", "")), "--sheet", "--no-actor", "--max", "7", "--out", out], { cwd: px, stdio: "inherit" });
+for (const f of L) { const n = f.replace(".js", ""), d = path.join(out, "impacts", n), j = JSON.parse(fs.readFileSync(path.join(d, n + ".json"))); fs.copyFileSync(path.join(d, n + ".png"), path.join(root, "public/assets/fx", n.slice(3) + ".png")); const F = j.frames.map((q) => [q.frame.x, q.frame.y]), { w, h } = j.frames[0].frame, m = (await import(path.join(dst, f))).meta; all[n.slice(3)] = { w, h, ox: m.origin[0], oy: m.origin[1], W: j.meta.size.w, H: j.meta.size.h, ms: j.frames[0].duration, f: F }; } fs.writeFileSync(path.join(root, "src/view/fx.json"), JSON.stringify(all));

@@ -41,6 +41,9 @@ export function mat(name, o) {
   else { const cv = picture(o.color, o.pat, o.amt), t = tex(cv); m = new THREE.MeshStandardMaterial({ map: t, bumpMap: o.relief === 0 ? null : t, bumpScale: o.relief ?? 1.2, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, vertexColors: true, transparent: !!o.alpha, opacity: o.alpha || 1 }); hook(m, null); }
   m.name = name; cache.set(name, m); return m;
 }
+/** a surface whose picture comes from a Blockbench file */
+export function surface(t, o) { return hook(new THREE.MeshStandardMaterial({ map: t, bumpMap: o.relief ? t : null, bumpScale: o.relief || 1, roughness: o.rough, metalness: o.metal || 0, vertexColors: true }), null); }
+export function glowing(t) { const m = new THREE.MeshBasicMaterial({ map: t }); m.color.setScalar(1.35); m.userData.glow = true; return m; }
 /** the same surfaces for something that moves: one ambient value for the whole of it */
 export function moving() { const amb = { value: new THREE.Color(0, 0, 0) }, own = new Map(); const f = (m) => { if (m.userData.glow) return m; if (!own.has(m)) { const c = m.clone(); hook(c, amb); own.set(m, c); } return own.get(m); }; f.amb = amb.value; f.own = own; return f; }
 export function label(text, { w = 256, h = 64, fg = "#cfe8d8", bg = null, font = 34, weight = 700 } = {}) { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, h); } x.fillStyle = fg; x.font = `${weight} ${font}px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, w / 2, h / 2 + 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }

@@ -1,0 +1,5 @@
+// Builds models inside Blockbench's web app and saves them to models/*.bbmodel.   node tools/bb/make.mjs [name,…] [--force]
+// A file that is already there is left alone (it may have been worked on by hand in Blockbench) unless --force is given.
+import { open, names } from "./app.mjs"; import fs from "node:fs"; import path from "node:path";
+const dir = path.resolve(import.meta.dirname, "../../models"), force = process.argv.includes("--force"), only = process.argv.slice(2).find((a) => !a.startsWith("--"))?.split(",");
+const { page, close } = await open(); let n = 0; for (const name of await names(page)) { if (only && !only.includes(name)) continue; const f = path.join(dir, name + ".bbmodel"); if (fs.existsSync(f) && !force) { console.log("kept", name); continue; } const { text, stat } = await page.evaluate((k) => window.BBmake(k), name); fs.writeFileSync(f, text); n++; console.log(`${stat.name}: ${stat.cubes} cubes, ${stat.meshes} meshes, ${stat.groups} groups, ${stat.clips} moves; ${stat.sheets}; ${(text.length / 1024) | 0} KB`); } console.log(n, "made"); await close();

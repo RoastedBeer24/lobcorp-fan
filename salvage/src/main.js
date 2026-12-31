@@ -1,5 +1,6 @@
 import { Sim, NO_CMD } from "./sim/sim.js";
 import { View } from "./view/view.js";
+import { ready } from "./view/bb.js";
 import { Input } from "./ui/input.js";
 import { Hud, k, clock } from "./ui/hud.js";
 import { Sound, SFX } from "./ui/audio.js";
@@ -19,7 +20,8 @@ function title() { end(); hudEl.hidden = true; show(`<h1>회수반</h1><p>버려
 function pause() { show(`<h2>일시 정지</h2>${keys()}<div class="btns"><button data-a="resume">계속</button><button class="alt" data-a="set">설정</button><button class="alt" data-a="quit">투입 포기</button></div>`); }
 function end() { if (!G) return; G.view.dispose(); G = null; input.active = false; snd.ambience(0); input.unlock(); }
 
-function deploy(seed = +q.get("seed") || (Math.random() * 1e9) | 0) {
+async function deploy(seed = +q.get("seed") || (Math.random() * 1e9) | 0) {
+  if (!deploy.ok) { show("<h2>장비 점검 중…</h2>", true); await ready; deploy.ok = true; }
   end(); const ev = [], sim = new Sim({ seed, humans: [{ id: "me" }], emit: (t, d) => ev.push([t, d]) }), me = sim.people[0]; window.__evs = ev;
   G = { sim, me, ev, view: new View($("#c"), sim, me, opt), hud: new Hud(hudEl, sim, me), paused: false, acc: 0, creak: 12 }; window.__game = G; input.yaw = me.yaw = 0; input.pitch = 0; input.once = []; input.active = true; hudEl.hidden = false; menu.hidden = true; snd.ambience(1); if (!q.has("nolock")) input.lock();
   G.hud.toast("물자를 찾아 승강기 옆 회수함에 싣는다", "", 7); G.hud.toast(`할당량 ₡${PAY.quota} · 침수까지 ${clock(FLOOD.from)}`, "", 7);

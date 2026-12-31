@@ -5,7 +5,7 @@ import { CELL, ROOM_KO } from "../sim/data.js";
 import { W, H, idx, D4, cellOf, flood } from "../sim/map.js";
 import { Batch } from "./batch.js";
 import { M, label } from "./tex.js";
-import { furniture } from "./furniture.js";
+import { still } from "./bb.js";
 const LOOK = { hall: ["tile", "wdark", "wtile"], shops: ["tile", "wtile", "paint"], platform: ["tile", "wdark", "wtile"], machine: ["plate", "concd", "conc"], drain: ["wetf", "concd", "concd"], storage: ["slab", "conc", "conc"], office: ["carpet", "paint", "paint"], corr: ["slab", "wtile", "conc"], car: ["plate", "steel", "steel"] };
 export class Level {
   constructor(sim) {
@@ -26,7 +26,7 @@ export class Level {
     // the wall over and beside the lift door has a frame; pipes run along the ceilings of the corridors
     const pipes = new Batch(); for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const k = idx(x, y); if (kind[k] !== 2 && !(kind[k] === 1 && ["machine", "drain"].includes(m.rooms[m.roomAt[k]].type))) continue; const h = m.height[k], cx = (x + 0.5) * CELL, cz = (y + 0.5) * CELL; if (!at(x, y - 1)) pipes.lathe(X.rust, cx, h - 0.2, y * CELL + 0.13, [[-CELL / 2, 0.055], [CELL / 2, 0.055]], { n: 7, r: [0, 0, 90], p: [cx, h - 0.2, y * CELL + 0.13], ends: false }).box(X.dark, cx, h - 0.28, y * CELL + 0.07, 0.05, 0.28, 0.14); if (!at(x - 1, y)) pipes.lathe(X.steel, x * CELL + 0.1, h - 0.42, cz, [[-CELL / 2, 0.04], [CELL / 2, 0.04]], { n: 7, r: [90, 0, 0], p: [x * CELL + 0.1, h - 0.42, cz], ends: false }).box(X.dark, x * CELL + 0.055, h - 0.48, cz, 0.11, 0.05, 0.05); }
     b.add(pipes, new THREE.Matrix4());
-    for (const p of m.props) { const q = furniture(p.type, p.type === "pillar" ? m.height[idx(...p.cells[0])] : p.h), mx = new THREE.Matrix4().makeRotationY((p.rot * Math.PI) / 2); mx.setPosition(p.x, 0, p.z); b.add(q, mx); }
+    for (const p of m.props) { const q = still("furn_" + p.type), mx = new THREE.Matrix4().makeRotationY((p.rot * Math.PI) / 2); mx.setPosition(p.x, 0, p.z); b.add(q, mx); }
     this.lampMeshes = []; for (const l of m.lamps) { const q = new Batch(true); q.box(X.dark, l.x, l.y - 0.07, l.z, 1.0, 0.07, 0.24); b.add(q, new THREE.Matrix4()); const g = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.025, 0.14), new THREE.MeshBasicMaterial({ color: "#33383c" })); g.position.set(l.x, l.y - 0.083, l.z); this.group.add(g); this.lampMeshes.push([g, l]); }
     this.group.add(b.build({ bake: (p, n) => this.bake(p, n) })); this.signs(sim); this.lift(sim, X);
   }
